@@ -1,0 +1,175 @@
+/* Guided platform tour (components/Tour.tsx). */
+.tour-root {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+}
+/* Swallows taps so the tour can't be clicked through by accident. */
+.tour-block {
+  position: absolute;
+  inset: 0;
+}
+.tour-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  animation: tour-fade 0.25s ease-out both;
+}
+/* The highlighted control: a clear hole in the dimmed page with a soft ring. */
+.tour-spot {
+  position: absolute;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--accent) 70%, white),
+    0 0 0 9999px rgba(0, 0, 0, 0.55);
+  transition:
+    top 0.38s var(--spring),
+    left 0.38s var(--spring),
+    width 0.38s var(--spring),
+    height 0.38s var(--spring),
+    border-radius 0.38s var(--spring);
+  animation: tour-pulse 1.8s ease-in-out 0.4s infinite;
+}
+@keyframes tour-pulse {
+  50% {
+    box-shadow:
+      0 0 0 6px color-mix(in srgb, var(--accent) 45%, transparent),
+      0 0 0 9999px rgba(0, 0, 0, 0.55);
+  }
+}
+.tour-card {
+  position: absolute;
+  background: var(--bg-elevated);
+  color: var(--label);
+  border-radius: 24px;
+  padding: 16px 16px 14px;
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.3),
+    var(--card-edge);
+  animation: tour-in 0.34s var(--spring) both;
+}
+.tour-root.no-target .tour-card {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  animation: tour-in-center 0.34s var(--spring) both;
+}
+.tour-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -4px -6px 4px 0;
+}
+.tour-count {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-press);
+}
+.tour-x {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--fill-2);
+  color: var(--label);
+}
+.tour-x svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.4;
+}
+.tour-title {
+  margin: 0 0 6px;
+  font-size: 20px;
+  line-height: 25px;
+  font-weight: 700;
+}
+.tour-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 21px;
+  color: var(--label-2);
+}
+.tour-dots {
+  display: flex;
+  gap: 5px;
+  margin: 14px 0 12px;
+}
+.tour-dots span {
+  height: 6px;
+  width: 6px;
+  border-radius: 3px;
+  background: var(--fill);
+  transition:
+    width 0.3s var(--spring),
+    background-color 0.2s;
+}
+.tour-dots span.done {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.tour-dots span.on {
+  width: 18px;
+  background: var(--accent);
+}
+.tour-actions {
+  display: flex;
+  gap: 10px;
+}
+.tour-btn {
+  flex: 1;
+  height: 46px;
+  border-radius: 23px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 16px;
+  font-weight: 600;
+  transition: transform 0.25s var(--spring);
+}
+.tour-btn:active {
+  transform: scale(0.96);
+}
+.tour-btn svg {
+  width: 18px;
+  height: 18px;
+}
+.tour-btn .tour-chev {
+  width: 8px;
+  height: 13px;
+  margin-left: 4px;
+}
+.tour-btn.primary {
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+.tour-btn.ghost {
+  background: var(--fill-2);
+  color: var(--label);
+}
+.tour-btn:focus-visible,
+.tour-x:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 2px;
+}
+@keyframes tour-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes tour-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+.tour-card.above {
+  transform-origin: bottom center;
+}
+@keyframes tour-in-center {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -46%) scale(0.97);
+  }
+}

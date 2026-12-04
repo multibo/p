@@ -1,0 +1,14 @@
+node_modules/
+dist/
+backups/
+*.log
+.DS_Store
+CLAUDE.local.md
+android/*
+!android/README.md
+!android/twa-manifest.json
+.vercel/
+.pglite/
+.env
+.env.*
+!.env.example

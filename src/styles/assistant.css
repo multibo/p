@@ -1,0 +1,79 @@
+/*
+ * The pOS assistant (Workers AI): the reminder draft in ChargeSheet, "Summarize" in RequestDetail and "Ask pOS" in
+ * Reports. AI text always carries a visible "draft" tag; template text a quieter one.
+ */
+.assist-card {
+  background: var(--bg-elevated);
+  border-radius: var(--r-xl);
+  padding: 16px;
+  box-shadow: var(--card-shadow);
+}
+.assist-card .list {
+  box-shadow: none;
+  background: var(--fill-3);
+}
+.assist-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr);
+  gap: 8px;
+}
+.assist-status {
+  min-height: 24px;
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  color: var(--label-2);
+}
+.assist-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gray-text, var(--label-2));
+  background: var(--gray-tint, var(--fill-3));
+}
+.assist-tag.ai {
+  color: var(--purple-text, var(--purple));
+  background: var(--purple-tint, var(--fill-3));
+}
+.assist-tag svg {
+  width: 13px;
+  height: 13px;
+}
+.assist-ideas {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.assist-ideas .chip {
+  font-size: 13px;
+}
+.assist-answer:not(:empty) {
+  margin-top: 12px;
+}
+.assist-link {
+  display: inline-block;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+.assist-card .btn-row .btn[aria-disabled="true"] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+/* "Summarize" on a maintenance request. */
+.req-ai .pill svg,
+.req-ai .btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assist-card * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

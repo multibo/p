@@ -1,0 +1,322 @@
+.qs-root {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  background: var(--scrim);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: calc(var(--safe-t) + 8vh) 12px 12px;
+  animation: qs-fade 0.18s var(--ease);
+}
+.qs {
+  width: 100%;
+  max-width: 560px;
+  max-height: min(70vh, 560px);
+  display: flex;
+  flex-direction: column;
+  background: var(--glass-solid);
+  border-radius: var(--r-lg);
+  box-shadow: var(--glass-shadow);
+  overflow: hidden;
+  animation: qs-in 0.3s var(--spring);
+}
+.qs-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 12px;
+  border-bottom: 0.5px solid var(--separator);
+}
+.qs-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 6px 0 12px;
+  border-radius: 14px;
+  background: var(--fill-3);
+}
+.qs-field > svg {
+  width: 20px;
+  height: 20px;
+  color: var(--label-2);
+  flex-shrink: 0;
+}
+.qs-bar input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  /* 17px keeps iOS from zooming in on focus. */
+  font-size: 17px;
+  outline: none;
+  min-height: 32px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.qs-bar input::-webkit-search-cancel-button,
+.qs-bar input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  display: none;
+}
+.qs-clear {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--label-2);
+}
+.qs-clear svg {
+  width: 14px;
+  height: 14px;
+  padding: 3px;
+  box-sizing: content-box;
+  border-radius: 50%;
+  background: var(--label-3);
+  color: var(--bg-elevated);
+  stroke-width: 3;
+}
+/* Close: a clear ✕ that works by touch; Esc is still listed in the footer for keyboards. */
+.qs-close {
+  flex-shrink: 0;
+  height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 22px;
+  background: var(--fill-2);
+  color: var(--label);
+  font-size: 15px;
+  font-weight: 600;
+  transition:
+    transform 0.25s var(--spring),
+    background-color 0.15s;
+}
+.qs-close:hover {
+  background: var(--fill);
+}
+.qs-close:active {
+  transform: scale(0.92);
+}
+.qs-close:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 2px;
+}
+.qs-close svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.4;
+}
+.qs-list {
+  overflow-y: auto;
+  padding: 6px;
+  overscroll-behavior: contain;
+}
+.qs-group {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--label-2);
+  padding: 10px 10px 4px;
+}
+.qs-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  cursor: pointer;
+  min-height: 48px;
+}
+.qs-item.on {
+  background: var(--accent-tint);
+}
+.qs-ic {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  flex-shrink: 0;
+}
+.qs-ic svg {
+  width: 18px;
+  height: 18px;
+}
+.qs-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.qs-title {
+  font-size: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.qs-sub {
+  font-size: 13px;
+  color: var(--label-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.qs-call {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--green-tint);
+  color: var(--green-text);
+}
+.qs-call svg {
+  width: 17px;
+  height: 17px;
+}
+.qs-enter {
+  color: var(--label-3);
+  font-size: 15px;
+}
+.qs-empty {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--label-2);
+  font-size: 15px;
+}
+.qs-foot {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 8px 14px;
+  border-top: 0.5px solid var(--separator);
+  font-size: 12px;
+  color: var(--label-2);
+}
+.qs-tip {
+  margin-left: auto;
+}
+.qs-foot kbd {
+  font: inherit;
+  font-weight: 600;
+  background: var(--fill-3);
+  border-radius: 4px;
+  padding: 1px 5px;
+  margin-right: 2px;
+}
+@media (hover: none) {
+  .qs-foot {
+    display: none;
+  }
+}
+
+/* Phones: a full-screen command center that fits the space above the keyboard, with bigger rows. */
+@media (max-width: 640px), (pointer: coarse) and (max-width: 900px) {
+  .qs-root {
+    top: var(--vv-top);
+    bottom: auto;
+    height: var(--vvh);
+    padding: 0;
+    align-items: stretch;
+    background: var(--bg-sheet);
+  }
+  .qs {
+    max-width: none;
+    max-height: none;
+    height: 100%;
+    border-radius: 0;
+    box-shadow: none;
+    background: var(--bg-sheet);
+    animation: qs-up 0.32s var(--spring);
+  }
+  .qs-bar {
+    padding: calc(var(--safe-t) + 8px) calc(var(--safe-r) + 12px) 10px calc(var(--safe-l) + 12px);
+    background: var(--bg-sheet);
+  }
+  .qs-field {
+    background: var(--bg-elevated);
+    box-shadow: var(--card-shadow), var(--card-edge);
+  }
+  .qs-list {
+    flex: 1;
+    padding: 6px calc(var(--safe-r) + 10px) calc(var(--safe-b) + 16px) calc(var(--safe-l) + 10px);
+    -webkit-overflow-scrolling: touch;
+  }
+  .qs-item {
+    min-height: 56px;
+    padding: 10px 12px;
+    background: var(--bg-elevated);
+    border-radius: 0;
+  }
+  /* Rows group into rounded cards, like the rest of the app. */
+  .qs-group + .qs-item,
+  .qs-list > [role="presentation"]:has(> .qs-group) > .qs-item {
+    border-top-left-radius: 16px;
+    border-top-right-radius: 16px;
+  }
+  .qs-list > [role="presentation"]:has(+ [role="presentation"] > .qs-group) > .qs-item,
+  .qs-list > [role="presentation"]:last-of-type > .qs-item {
+    border-bottom-left-radius: 16px;
+    border-bottom-right-radius: 16px;
+  }
+  .qs-item.on {
+    background: var(--bg-elevated);
+  }
+  .qs-item:active {
+    background: var(--fill-3);
+  }
+  .qs-enter {
+    display: none;
+  }
+  .qs-ic {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
+  .qs-group {
+    padding: 16px 12px 6px;
+  }
+  .qs-call {
+    width: 40px;
+    height: 40px;
+  }
+}
+@media (min-width: 641px) {
+  .qs-close-text {
+    display: none;
+  }
+  .qs-close {
+    padding: 0;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+  }
+}
+@keyframes qs-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes qs-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes qs-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+}

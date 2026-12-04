@@ -1,0 +1,193 @@
+/* ---------- Install card: rises from the bottom, with the app icon lifting out of its top edge ---------- */
+.ip-root {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 14px calc(var(--safe-b) + 14px);
+}
+.ip-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.36);
+  animation: ip-fade 0.3s ease-out backwards;
+}
+.ip-card {
+  position: relative;
+  width: min(100%, 420px);
+  margin-top: 56px;
+  padding: 58px 20px 12px;
+  border-radius: var(--r-sheet);
+  background: var(--bg-elevated);
+  box-shadow: var(--glass-shadow);
+  text-align: center;
+  animation: ip-rise 0.5s var(--spring) backwards;
+}
+/* A wash of the icon's own colours behind the icon, clipped to the card's corners. */
+.ip-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(90% 130px at 50% 0, rgba(124, 92, 255, 0.22), rgba(255, 138, 92, 0.06) 70%, transparent);
+  pointer-events: none;
+}
+.ip-icon {
+  position: absolute;
+  top: -44px;
+  left: 50%;
+  width: 88px;
+  height: 88px;
+  margin-left: -44px;
+  border-radius: 22px;
+  background: var(--bg-elevated);
+  box-shadow:
+    0 0 0 5px var(--bg-elevated),
+    0 16px 30px rgba(92, 72, 210, 0.4);
+  animation: ip-pop 0.65s var(--spring) 0.1s backwards;
+}
+.ip-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.ip-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--fill-2);
+  color: var(--label-2);
+}
+.ip-close svg {
+  width: 16px;
+  height: 16px;
+}
+.ip-title {
+  position: relative;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.ip-text {
+  position: relative;
+  margin: 6px auto 0;
+  max-width: 290px;
+  font-size: 16px;
+  line-height: 22px;
+  text-wrap: balance;
+  color: var(--label-2);
+}
+.ip-perks {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 20px 0 0;
+  padding: 12px 4px;
+  list-style: none;
+  border-radius: 18px;
+  background: var(--fill-3);
+}
+.ip-perks li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+.ip-perks li + li {
+  border-left: 0.5px solid var(--separator);
+}
+.ip-perks svg {
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
+}
+.ip-steps {
+  position: relative;
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--fill-3);
+  font-size: 15px;
+  line-height: 21px;
+  color: var(--label-2);
+}
+.ip-steps svg {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+  color: var(--accent);
+}
+.ip-main {
+  position: relative;
+  margin-top: 18px;
+}
+.ip-later {
+  position: relative;
+  width: 100%;
+  height: 46px;
+  margin-top: 4px;
+  border-radius: 23px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+.ip-later:active {
+  background: var(--fill-3);
+}
+
+/* Tablets and wide windows: a centred dialog rather than a sheet at the bottom edge. */
+@media (min-width: 600px) {
+  .ip-root {
+    align-items: center;
+  }
+}
+.ip-root.leaving .ip-scrim {
+  animation: ip-fade-out 0.22s ease-in forwards;
+}
+.ip-root.leaving .ip-card {
+  animation: ip-out 0.22s ease-in forwards;
+}
+@keyframes ip-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ip-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes ip-rise {
+  from {
+    transform: translate3d(0, 48px, 0) scale(0.97);
+    opacity: 0;
+  }
+}
+@keyframes ip-pop {
+  from {
+    transform: translate3d(0, 20px, 0) scale(0.6);
+    opacity: 0;
+  }
+}
+@keyframes ip-out {
+  to {
+    transform: translate3d(0, 36px, 0);
+    opacity: 0;
+  }
+}

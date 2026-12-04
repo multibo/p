@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.vercel/
+.pglite/
+.netlify/
+package-lock.json
+drizzle/
+migrations/
+src/i18n/
+*.md

@@ -1,0 +1,216 @@
+/*
+ * Visual polish, loaded last. Small, global refinements that make every screen read calmer and cleaner: softer
+ * light-mode shadows with a crisp edge, gentler dark-mode hairlines and a lit top edge on raised surfaces, balanced
+ * headings, tidier section rhythm, and phone-width fixes for the busiest rows. Colours stay the tokens in base.css.
+ */
+
+/* ---------- surfaces ---------- */
+:root {
+  /* A hairline edge plus a short, soft drop: cards sit on the page instead of floating over it. */
+  --card-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.035), 0 1px 2px rgba(0, 0, 0, 0.035), 0 10px 24px -14px rgba(0, 0, 0, 0.12);
+  --glass-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.05), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+}
+/* Dark: no drop shadows to separate surfaces, so a faint lit top edge and a quieter hairline do it instead. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --card-edge: inset 0 0.5px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+    --card-shadow: var(--card-edge);
+  }
+  :root:not([data-theme="light"]):not([data-contrast="more"]) {
+    --separator: rgba(84, 84, 92, 0.55);
+  }
+}
+:root[data-theme="dark"] {
+  --card-edge: inset 0 0.5px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+  --card-shadow: var(--card-edge);
+}
+:root[data-theme="dark"]:not([data-contrast="more"]) {
+  --separator: rgba(84, 84, 92, 0.55);
+}
+/* Lite mode keeps cheap shadows. */
+:root[data-perf="lite"] {
+  --card-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+/* Stat tiles and heroes share the card's edge. */
+.stat {
+  box-shadow: var(--card-shadow);
+}
+
+/* Separators start where the text does (after an avatar too), like the icon rows. */
+.list .row:has(> .avatar, > .row > .avatar) {
+  --inset: 68px;
+}
+.list .row:has(> .icon-sq, > .row > .icon-sq) {
+  --inset: 58px;
+}
+
+/* ---------- type ---------- */
+h1,
+h2,
+h3,
+.t-large,
+.t-headline {
+  text-wrap: balance;
+}
+p,
+.section-foot,
+.t-sub,
+.t-foot {
+  text-wrap: pretty;
+}
+.section-head h2 {
+  letter-spacing: -0.024em;
+}
+.section-foot {
+  padding-top: 9px;
+}
+/* Money reads as a column everywhere, not only on the hero. */
+.money,
+.amount,
+.row .value {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- rhythm ---------- */
+.section {
+  margin-bottom: 28px;
+}
+/* Consecutive cards in a section breathe evenly. */
+.section > .card + .card,
+.section > .card + .list,
+.section > .list + .card,
+.section > .list + .list {
+  margin-top: 12px;
+}
+
+/* ---------- controls ---------- */
+/* Tinted buttons get the same soft edge as cards in light mode, so they don't look flat on white. */
+.mini-btn {
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.mini-btn.wa-btn {
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, #25d366 22%, transparent);
+}
+/* Phones: the "₹ Paid" button drops its icon, so the tenant's amount and days late aren't cut short. */
+@media (max-width: 430px) {
+  .inbox-row .mini-btn:not(.wa-btn) svg {
+    display: none;
+  }
+  .inbox-row .mini-btn:not(.wa-btn) {
+    padding: 0 13px;
+  }
+  .inbox-row .row-actions {
+    gap: 5px;
+  }
+}
+
+/* The selected tab's lens takes a hint of the accent, so it reads as "here" in both themes. */
+.tab-lens {
+  background: color-mix(in srgb, var(--accent) 12%, var(--fill-2));
+}
+
+/* Keyboard focus: a clear ring, never on mouse or touch. */
+:focus-visible {
+  outline: 2.5px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  outline-offset: 2px;
+}
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Settings → App updates: the status card sits flush with the list under it. */
+.update-status.compact .ic-actions .btn {
+  height: 32px;
+}
+
+/* ---------- launch freshness (components/FreshNotice.tsx) ---------- */
+/* Opening into the last session's screens after a few days away: a glass pill says the numbers are refreshing. It
+   fades in after a short delay, so a refresh that lands at once never flashes it. */
+.fresh-notice {
+  position: fixed;
+  z-index: 94;
+  left: 50%;
+  top: calc(var(--safe-t) + 8px);
+  transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px 7px 13px;
+  min-height: 34px;
+  border-radius: 999px;
+  background: var(--glass-solid);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+  box-shadow: var(--glass-shadow), var(--card-edge);
+  color: var(--label-2);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+  animation: fresh-in 0.24s var(--spring, ease-out) 0.3s both;
+}
+.fresh-notice:not(.failed) {
+  padding-right: 14px;
+}
+.fresh-notice > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fresh-notice svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+.fresh-notice.failed svg {
+  color: var(--orange-text);
+}
+.fresh-retry {
+  flex: none;
+  height: 26px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.fresh-retry:active {
+  opacity: 0.7;
+}
+@keyframes fresh-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px) scale(0.96);
+  }
+}
+/* The old figures stay readable but step back until the fresh ones replace them. */
+.app.has-old-data :is(.money, .amount, .stat .value, .row .value) {
+  opacity: 0.55;
+  transition: opacity 0.3s ease;
+}
+.app :is(.money, .amount, .stat .value, .row .value) {
+  transition: opacity 0.3s ease;
+}
+
+/* ---------- full-screen problems (App.tsx FullError) ---------- */
+.full-error {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: calc(var(--safe-t) + 24px) calc(var(--safe-r) + 20px) calc(var(--safe-b) + 24px) calc(var(--safe-l) + 20px);
+}
+.full-error > .info-card {
+  width: min(100%, 420px);
+}
+
+/* Accessibility: the search bar and the comment composer hide their input's outline, so the box shows the ring. */
+.search:focus-within,
+.composer .box:focus-within {
+  outline: 2.5px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  outline-offset: 2px;
+}
