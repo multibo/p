@@ -80,6 +80,10 @@ appropriate.
 | --- | --- |
 | `SIGNING_SECRET` | Signs photo URLs. Generated and stored in the database when omitted |
 | `DATABASE_POOL_MAX` | Maximum postgres.js pool size for a function instance; default `5` |
+| `SUPABASE_URL` | Optional Supabase project URL |
+| `SUPABASE_PUBLISHABLE_KEY` | Optional browser-safe Supabase publishable key |
+| `SUPABASE_SECRET_KEY` | Optional server-only Supabase secret key; never expose this in the browser or Git |
+| `SUPABASE_JWKS_URL` | Optional Supabase JWKS endpoint for validating Supabase-issued tokens |
 | `RESEND_API_KEY` | Resend API key for password-reset email |
 | `EMAIL_FROM` | Verified sender such as `pOS <rent@example.com>` |
 | `SIGNUPS` | Set to `closed` to require an invite for account creation |
