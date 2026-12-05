@@ -51,7 +51,7 @@ function absoluteShareImage(): Plugin {
       const origin = publicOrigin();
       if (!origin) return html;
       return html.replace(
-        /(<meta\s+property="og:image"\s+content=")(\/[^"]*)(")/,
+       /(<meta\s+property="og:image"\s+content=")(\/[^"]*)("\s*\/?>)/,
         (_m, a: string, path: string, b: string) =>
           `${a}${origin}${path}${b}\n    <meta property="og:url" content="${origin}/" />`,
       );
