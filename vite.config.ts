@@ -87,7 +87,7 @@ export default defineConfig({
         scope: "/",
         display: "standalone",
         display_override: ["window-controls-overlay", "standalone"],
-        orientation: "portrait",
+        orientation: "any",
         background_color: "#f2f2f7",
         categories: ["finance", "productivity", "business"],
         icons: [

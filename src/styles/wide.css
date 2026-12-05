@@ -3,11 +3,11 @@
  * beside the content column, so owners working at a desk get one-click navigation that never covers a row, and it
  * stays put while scrolling. Phones are unchanged. Imported last in global.css so it wins the cascade.
  */
-@media (min-width: 1180px) and (min-height: 560px) {
+@media (min-width: 1024px) and (min-height: 500px) {
   :root {
     /* The content column. Pages marked `wide` (Home, Rent, Reports) get a wider one for two columns. */
     --col: 720px;
-    --dock-w: 440px;
+    --dock-w: clamp(360px, 38vw, 440px);
   }
   body:has(.page.wide) {
     --col: min(1180px, calc(100vw - 248px));
@@ -74,12 +74,13 @@
   display: none;
 }
 
-@media (min-width: 1180px) and (min-height: 560px) {
+@media (min-width: 1024px) and (min-height: 500px) {
   body:has(.page.wide) .app,
   body:has(.page.wide) .navbar {
     max-width: var(--col);
   }
   body:has(.page.wide) .fab {
+    left: auto;
     right: calc(50% - var(--col) / 2 + 20px);
   }
 
@@ -147,6 +148,7 @@
     inset: auto;
     top: calc(var(--safe-t) + 72px);
     bottom: 24px;
+    height: auto;
     right: calc(50% - var(--col) / 2 + var(--gap));
     width: calc(var(--dock-w) - var(--gap));
     z-index: 25;

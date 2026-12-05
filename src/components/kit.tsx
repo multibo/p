@@ -48,7 +48,7 @@ export function Page({
   /** Show the search button. Defaults to on for signed-in top-level screens (no back button), so phones, which
    * have no ⌘K, can always reach quick search. */
   search?: boolean;
-  /** On wide screens (≥1180px, next to the rail) the page may use a wider column for a two-column layout. */
+  /** On wide screens (≥1024px, next to the rail) the page may use a wider column for a two-column layout. */
   wide?: boolean;
 }) {
   const nav = useNavigate();
@@ -604,7 +604,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 /* ---------- Wide screens ---------- */
 
 /** Matches the navigation-rail breakpoint in src/styles/wide.css. */
-export const WIDE_QUERY = "(min-width: 1180px) and (min-height: 560px)";
+export const WIDE_QUERY = "(min-width: 1024px) and (min-height: 500px)";
 
 /** True on screens wide enough for the rail and two-column pages. */
 export function useWideScreen(): boolean {

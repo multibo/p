@@ -106,7 +106,7 @@
 
 /* Wide screens: the Collect button sits beside the content column, so it never covers row buttons. */
 @media (min-width: 1100px) {
-  .fab {
+  :root .fab {
     right: auto;
     left: calc(50% + 360px + 20px);
     bottom: calc(var(--safe-b) + 18px);
