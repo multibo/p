@@ -22,19 +22,28 @@ export interface GesturePrefs {
   longPress: boolean;
 }
 const KEY = "pos.gestures.v1";
-const DEFAULTS: GesturePrefs = { edgeBack: true, tabSwipe: true, rowSwipe: true, longPress: true };
+const DEFAULTS: GesturePrefs = {
+  edgeBack: true,
+  tabSwipe: true,
+  rowSwipe: true,
+  longPress: true,
+};
 
 function read(): GesturePrefs {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) || "{}");
-    return { ...DEFAULTS, ...(v && typeof v === "object" ? pickBooleans(v) : {}) };
+    return {
+      ...DEFAULTS,
+      ...(v && typeof v === "object" ? pickBooleans(v) : {}),
+    };
   } catch {
     return DEFAULTS;
   }
 }
 function pickBooleans(v: Record<string, unknown>): Partial<GesturePrefs> {
   const out: Partial<GesturePrefs> = {};
-  for (const k of Object.keys(DEFAULTS) as (keyof GesturePrefs)[]) if (typeof v[k] === "boolean") out[k] = v[k];
+  for (const k of Object.keys(DEFAULTS) as (keyof GesturePrefs)[])
+    if (typeof v[k] === "boolean") out[k] = v[k];
   return out;
 }
 
@@ -72,7 +81,8 @@ const NO_TAB_SWIPE =
   "input, textarea, select, [contenteditable='true'], .tabbar, .fab, .bulk-bar, .composer, .seg, .chips, [data-swipe-row], .qr, canvas, video, [data-no-swipe]";
 
 export const isTouchDevice = () =>
-  typeof window !== "undefined" && ("ontouchstart" in window || navigator.maxTouchPoints > 0);
+  typeof window !== "undefined" &&
+  ("ontouchstart" in window || navigator.maxTouchPoints > 0);
 
 function isStandalone() {
   return (
@@ -83,7 +93,8 @@ function isStandalone() {
 /** iOS Safari (not the installed app) has its own edge swipe back; doing it twice would go back two screens. */
 function browserOwnsEdgeSwipe() {
   const ios =
-    /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+    /iP(hone|ad|od)/.test(navigator.userAgent) ||
+    (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
   return ios && !isStandalone();
 }
 
@@ -106,7 +117,10 @@ function rafSetter(name: string, full: number) {
   const paint = () => {
     frame = 0;
     root.style.setProperty(name, `${value.toFixed(1)}px`);
-    root.style.setProperty(`${name}-p`, Math.min(1, Math.abs(value) / full).toFixed(3));
+    root.style.setProperty(
+      `${name}-p`,
+      Math.min(1, Math.abs(value) / full).toFixed(3),
+    );
   };
   return {
     set(v: number) {
@@ -127,7 +141,8 @@ function rafSetter(name: string, full: number) {
 const EDGE = 26;
 
 /** The current screen's Back button (Page marks it with data-back). */
-const backButton = () => document.querySelector<HTMLButtonElement>(".page [data-back]");
+const backButton = () =>
+  document.querySelector<HTMLButtonElement>(".page [data-back]");
 
 export function useEdgeSwipeBack() {
   const { edgeBack } = useGestures();
@@ -229,12 +244,18 @@ export function useEdgeSwipeBack() {
 
 /** How far the content leans while swiping, at most. */
 const LEAN = 46;
-const lean = (dx: number) => Math.sign(dx) * LEAN * (1 - 1 / (Math.abs(dx) / 160 + 1));
+const lean = (dx: number) =>
+  Math.sign(dx) * LEAN * (1 - 1 / (Math.abs(dx) / 160 + 1));
 
 /**
  * `tabs` are the tab paths in order; `current` is the active index (-1 off the tab screens). `go` navigates.
  */
-export function useTabSwipe(enabled: boolean, tabs: string[], current: number, go: (to: string) => void) {
+export function useTabSwipe(
+  enabled: boolean,
+  tabs: string[],
+  current: number,
+  go: (to: string) => void,
+) {
   const { tabSwipe } = useGestures();
   const key = tabs.join("|");
   useEffect(() => {
@@ -255,7 +276,12 @@ export function useTabSwipe(enabled: boolean, tabs: string[], current: number, g
       const target = e.target as Element | null;
       // Leave the screen edges to the system's own back gesture.
       if (x < EDGE + 6 || x > window.innerWidth - EDGE - 6) return;
-      if (document.querySelector(BLOCKERS) || target?.closest(NO_TAB_SWIPE) || inHorizontalScroller(target)) return;
+      if (
+        document.querySelector(BLOCKERS) ||
+        target?.closest(NO_TAB_SWIPE) ||
+        inHorizontalScroller(target)
+      )
+        return;
       if (document.documentElement.dataset.pull) return;
       startX = x;
       startY = e.touches[0].clientY;
@@ -294,7 +320,10 @@ export function useTabSwipe(enabled: boolean, tabs: string[], current: number, g
       if (!locked) return;
       const v = Math.abs(dx) / Math.max(1, performance.now() - t0);
       const next = current + (dx < 0 ? 1 : -1);
-      const go_ = next >= 0 && next < tabs.length && (Math.abs(dx) > 96 || (v > 0.55 && Math.abs(dx) > 48));
+      const go_ =
+        next >= 0 &&
+        next < tabs.length &&
+        (Math.abs(dx) > 96 || (v > 0.55 && Math.abs(dx) > 48));
       root.dataset.tabDrag = "settling";
       drag.set(0);
       clearTimeout(timer);

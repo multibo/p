@@ -51,7 +51,11 @@ export default function Receipts() {
           </span>
           <span className="amount-sm">₹26,500</span>
         </div>
-        <div className="t-foot c2 mt8">{t("Rupees twenty-six thousand five hundred only. Received with thanks.")}</div>
+        <div className="t-foot c2 mt8">
+          {t(
+            "Rupees twenty-six thousand five hundred only. Received with thanks.",
+          )}
+        </div>
       </div>
       <div className="list mt12">
         <div className="row">

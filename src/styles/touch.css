@@ -1,0 +1,163 @@
+/*
+ * Comfortable touch targets and dark-mode legibility.
+ *
+ * Small controls keep their look; an invisible ::after grows the tappable area to 40px+ so the layout doesn't move.
+ * Horizontal growth stays within half the gap to the next control, so neighbouring hit areas never overlap.
+ */
+
+.chip,
+.mini-btn,
+.stepper button,
+.qs-call,
+.follow-del {
+  position: relative;
+}
+.chip::after,
+.mini-btn::after,
+.stepper button::after,
+.qs-call::after,
+.follow-del::after {
+  content: "";
+  position: absolute;
+  border-radius: inherit;
+}
+/* Filter chips: 34px → 42px tall (chips sit 8px apart). */
+.chip::after {
+  inset: -4px -3px;
+}
+/* Row action buttons ("₹ Paid", WhatsApp, "View", …): 34px → 42px tall. */
+.mini-btn::after {
+  inset: -4px -2px;
+}
+/* The icon-only WhatsApp button on phones is a little wider too. */
+@media (max-width: 430px) {
+  .inbox-row .mini-btn.wa-btn {
+    width: 36px;
+  }
+}
+/* Automations −/+ steppers: 34px → 40px square. */
+.stepper button::after {
+  inset: -3px;
+}
+/* Quick search: the call button on each result row (34px → 40px) and the clear (×) button in the field. */
+.qs-call::after {
+  inset: -3px;
+}
+.qs-clear {
+  width: 40px;
+  height: 40px;
+  margin: 0 -6px 0 -4px;
+}
+/* Follow-up timeline delete: 32px → 40px. */
+.follow-del::after {
+  inset: -4px;
+}
+
+/* Info card "Dismiss" (×): 30px → 32px visible, 42px tappable. Still inside the card's rounded corner. */
+.ic-close {
+  width: 32px;
+  height: 32px;
+}
+.ic-close::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+}
+.info-card.compact:has(.ic-close) .ic-body {
+  padding-right: 30px;
+}
+
+/* ---------- dark-mode legibility ---------- */
+
+/* Info card eyebrow ("NEW", "TIP", …): small uppercase text needs a brighter tone on dark surfaces. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .info-card,
+  :root:not([data-theme="light"]) .ic-art {
+    --tone-text: color-mix(in srgb, var(--tone) 55%, #fff);
+  }
+}
+:root[data-theme="dark"] .info-card,
+:root[data-theme="dark"] .ic-art {
+  --tone-text: color-mix(in srgb, var(--tone) 55%, #fff);
+}
+
+/* Disabled toggle rows (e.g. Settings → "Push on this device" when blocked): the state ("Off") and title stay
+   readable; the striped switch and lock icon already say the row can't be changed. */
+.row.toggle-row.is-disabled .title,
+.row.toggle-row.is-disabled .switch-state {
+  color: var(--label-2);
+}
+
+/* Follow-up timeline dates and the delete button use the secondary label colour (label-3 is ~2:1 on dark cards). */
+.follow-timeline .when,
+.follow-del {
+  color: var(--label-2);
+}
+.follow-del.armed {
+  color: var(--red-text);
+}
+
+/* ---------- screen-by-screen review (owner tools, tenant, staff, signed-out) ---------- */
+
+/* Small buttons (.btn.sm, toast actions, "Retry" on the fresh-data notice, install prompt ×, row circle buttons). */
+.btn.sm,
+.toast-action,
+.fresh-retry,
+.row-actions .circle-btn,
+.unit-actions .circle-btn {
+  position: relative;
+}
+/* .ip-close is already absolutely positioned, which anchors its ::after. */
+.btn.sm::after,
+.toast-action::after,
+.fresh-retry::after,
+.ip-close::after,
+.row-actions .circle-btn::after,
+.unit-actions .circle-btn::after {
+  content: "";
+  position: absolute;
+  border-radius: inherit;
+}
+.btn.sm::after,
+.toast-action::after {
+  inset: -4px -2px;
+}
+.fresh-retry::after {
+  inset: -8px -2px;
+}
+.ip-close::after {
+  inset: -4px;
+}
+.row-actions .circle-btn::after {
+  inset: -2px;
+}
+.unit-actions .circle-btn::after {
+  inset: -1px;
+}
+.update-status.compact .ic-actions .btn {
+  height: 36px;
+}
+/* Rent calendar previous / next month. */
+.cal-nav {
+  width: 40px;
+  height: 40px;
+}
+
+/* Small phones (≤360px): large figures and the Welcome title scale down so long amounts (₹1,25,000) and Hindi
+   headings stay on one line inside the card. */
+@media (max-width: 360px) {
+  .welcome-hero h1 {
+    font-size: 38px;
+    line-height: 42px;
+  }
+  .hero .amount,
+  .slip-amount strong {
+    font-size: 36px;
+    line-height: 42px;
+  }
+  .due-hero .amount {
+    font-size: 42px;
+    line-height: 48px;
+  }
+}

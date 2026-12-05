@@ -15,7 +15,8 @@
  */
 
 const EDITABLE = /^(INPUT|TEXTAREA)$/;
-const NOT_TYPED = /^(checkbox|radio|range|color|file|button|submit|reset|image|hidden)$/i;
+const NOT_TYPED =
+  /^(checkbox|radio|range|color|file|button|submit|reset|image|hidden)$/i;
 
 export function isTypingTarget(el: Element | null): el is HTMLElement {
   if (!(el instanceof HTMLElement)) return false;
@@ -73,13 +74,26 @@ export function initKeyboard() {
 
   // "Next" on a phone keyboard: move to the next field in the same sheet or page, or close the keyboard on the last.
   document.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter" || e.defaultPrevented || e.isComposing || !touch.matches) return;
+    if (
+      e.key !== "Enter" ||
+      e.defaultPrevented ||
+      e.isComposing ||
+      !touch.matches
+    )
+      return;
     const el = e.target as HTMLElement | null;
     // Only the app's own form rows (kit `Field`); real <form>s keep submitting on Enter.
-    if (!(el instanceof HTMLInputElement) || NOT_TYPED.test(el.type) || !el.closest(".field") || el.closest("form"))
+    if (
+      !(el instanceof HTMLInputElement) ||
+      NOT_TYPED.test(el.type) ||
+      !el.closest(".field") ||
+      el.closest("form")
+    )
       return;
     const scope = el.closest(".sheet, main, [role='dialog']") ?? document.body;
-    const fields = [...scope.querySelectorAll<HTMLElement>("input, textarea, select")].filter(
+    const fields = [
+      ...scope.querySelectorAll<HTMLElement>("input, textarea, select"),
+    ].filter(
       (f) =>
         isTypingTarget(f) &&
         !f.matches(":disabled, [readonly]") &&
@@ -104,6 +118,8 @@ export function revealField(el: HTMLElement) {
   const r = el.getBoundingClientRect();
   const margin = 24;
   if (r.top >= top + 64 && r.bottom <= bottom - margin) return;
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion;
+  const reduce =
+    matchMedia("(prefers-reduced-motion: reduce)").matches ||
+    document.documentElement.dataset.motion;
   el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
 }

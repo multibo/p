@@ -14,19 +14,11 @@ export function setBindings(values: Bindings) {
   overrides = { ...values };
 }
 
-export function bindings(): Bindings {
-  return overrides;
-}
-
 function raw(name: string): unknown {
   if (name in overrides) return overrides[name];
-  return (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[name];
-}
-
-/** True once a setting of that name has a value. */
-export function hasBinding(name: string): boolean {
-  const v = raw(name);
-  return v != null && (typeof v !== "string" || v.trim() !== "");
+  return (
+    globalThis as { process?: { env?: Record<string, string | undefined> } }
+  ).process?.env?.[name];
 }
 
 /** Reads a plain-text setting (environment variable or override). Blank counts as unset. */

@@ -3,7 +3,11 @@ import { useParams } from "react-router";
 import { api, ApiError, invalidate, useApi } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { dateLabel, relTime } from "../../lib/format";
-import type { Priority, RequestDetailResponse, RequestStatus } from "../../lib/types";
+import type {
+  Priority,
+  RequestDetailResponse,
+  RequestStatus,
+} from "../../lib/types";
 import {
   ErrorState,
   Lightbox,
@@ -24,8 +28,15 @@ import { I } from "../../components/icons";
 import { Thumb, usePhotos } from "../../components/PhotoPicker";
 import "../../styles/ops.css";
 import { useT } from "../../lib/i18n";
-import { commentPath, requestUpdatePath, sendOrQueue } from "../../lib/sync/outbox";
-import { summarizeRequest, type RequestSummaryReply } from "../../lib/assistant";
+import {
+  commentPath,
+  requestUpdatePath,
+  sendOrQueue,
+} from "../../lib/sync/outbox";
+import {
+  summarizeRequest,
+  type RequestSummaryReply,
+} from "../../lib/assistant";
 import { haptic } from "../../lib/ui/perf";
 
 const SYSTEM = /^(Reopened|Marked in progress|Marked done)\.$/;
@@ -34,7 +45,8 @@ export default function RequestDetail() {
   const t = useT();
   const { id = "" } = useParams();
   const { me } = useAuth();
-  const canManage = me?.profile?.role === "owner" || me?.profile?.role === "staff";
+  const canManage =
+    me?.profile?.role === "owner" || me?.profile?.role === "staff";
   const key = `/api/requests/${id}`;
   const { data, error, loading, reload } = useApi<RequestDetailResponse>(key);
   const [photo, setPhoto] = useState<string | null>(null);
@@ -45,11 +57,12 @@ export default function RequestDetail() {
 
   // Scroll to the newest update when one is added, but not on first open.
   useEffect(() => {
-    const n = data?.comments.length;
+    const n = data?.comments?.length;
     if (n === undefined) return;
-    if (seen.current !== null && n > seen.current) end.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+    if (seen.current !== null && n > seen.current)
+      end.current?.scrollIntoView({ block: "end", behavior: "smooth" });
     seen.current = n;
-  }, [data?.comments.length]);
+  }, [data?.comments?.length]);
 
   if (loading)
     return (
@@ -60,20 +73,30 @@ export default function RequestDetail() {
   if (error || !data)
     return (
       <Page title="Request" back tabs={false}>
-        <ErrorState error={error ?? { message: "Couldn't load this request." }} retry={reload} />
+        <ErrorState
+          error={error ?? { message: "Couldn't load this request." }}
+          retry={reload}
+        />
       </Page>
     );
 
   const r = data.request;
 
-  async function update(patch: Record<string, unknown>, tag: string, done: string) {
+  async function update(
+    patch: Record<string, unknown>,
+    tag: string,
+    done: string,
+  ) {
     setBusy(tag);
     try {
       await api(key, { method: "PATCH", body: patch });
       invalidate("/api/requests", "/api/dashboard", "/api/tenants");
       toast(done);
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : "Couldn't update the request", "alert");
+      toast(
+        e instanceof ApiError ? e.message : "Couldn't update the request",
+        "alert",
+      );
     } finally {
       setBusy("");
     }
@@ -85,7 +108,12 @@ export default function RequestDetail() {
    */
   async function setStatus(v: RequestStatus) {
     if (v === r.status || busy) return;
-    const done = v === "done" ? "Marked done" : v === "in_progress" ? "Marked in progress" : "Reopened";
+    const done =
+      v === "done"
+        ? "Marked done"
+        : v === "in_progress"
+          ? "Marked in progress"
+          : "Reopened";
     setBusy("status");
     try {
       const res = await sendOrQueue({
@@ -96,14 +124,21 @@ export default function RequestDetail() {
         detail: done,
       });
       haptic("success");
-      if (res.queued) toast("Saved on this phone. It's sent when you're back online.", "cloudUp");
+      if (res.queued)
+        toast(
+          "Saved on this phone. It's sent when you're back online.",
+          "cloudUp",
+        );
       else {
         invalidate("/api/requests", "/api/dashboard", "/api/tenants");
         toast(done);
       }
     } catch (e) {
       haptic("warn");
-      toast(e instanceof ApiError ? e.message : "Couldn't update the request", "alert");
+      toast(
+        e instanceof ApiError ? e.message : "Couldn't update the request",
+        "alert",
+      );
       if (e instanceof ApiError && e.code === "conflict") {
         invalidate("/api/requests", "/api/dashboard");
         reload();
@@ -114,20 +149,34 @@ export default function RequestDetail() {
   }
 
   return (
-    <Page title={r.title} back tabs={false} eyebrow={`${r.unitLabel} · ${r.propertyName}`}>
+    <Page
+      title={r.title}
+      back
+      tabs={false}
+      eyebrow={`${r.unitLabel} · ${r.propertyName}`}
+    >
       <Section>
         <div className="card">
           <div className="between">
             <span className="hstack" style={{ gap: 8 }}>
-              <span className="dot" style={{ background: PRIORITY_COLOR[r.priority] }} />
-              <span className="t-sub w6" style={{ color: PRIORITY_TEXT[r.priority] }}>
+              <span
+                className="dot"
+                style={{ background: PRIORITY_COLOR[r.priority] }}
+              />
+              <span
+                className="t-sub w6"
+                style={{ color: PRIORITY_TEXT[r.priority] }}
+              >
                 {priorityLabel(r.priority, true)}
               </span>
             </span>
             <StatusPill status={r.status} />
           </div>
           {r.description && (
-            <p className="t-body" style={{ margin: "12px 0 0", whiteSpace: "pre-wrap" }}>
+            <p
+              className="t-body"
+              style={{ margin: "12px 0 0", whiteSpace: "pre-wrap" }}
+            >
               {r.description}
             </p>
           )}
@@ -190,7 +239,9 @@ export default function RequestDetail() {
             <SelectField<Priority>
               label="Priority"
               value={r.priority}
-              onChange={(v) => update({ priority: v }, "priority", "Priority updated")}
+              onChange={(v) =>
+                update({ priority: v }, "priority", "Priority updated")
+              }
               options={[
                 { value: "low", label: "Low" },
                 { value: "medium", label: "Medium" },
@@ -203,11 +254,14 @@ export default function RequestDetail() {
               <Spinner size={14} /> {t("Saving…")}
             </div>
           )}
-          {!data.assignees.some((a) => a.role === "staff") && me?.profile?.role === "owner" && (
-            <div className="section-foot">
-              {t("Invite a caretaker from More → Invites to assign requests to them.")}
-            </div>
-          )}
+          {!data.assignees.some((a) => a.role === "staff") &&
+            me?.profile?.role === "owner" && (
+              <div className="section-foot">
+                {t(
+                  "Invite a caretaker from More → Invites to assign requests to them.",
+                )}
+              </div>
+            )}
         </Section>
       )}
 
@@ -232,21 +286,31 @@ export default function RequestDetail() {
       <div className="thread" aria-live="polite">
         {!data.comments.length && (
           <div className="bubble system">
-            {data.canComment ? t("No updates yet. Add a comment or photo below.") : t("No updates yet.")}
+            {data.canComment
+              ? t("No updates yet. Add a comment or photo below.")
+              : t("No updates yet.")}
           </div>
         )}
         {data.comments.map((c) =>
           SYSTEM.test(c.body) && !c.photo ? (
             <div key={c.id} className="bubble system">
               {c.mine ? t("You") : c.authorName}{" "}
-              {c.body.replace(/\.$/, "").toLowerCase().replace("marked", "marked this")} · {relTime(c.createdAt)}
+              {c.body
+                .replace(/\.$/, "")
+                .toLowerCase()
+                .replace("marked", "marked this")}{" "}
+              · {relTime(c.createdAt)}
             </div>
           ) : (
             <div key={c.id} className={`bubble ${c.mine ? "mine" : ""}`}>
               {!c.mine && <div className="who">{c.authorName}</div>}
               {c.body && <div style={{ whiteSpace: "pre-wrap" }}>{c.body}</div>}
               {c.photo && (
-                <button className="bubble-photo" onClick={() => setPhoto(c.photo)} aria-label={t("Open photo")}>
+                <button
+                  className="bubble-photo"
+                  onClick={() => setPhoto(c.photo)}
+                  aria-label={t("Open photo")}
+                >
                   <img src={c.photo} alt="" loading="lazy" />
                 </button>
               )}
@@ -261,7 +325,9 @@ export default function RequestDetail() {
         <Composer requestKey={key} requestId={r.id} requestTitle={r.title} />
       ) : (
         <div className="composer-note t-foot c2" role="note">
-          {t("Only the person who raised this request can add comments. You'll see updates here.")}
+          {t(
+            "Only the person who raised this request can add comments. You'll see updates here.",
+          )}
         </div>
       )}
       <Lightbox src={photo} onClose={() => setPhoto(null)} />
@@ -285,7 +351,10 @@ function Composer({
   const input = useRef<HTMLInputElement>(null);
   const toast = useToast();
   const p = photos.photos[0];
-  const canSend = (!!text.trim() || (!!p && p.state === "done")) && !photos.uploading && !busy;
+  const canSend =
+    (!!text.trim() || (!!p && p.state === "done")) &&
+    !photos.uploading &&
+    !busy;
 
   async function send() {
     if (!canSend) return;
@@ -300,7 +369,11 @@ function Composer({
       });
       setText("");
       photos.reset();
-      if (res.queued) toast("Saved on this phone. It's sent when you're back online.", "cloudUp");
+      if (res.queued)
+        toast(
+          "Saved on this phone. It's sent when you're back online.",
+          "cloudUp",
+        );
       else invalidate(requestKey, "/api/requests");
     } catch (e) {
       toast(e instanceof ApiError ? e.message : "Couldn't send", "alert");
@@ -348,7 +421,11 @@ function Composer({
               e.target.style.height = `${Math.min(120, e.target.scrollHeight)}px`;
             }}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && window.matchMedia("(pointer: fine)").matches) {
+              if (
+                e.key === "Enter" &&
+                !e.shiftKey &&
+                window.matchMedia("(pointer: fine)").matches
+              ) {
                 e.preventDefault();
                 send();
               }
@@ -361,7 +438,11 @@ function Composer({
             disabled={!canSend}
             style={{ width: 32, height: 32, margin: "6px 0" }}
           >
-            {busy ? <Spinner size={16} /> : <I.send style={{ width: 18, height: 18 }} />}
+            {busy ? (
+              <Spinner size={16} />
+            ) : (
+              <I.send style={{ width: 18, height: 18 }} />
+            )}
           </button>
         </div>
       </div>
@@ -370,7 +451,7 @@ function Composer({
 }
 
 /**
- * "Summarize" for owner and staff: where the request stands and the next step, from the assistant (Workers AI, with a
+ * "Summarize" for owner and staff: where the request stands and the next step, from the assistant (AI Gateway, with a
  * template fallback on the server). AI text is labelled as a draft.
  */
 function AssistantSummary({ requestId }: { requestId: number }) {
@@ -387,7 +468,9 @@ function AssistantSummary({ requestId }: { requestId: number }) {
       setReply(await summarizeRequest(requestId));
       haptic("success");
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "Couldn't summarize this request");
+      setErr(
+        e instanceof ApiError ? e.message : "Couldn't summarize this request",
+      );
     } finally {
       setBusy(false);
     }
@@ -401,22 +484,32 @@ function AssistantSummary({ requestId }: { requestId: number }) {
             <>
               <div className="between">
                 <span className="t-sub w6">{t("Summary")}</span>
-                {reply.source === "ai" && <span className="pill blue">{t("AI draft")}</span>}
+                {reply.source === "ai" && (
+                  <span className="pill blue">{t("AI draft")}</span>
+                )}
               </div>
-              <p className="t-body" style={{ margin: "6px 0 0", whiteSpace: "pre-wrap" }}>
+              <p
+                className="t-body"
+                style={{ margin: "6px 0 0", whiteSpace: "pre-wrap" }}
+              >
                 {reply.summary}
               </p>
               {reply.next && (
                 <>
                   <div className="t-sub w6 mt12">{t("Next step")}</div>
-                  <p className="t-body" style={{ margin: "6px 0 0", whiteSpace: "pre-wrap" }}>
+                  <p
+                    className="t-body"
+                    style={{ margin: "6px 0 0", whiteSpace: "pre-wrap" }}
+                  >
                     {reply.next}
                   </p>
                 </>
               )}
               {reply.source === "ai" && (
                 <div className="t-foot c2 mt8">
-                  {t("Written by AI from this request. Check it before acting on it.")}
+                  {t(
+                    "Written by AI from this request. Check it before acting on it.",
+                  )}
                 </div>
               )}
             </>
@@ -426,12 +519,22 @@ function AssistantSummary({ requestId }: { requestId: number }) {
             </p>
           )}
           {err && (
-            <p className="t-foot c-red mt8" role="alert" style={{ margin: "8px 0 0" }}>
+            <p
+              className="t-foot c-red mt8"
+              role="alert"
+              style={{ margin: "8px 0 0" }}
+            >
               {t(err)}
             </p>
           )}
         </div>
-        <button type="button" className="btn tinted sm auto mt12" onClick={run} disabled={busy} aria-busy={busy}>
+        <button
+          type="button"
+          className="btn tinted sm auto mt12"
+          onClick={run}
+          disabled={busy}
+          aria-busy={busy}
+        >
           {busy ? <Spinner size={14} /> : <I.sparkle aria-hidden="true" />}{" "}
           {reply ? t("Summarize again") : t("Summarize")}
         </button>

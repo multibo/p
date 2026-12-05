@@ -66,7 +66,13 @@ class ReceiptWriter extends Writer {
     super.newPage();
     const H = this.size[1];
     const p = this.page;
-    p.drawRectangle({ x: 0, y: 0, width: this.size[0], height: H, color: SHEET });
+    p.drawRectangle({
+      x: 0,
+      y: 0,
+      width: this.size[0],
+      height: H,
+      color: SHEET,
+    });
     // A soft drop shadow, then the paper itself.
     p.drawSvgPath(slipPath(H), { x: 1.2, y: H - 1.8, color: SHADOW });
     p.drawSvgPath(slipPath(H), { x: 0, y: H, color: PAPER });
@@ -95,18 +101,40 @@ class ReceiptWriter extends Writer {
       const size = 6.5;
       const tw = this.font.widthOfTextAtSize(t, size);
       const cx = (SLIP.left + SLIP.right) / 2;
-      this.page.drawRectangle({ x: cx - tw / 2 - 6, y: y - 4, width: tw + 12, height: 8, color: PAPER });
-      this.page.drawText(t, { x: cx - tw / 2, y: y - 2.3, size, font: this.font, color: MUTED });
+      this.page.drawRectangle({
+        x: cx - tw / 2 - 6,
+        y: y - 4,
+        width: tw + 12,
+        height: 8,
+        color: PAPER,
+      });
+      this.page.drawText(t, {
+        x: cx - tw / 2,
+        y: y - 2.3,
+        size,
+        font: this.font,
+        color: MUTED,
+      });
     }
     this.y -= 14;
   }
   /** Label on the left, value on the right; tighter leading than the letter-style pairs elsewhere. */
-  pair(label: string, value: string, o: { bold?: boolean; size?: number } = {}) {
+  pair(
+    label: string,
+    value: string,
+    o: { bold?: boolean; size?: number } = {},
+  ) {
     const size = o.size ?? 9;
     const f = o.bold ? this.bold : this.font;
     const vals = this.wrap(value, size, f, this.w * 0.7);
     this.ensure(size * 1.3 * vals.length + 6);
-    this.page.drawText(safe(label), { x: this.m, y: this.y - size, size, font: this.font, color: MUTED });
+    this.page.drawText(safe(label), {
+      x: this.m,
+      y: this.y - size,
+      size,
+      font: this.font,
+      color: MUTED,
+    });
     vals.forEach((l, i) => {
       this.page.drawText(l, {
         x: this.m + this.w - f.widthOfTextAtSize(l, size),
@@ -137,12 +165,25 @@ class ReceiptWriter extends Writer {
     this.ensure(size + 4);
     const t = safe(s);
     const x = (this.size[0] - f.widthOfTextAtSize(t, size)) / 2;
-    this.page.drawText(t, { x, y: this.y - size, size, font: f, color: o.color ?? INK });
+    this.page.drawText(t, {
+      x,
+      y: this.y - size,
+      size,
+      font: f,
+      color: o.color ?? INK,
+    });
   }
 }
 
 /** A rounded "pill" label (PAID IN FULL, PART PAID, VOID) centred on `cx`. */
-function pill(page: PDFPage, bold: PDFFont, text: string, cx: number, top: number, color: RGB) {
+function pill(
+  page: PDFPage,
+  bold: PDFFont,
+  text: string,
+  cx: number,
+  top: number,
+  color: RGB,
+) {
   const size = 7.5;
   const t = safe(text);
   const w = bold.widthOfTextAtSize(t, size) + 16;
@@ -153,7 +194,15 @@ function pill(page: PDFPage, bold: PDFFont, text: string, cx: number, top: numbe
   const y0 = H - top;
   page.drawSvgPath(
     `M${x + r} ${y0}H${x + w - r}A${r} ${r} 0 0 1 ${x + w - r} ${y0 + h}H${x + r}A${r} ${r} 0 0 1 ${x + r} ${y0}Z`,
-    { x: 0, y: H, color, opacity: 0.12, borderColor: color, borderWidth: 0.8, borderOpacity: 0.6 },
+    {
+      x: 0,
+      y: H,
+      color,
+      opacity: 0.12,
+      borderColor: color,
+      borderWidth: 0.8,
+      borderOpacity: 0.6,
+    },
   );
   page.drawText(t, { x: x + 8, y: top - h + 4.6, size, font: bold, color });
 }
@@ -175,8 +224,20 @@ export async function renderReceipt(m: ReceiptModel): Promise<Uint8Array> {
   /* ---- Header: logo, wordmark, number and date ---- */
   const top = w.y;
   drawLogo(first, w.m, top, 30);
-  first.drawText("pOS", { x: w.m + 38, y: top - 13, size: 14, font: bold, color: BRAND });
-  first.drawText("RENT RECEIPT", { x: w.m + 38, y: top - 25, size: 7.5, font: bold, color: MUTED });
+  first.drawText("pOS", {
+    x: w.m + 38,
+    y: top - 13,
+    size: 14,
+    font: bold,
+    color: BRAND,
+  });
+  first.drawText("RENT RECEIPT", {
+    x: w.m + 38,
+    y: top - 25,
+    size: 7.5,
+    font: bold,
+    color: MUTED,
+  });
   const no = safe(`No. ${m.number}`);
   first.drawText(no, {
     x: w.m + w.w - bold.widthOfTextAtSize(no, 9.5),
@@ -199,7 +260,11 @@ export async function renderReceipt(m: ReceiptModel): Promise<Uint8Array> {
   /* ---- Amount ---- */
   w.centered("AMOUNT RECEIVED", { size: 7.5, bold: true, color: MUTED });
   w.lineDone(7.5, 1.9);
-  w.centered(inr(m.amount), { size: 26, bold: true, color: m.voided ? MUTED : INK });
+  w.centered(inr(m.amount), {
+    size: 26,
+    bold: true,
+    color: m.voided ? MUTED : INK,
+  });
   w.lineDone(26, 1.18);
   for (const l of w.wrap(m.amountWords, 8.5, font, w.w)) {
     w.centered(l, { size: 8.5, color: MUTED });
@@ -233,7 +298,9 @@ export async function renderReceipt(m: ReceiptModel): Promise<Uint8Array> {
   w.pair("Premises", `${m.unitLabel}, ${m.propertyName}`, { size: PAIR });
   if (m.address) w.pair("Address", m.address, { size: PAIR });
   w.dots();
-  w.pair("Paid on", `${dateLong(m.paidOn)} · ${METHOD[m.method] ?? m.method}`, { size: PAIR });
+  w.pair("Paid on", `${dateLong(m.paidOn)} · ${METHOD[m.method] ?? m.method}`, {
+    size: PAIR,
+  });
   if (m.utr) w.pair("Reference / UTR", m.utr, { size: PAIR });
   if (m.note) w.pair("Note", m.note, { size: PAIR });
   w.dots();
@@ -244,10 +311,16 @@ export async function renderReceipt(m: ReceiptModel): Promise<Uint8Array> {
     w.lineDone(7.5, 1.9);
     for (const l of lines) {
       const of =
-        l.extra > 0 ? ` of ${inr(l.chargeAmount)} (incl. ${inr(l.extra)} meter)` : ` of ${inr(l.chargeAmount)}`;
-      w.pair(monthLong(l.month), `${inr(l.applied)}${of}${l.balance ? ` · ${inr(l.balance)} left` : " · paid"}`, {
-        size: 8.5,
-      });
+        l.extra > 0
+          ? ` of ${inr(l.chargeAmount)} (incl. ${inr(l.extra)} meter)`
+          : ` of ${inr(l.chargeAmount)}`;
+      w.pair(
+        monthLong(l.month),
+        `${inr(l.applied)}${of}${l.balance ? ` · ${inr(l.balance)} left` : " · paid"}`,
+        {
+          size: 8.5,
+        },
+      );
     }
     w.dots();
   } else {
@@ -255,9 +328,12 @@ export async function renderReceipt(m: ReceiptModel): Promise<Uint8Array> {
       w.pair("Rent", inr(m.chargeAmount - m.extra), { size: PAIR });
       w.pair("Utilities (meter)", inr(m.extra), { size: PAIR });
     }
-    w.pair(`Total for ${monthLong(m.month)}`, inr(m.chargeAmount), { size: PAIR });
+    w.pair(`Total for ${monthLong(m.month)}`, inr(m.chargeAmount), {
+      size: PAIR,
+    });
     // Only worth a line when earlier payments also went toward the month.
-    if (m.paidTotal !== m.amount) w.pair("Paid so far", inr(m.paidTotal), { size: PAIR });
+    if (m.paidTotal !== m.amount)
+      w.pair("Paid so far", inr(m.paidTotal), { size: PAIR });
     w.dots();
   }
 
@@ -265,13 +341,24 @@ export async function renderReceipt(m: ReceiptModel): Promise<Uint8Array> {
   w.ensure(44);
   const bandTop = w.y + 2;
   const band = lines.length ? 36 : 22;
-  w.page.drawRectangle({ x: w.m - 8, y: bandTop - band, width: w.w + 16, height: band, color: TINT });
-  w.y -= 5;
-  if (lines.length) w.pair("Total received", inr(m.amount), { bold: true, size: 9.5 });
-  w.pair(lines.length ? "Balance on these months" : "Balance", m.balance ? inr(m.balance) : "Nil · paid in full", {
-    bold: true,
-    size: 9.5,
+  w.page.drawRectangle({
+    x: w.m - 8,
+    y: bandTop - band,
+    width: w.w + 16,
+    height: band,
+    color: TINT,
   });
+  w.y -= 5;
+  if (lines.length)
+    w.pair("Total received", inr(m.amount), { bold: true, size: 9.5 });
+  w.pair(
+    lines.length ? "Balance on these months" : "Balance",
+    m.balance ? inr(m.balance) : "Nil · paid in full",
+    {
+      bold: true,
+      size: 9.5,
+    },
+  );
   w.y = Math.min(w.y, bandTop - band - 4);
 
   /* ---- Signature, then the tear-off verification stub ---- */
@@ -313,7 +400,11 @@ export async function renderReceipt(m: ReceiptModel): Promise<Uint8Array> {
     w.perforation("VERIFICATION STUB");
     const stubTop = w.y;
     drawQr(w, m.verifyUrl, w.m + w.w - QR, stubTop, QR);
-    w.text("Scan to verify this receipt", { size: 9.5, bold: true, color: BRAND });
+    w.text("Scan to verify this receipt", {
+      size: 9.5,
+      bold: true,
+      color: BRAND,
+    });
     w.lineDone(9.5, 1.6);
     for (const l of w.wrap(
       `Opens the pOS verification page for receipt ${m.number}: it shows the amount, the date and whether the receipt is still valid.`,

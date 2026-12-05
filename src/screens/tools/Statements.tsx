@@ -4,7 +4,15 @@ import { useAuth } from "../../lib/auth";
 import { monthLabel, rupees } from "../../lib/format";
 import type { StatementsResponse, StatementTenancy } from "../../lib/types";
 import type { StatementModel } from "../../../shared/pdf/models";
-import { Empty, ErrorState, Page, Section, Segmented, SelectField, SkeletonPage } from "../../components/kit";
+import {
+  Empty,
+  ErrorState,
+  Page,
+  Section,
+  Segmented,
+  SelectField,
+  SkeletonPage,
+} from "../../components/kit";
 import { PdfButton } from "./TenantDocs";
 import { useT } from "../../lib/i18n";
 
@@ -39,30 +47,53 @@ function monthsBetween(from: string, to: string) {
 }
 
 /** The values a period can take for one tenancy, newest first, with labels. */
-function choices(t: StatementTenancy | undefined, period: Period): { value: string; label: string }[] {
+function choices(
+  t: StatementTenancy | undefined,
+  period: Period,
+): { value: string; label: string }[] {
   if (!t?.firstMonth || !t.lastMonth) return [];
   const months = monthsBetween(t.firstMonth, t.lastMonth);
-  if (period === "month") return months.map((m) => ({ value: m, label: monthLabel(m, true) }));
-  if (period === "year") return [...new Set(months.map((m) => m.slice(0, 4)))].map((y) => ({ value: y, label: y }));
+  if (period === "month")
+    return months.map((m) => ({ value: m, label: monthLabel(m, true) }));
+  if (period === "year")
+    return [...new Set(months.map((m) => m.slice(0, 4)))].map((y) => ({
+      value: y,
+      label: y,
+    }));
   // Financial years start in April: Jan–Mar belong to the year before.
-  const fys = [...new Set(months.map((m) => Number(m.slice(0, 4)) - (Number(m.slice(5, 7)) < 4 ? 1 : 0)))];
-  return fys.map((y) => ({ value: String(y), label: `FY ${y}–${String((y + 1) % 100).padStart(2, "0")}` }));
+  const fys = [
+    ...new Set(
+      months.map(
+        (m) => Number(m.slice(0, 4)) - (Number(m.slice(5, 7)) < 4 ? 1 : 0),
+      ),
+    ),
+  ];
+  return fys.map((y) => ({
+    value: String(y),
+    label: `FY ${y}–${String((y + 1) % 100).padStart(2, "0")}`,
+  }));
 }
 
 export default function Statements() {
   const tx = useT();
   const { me } = useAuth();
   const owner = me?.profile?.role === "owner";
-  const { data, error, loading, reload } = useApi<StatementsResponse>("/api/statements");
+  const { data, error, loading, reload } =
+    useApi<StatementsResponse>("/api/statements");
   const [tenancyId, setTenancyId] = useState<number | null>(null);
   const [period, setPeriod] = useState<Period>("fy");
   const [value, setValue] = useState<string>("");
 
-  const tenancy = data?.tenancies.find((t) => t.tenancyId === tenancyId) ?? data?.tenancies[0];
+  const tenancy =
+    data?.tenancies?.find((t) => t.tenancyId === tenancyId) ??
+    data?.tenancies?.[0];
   const options = useMemo(() => choices(tenancy, period), [tenancy, period]);
-  const chosen = options.find((o) => o.value === value)?.value ?? options[0]?.value ?? "";
+  const chosen =
+    options.find((o) => o.value === value)?.value ?? options[0]?.value ?? "";
   const path =
-    tenancy && chosen ? `/api/tenancies/${tenancy.tenancyId}/statement.json?period=${period}&value=${chosen}` : null;
+    tenancy && chosen
+      ? `/api/tenancies/${tenancy.tenancyId}/statement.json?period=${period}&value=${chosen}`
+      : null;
 
   const title = "Rent statements";
   if (loading)
@@ -74,7 +105,10 @@ export default function Statements() {
   if (error || !data)
     return (
       <Page title={title} back tabs={false}>
-        <ErrorState error={error ?? { message: "Couldn't load statements." }} retry={reload} />
+        <ErrorState
+          error={error ?? { message: "Couldn't load statements." }}
+          retry={reload}
+        />
       </Page>
     );
 
@@ -86,8 +120,12 @@ export default function Statements() {
           title="Nothing to put on a statement yet"
           text={
             owner
-              ? tx("Statements are made from the rent ledger. Add a tenant to a unit and their months appear here.")
-              : tx("Your statement appears here once your owner has set up your rent.")
+              ? tx(
+                  "Statements are made from the rent ledger. Add a tenant to a unit and their months appear here.",
+                )
+              : tx(
+                  "Your statement appears here once your owner has set up your rent.",
+                )
           }
         />
       </Page>
@@ -123,7 +161,13 @@ export default function Statements() {
           )}
           {options.length > 0 && (
             <SelectField
-              label={period === "fy" ? tx("Financial year") : period === "year" ? tx("Year") : tx("Month")}
+              label={
+                period === "fy"
+                  ? tx("Financial year")
+                  : period === "year"
+                    ? tx("Year")
+                    : tx("Month")
+              }
               value={chosen}
               onChange={(v) => setValue(String(v))}
               options={options}
@@ -145,7 +189,11 @@ export default function Statements() {
       {path && tenancy ? (
         <Preview key={path} path={path} owner={owner} />
       ) : (
-        <Empty icon="calendar" title="No months yet" text="This tenancy has no rent on record yet." />
+        <Empty
+          icon="calendar"
+          title="No months yet"
+          text="This tenancy has no rent on record yet."
+        />
       )}
     </Page>
   );
@@ -164,9 +212,16 @@ function Preview({ path, owner }: { path: string; owner: boolean }) {
     );
   if (error || !data)
     return error?.status === 404 ? (
-      <Empty icon="calendar" title="No rent in this period" text={error.message} />
+      <Empty
+        icon="calendar"
+        title="No rent in this period"
+        text={error.message}
+      />
     ) : (
-      <ErrorState error={error ?? { message: "Couldn't load this statement." }} retry={reload} />
+      <ErrorState
+        error={error ?? { message: "Couldn't load this statement." }}
+        retry={reload}
+      />
     );
 
   const missingPan = !data.ownerPan;
@@ -184,7 +239,10 @@ function Preview({ path, owner }: { path: string; owner: boolean }) {
           </div>
           <div className="stat">
             <div className="k">{tx("Balance")}</div>
-            <div className="v" style={{ color: data.balance ? "var(--orange-text)" : undefined }}>
+            <div
+              className="v"
+              style={{ color: data.balance ? "var(--orange-text)" : undefined }}
+            >
               {rupees(data.balance)}
             </div>
           </div>
@@ -206,7 +264,9 @@ function Preview({ path, owner }: { path: string; owner: boolean }) {
                   ? tx(
                       "HRA claims over ₹1 lakh a year need it. Add your PAN in Settings and it prints on every statement.",
                     )
-                  : tx("HRA claims over ₹1 lakh a year need your landlord's PAN. Ask them to add it in pOS.")}
+                  : tx(
+                      "HRA claims over ₹1 lakh a year need your landlord's PAN. Ask them to add it in pOS.",
+                    )}
               </span>
             </div>
           </div>
@@ -216,7 +276,9 @@ function Preview({ path, owner }: { path: string; owner: boolean }) {
         <PdfButton
           path={path}
           filename={data.filename}
-          title={tx("Rent statement · {periodLabel}", { periodLabel: data.periodLabel })}
+          title={tx("Rent statement · {periodLabel}", {
+            periodLabel: data.periodLabel,
+          })}
           label="Share statement (PDF)"
           className="btn md"
         />
@@ -233,14 +295,18 @@ function Preview({ path, owner }: { path: string; owner: boolean }) {
                   <span className="sub" style={{ display: "block" }}>
                     {tx("Rent {amount}{value}{value2}", {
                       amount: rupees(m.rent),
-                      value: m.utilities ? ` · bills ${rupees(m.utilities)}` : "",
+                      value: m.utilities
+                        ? ` · bills ${rupees(m.utilities)}`
+                        : "",
                       value2: m.fees ? ` · late fee ${rupees(m.fees)}` : "",
                     })}
                   </span>
                 </span>
                 <span className="end">
                   <span className="value">
-                    {m.balance ? tx("{amount} due", { amount: rupees(m.balance) }) : tx("Paid")}
+                    {m.balance
+                      ? tx("{amount} due", { amount: rupees(m.balance) })
+                      : tx("Paid")}
                   </span>
                 </span>
               </div>

@@ -26,7 +26,8 @@ const MIN_SPIN_MS = 600;
 const SETTLE_MS = 480;
 
 const BLOCKERS = ".sheet-root, .qs-root, .tour-root, .lightbox";
-const NO_START = "input, textarea, select, [contenteditable='true'], .tabbar, .fab, .bulk-bar, .composer, .seg";
+const NO_START =
+  "input, textarea, select, [contenteditable='true'], .tabbar, .fab, .bulk-bar, .composer, .seg";
 
 /** Rubber band: 1:1 at first, then ever stiffer, never past MAX. */
 const rubber = (dy: number) => MAX * (1 - 1 / ((dy * 0.9) / MAX + 1));
@@ -55,7 +56,12 @@ function indicator(): HTMLElement {
 
 export function usePullToRefresh(enabled: boolean) {
   useEffect(() => {
-    if (!enabled || typeof window === "undefined" || !("ontouchstart" in window)) return;
+    if (
+      !enabled ||
+      typeof window === "undefined" ||
+      !("ontouchstart" in window)
+    )
+      return;
     const root = document.documentElement;
     let startX = 0;
     let startY = 0;
@@ -70,7 +76,10 @@ export function usePullToRefresh(enabled: boolean) {
     const paint = () => {
       frame = 0;
       root.style.setProperty("--pull", `${dist.toFixed(1)}px`);
-      root.style.setProperty("--pull-p", Math.min(1, dist / TRIGGER).toFixed(3));
+      root.style.setProperty(
+        "--pull-p",
+        Math.min(1, dist / TRIGGER).toFixed(3),
+      );
     };
     const set = (d: number) => {
       dist = d;
@@ -91,7 +100,12 @@ export function usePullToRefresh(enabled: boolean) {
     const onStart = (e: TouchEvent) => {
       if (busy || e.touches.length !== 1 || window.scrollY > 0) return;
       const target = e.target as Element | null;
-      if (document.querySelector(BLOCKERS) || target?.closest(NO_START) || scrolledAncestor(target)) return;
+      if (
+        document.querySelector(BLOCKERS) ||
+        target?.closest(NO_START) ||
+        scrolledAncestor(target)
+      )
+        return;
       startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
       tracking = true;
@@ -133,7 +147,10 @@ export function usePullToRefresh(enabled: boolean) {
       set(HOLD);
       haptic("tap");
       const minimum = new Promise((r) => setTimeout(r, MIN_SPIN_MS));
-      void Promise.all([refreshOnScreen().catch(() => undefined), minimum]).then(() => {
+      void Promise.all([
+        refreshOnScreen().catch(() => undefined),
+        minimum,
+      ]).then(() => {
         busy = false;
         settle();
       });

@@ -3,7 +3,7 @@ import type { Context, MiddlewareHandler } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { db, profiles, sessions, tenants, users } from "../../db/index.ts";
 import type { Actor, Role } from "./access.ts";
-import { locationLabel, type CfGeo } from "./geo.ts";
+import { locationLabel, type RequestGeo } from "./geo.ts";
 import { sha256 } from "./password.ts";
 import { randomToken } from "./util.ts";
 
@@ -16,8 +16,8 @@ export interface IdentityUser {
 export type Env = { Variables: { user: IdentityUser; actor: Actor | null } };
 
 /*
- * Sessions: a random 32-byte token in an HttpOnly, SameSite=Lax cookie. Only its SHA-256 is stored in D1, so a
- * leaked database can't be replayed as a login. The web app and the API share one origin (the Worker serves both),
+ * Sessions: a random 32-byte token in an HttpOnly, SameSite=Lax cookie. Only its SHA-256 is stored in Postgres, so a
+ * leaked database can't be replayed as a login. The web app and the API share one origin (one Vercel deployment serves both),
  * so there are no CORS or third-party-cookie problems. `Authorization: Bearer <token>` is accepted too, for scripts
  * and tests.
  */
@@ -27,7 +27,9 @@ const SLIDE_MS = 60 * 60_000;
 const SECURE_COOKIE = "__Host-pos_session";
 const DEV_COOKIE = "pos_session";
 
-const isHttps = (c: Context) => new URL(c.req.url).protocol === "https:";
+const isHttps = (c: Context) =>
+  new URL(c.req.url).protocol === "https:" ||
+  c.req.header("x-forwarded-proto") === "https";
 
 function readToken(c: Context): string | null {
   const h = c.req.header("authorization");
@@ -42,7 +44,7 @@ export async function currentSessionHash(c: Context): Promise<string | null> {
 }
 
 /** Vercel's IP geolocation headers for this request (absent locally and in tests). */
-const requestGeo = (c: Context): CfGeo => {
+const requestGeo = (c: Context): RequestGeo => {
   const dec = (v: string | undefined) => {
     if (!v) return undefined;
     try {
@@ -62,7 +64,10 @@ const requestGeo = (c: Context): CfGeo => {
  * Starts a session for `userId` and sets the cookie. Returns the raw token (only its hash is stored). Also records
  * the account's last sign-in time, which the owner sees in Invites & people.
  */
-export async function startSession(c: Context, userId: string): Promise<string> {
+export async function startSession(
+  c: Context,
+  userId: string,
+): Promise<string> {
   const token = randomToken(32);
   const now = Date.now();
   await db.batch([
@@ -80,21 +85,37 @@ export async function startSession(c: Context, userId: string): Promise<string> 
       .where(eq(users.id, userId)),
   ]);
   const secure = isHttps(c);
-  setCookie(c, secure ? SECURE_COOKIE : DEV_COOKIE, token, {
-    httpOnly: true,
-    secure,
-    sameSite: "Lax",
-    path: "/",
-    maxAge: SESSION_MS / 1000,
-  });
+  if (secure) {
+    // Lax: the app and the API are one origin and pages can't be framed (X-Frame-Options), so the cookie never has to
+    // travel on cross-site requests.
+    setCookie(c, SECURE_COOKIE, token, {
+      httpOnly: true,
+      secure: true,
+      sameSite: "Lax",
+      path: "/",
+      maxAge: SESSION_MS / 1000,
+    });
+  } else {
+    setCookie(c, DEV_COOKIE, token, {
+      httpOnly: true,
+      secure: false,
+      sameSite: "Lax",
+      path: "/",
+      maxAge: SESSION_MS / 1000,
+    });
+  }
   return token;
 }
 
 /** Ends the current session (sign out) and clears the cookie. */
 export async function endSession(c: Context) {
   const token = readToken(c);
-  if (token) await db.delete(sessions).where(eq(sessions.tokenHash, await sha256(token)));
-  if (isHttps(c)) deleteCookie(c, SECURE_COOKIE, { path: "/", secure: true });
+  if (token)
+    await db
+      .delete(sessions)
+      .where(eq(sessions.tokenHash, await sha256(token)));
+  if (isHttps(c))
+    deleteCookie(c, SECURE_COOKIE, { path: "/", secure: true, sameSite: "Lax" });
   else deleteCookie(c, DEV_COOKIE, { path: "/" });
 }
 
@@ -106,7 +127,12 @@ async function sessionUser(token: string): Promise<IdentityUser | null> {
   const hash = await sha256(token);
   const now = Date.now();
   const [row] = await db
-    .select({ id: users.id, email: users.email, name: users.name, seenAt: sessions.seenAt })
+    .select({
+      id: users.id,
+      email: users.email,
+      name: users.name,
+      seenAt: sessions.seenAt,
+    })
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
     .where(
@@ -128,19 +154,36 @@ async function sessionUser(token: string): Promise<IdentityUser | null> {
 }
 
 async function loadActor(user: IdentityUser): Promise<Actor | null> {
-  const [p] = await db.select().from(profiles).where(eq(profiles.id, user.id)).limit(1);
+  const [p] = await db
+    .select()
+    .from(profiles)
+    .where(eq(profiles.id, user.id))
+    .limit(1);
   if (!p) return null;
   let tenantIds: number[] = [];
   if (p.role === "tenant") {
-    const rows = await db.select({ id: tenants.id }).from(tenants).where(eq(tenants.userId, p.id));
+    const rows = await db
+      .select({ id: tenants.id })
+      .from(tenants)
+      .where(eq(tenants.userId, p.id));
     tenantIds = rows.map((r) => r.id);
   }
-  return { id: p.id, role: p.role as Role, ownerId: p.ownerId, name: p.fullName || user.email, tenantIds };
+  return {
+    id: p.id,
+    role: p.role as Role,
+    ownerId: p.ownerId,
+    name: p.fullName || user.email,
+    tenantIds,
+  };
 }
 
 /** Mutations must carry a custom header, which cross-site forms and simple requests cannot set (CSRF guard). */
 export const requireClientHeader: MiddlewareHandler = async (c, next) => {
-  if (c.req.method !== "GET" && c.req.method !== "HEAD" && c.req.header("x-pos-client") !== "1") {
+  if (
+    c.req.method !== "GET" &&
+    c.req.method !== "HEAD" &&
+    c.req.header("x-pos-client") !== "1"
+  ) {
     return c.json({ error: "Missing client header." }, 403);
   }
   await next();
@@ -148,13 +191,21 @@ export const requireClientHeader: MiddlewareHandler = async (c, next) => {
 
 /** Requires a valid session. Sets `user` and `actor` (actor is null before onboarding). */
 export const requireUser: MiddlewareHandler<Env> = async (c, next) => {
-  if (c.req.method !== "GET" && c.req.method !== "HEAD" && c.req.header("x-pos-client") !== "1") {
+  if (
+    c.req.method !== "GET" &&
+    c.req.method !== "HEAD" &&
+    c.req.header("x-pos-client") !== "1"
+  ) {
     return c.json({ error: "Missing client header." }, 403);
   }
   const token = readToken(c);
   if (!token) return c.json({ error: "Please sign in." }, 401);
   const user = await sessionUser(token);
-  if (!user) return c.json({ error: "Your session has expired. Please sign in again." }, 401);
+  if (!user)
+    return c.json(
+      { error: "Your session has expired. Please sign in again." },
+      401,
+    );
   c.set("user", user);
   c.set("actor", await loadActor(user));
   await next();
@@ -163,8 +214,10 @@ export const requireUser: MiddlewareHandler<Env> = async (c, next) => {
 export function roles(...allowed: Role[]): MiddlewareHandler<Env> {
   return async (c, next) => {
     const actor = c.get("actor");
-    if (!actor) return c.json({ error: "Finish setting up your account first." }, 403);
-    if (!allowed.includes(actor.role)) return c.json({ error: "You don't have access to this." }, 403);
+    if (!actor)
+      return c.json({ error: "Finish setting up your account first." }, 403);
+    if (!allowed.includes(actor.role))
+      return c.json({ error: "You don't have access to this." }, 403);
     await next();
   };
 }

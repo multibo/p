@@ -17,26 +17,45 @@ function fakeJpeg(size: number): Uint8Array {
 
 before(async () => {
   app = await startApp();
-  owner = app.signIn({ id: "owner-photos", email: "owner-photos@example.in", name: "Asha" });
-  other = app.signIn({ id: "owner-photos-2", email: "other-photos@example.in", name: "Dev" });
-  assert.equal((await owner.post("/api/onboard", { fullName: "Asha" })).status, 200);
-  assert.equal((await other.post("/api/onboard", { fullName: "Dev" })).status, 200);
+  owner = app.signIn({
+    id: "owner-photos",
+    email: "owner-photos@example.in",
+    name: "Asha",
+  });
+  other = app.signIn({
+    id: "owner-photos-2",
+    email: "other-photos@example.in",
+    name: "Dev",
+  });
+  assert.equal(
+    (await owner.post("/api/onboard", { fullName: "Asha" })).status,
+    200,
+  );
+  assert.equal(
+    (await other.post("/api/onboard", { fullName: "Dev" })).status,
+    200,
+  );
 });
 
 after(async () => {
   await app?.close();
 });
 
-test("a photo is stored in D1 and served back byte for byte through its signed link", async () => {
+test("a photo is stored in Postgres and served back byte for byte through its signed link", async () => {
   const bytes = fakeJpeg(300_000);
   const up = await owner.upload("/api/photos", bytes, "image/jpeg");
   assert.equal(up.status, 200);
   assert.match(up.body.key, /^p_.+\.jpg$/);
 
-  const [row] = await app.sql<{ size: number }>("select size from photo_data where key = ?", up.body.key);
+  const [row] = await app.sql<{ size: number }>(
+    "select size from photo_data where key = ?",
+    up.body.key,
+  );
   assert.equal(row.size, bytes.length);
 
-  const res = await app.api.request(up.body.url, { headers: { "x-pos-client": "1" } });
+  const res = await app.api.request(up.body.url, {
+    headers: { "x-pos-client": "1" },
+  });
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("content-type"), "image/jpeg");
   assert.deepEqual(new Uint8Array(await res.arrayBuffer()), bytes);
@@ -44,16 +63,29 @@ test("a photo is stored in D1 and served back byte for byte through its signed l
 
 test("a photo link with a bad signature is refused", async () => {
   const up = await owner.upload("/api/photos", fakeJpeg(2_000), "image/jpeg");
-  const res = await app.api.request(up.body.url.replace(/sig=.*/, "sig=nope"), { headers: { "x-pos-client": "1" } });
+  const res = await app.api.request(up.body.url.replace(/sig=.*/, "sig=nope"), {
+    headers: { "x-pos-client": "1" },
+  });
   assert.equal(res.status, 403);
 });
 
 test("a photo at the size cap is accepted and one over it is refused", async () => {
-  const ok = await owner.upload("/api/photos", fakeJpeg(MAX_PHOTO_BYTES), "image/jpeg");
+  const ok = await owner.upload(
+    "/api/photos",
+    fakeJpeg(MAX_PHOTO_BYTES),
+    "image/jpeg",
+  );
   assert.equal(ok.status, 200);
-  const big = await owner.upload("/api/photos", fakeJpeg(MAX_PHOTO_BYTES + 1), "image/jpeg");
+  const big = await owner.upload(
+    "/api/photos",
+    fakeJpeg(MAX_PHOTO_BYTES + 1),
+    "image/jpeg",
+  );
   assert.equal(big.status, 413);
-  const [count] = await app.sql<{ n: number }>("select count(*) as n from photo_data where size > ?", MAX_PHOTO_BYTES);
+  const [count] = await app.sql<{ n: number }>(
+    "select count(*) as n from photo_data where size > ?",
+    MAX_PHOTO_BYTES,
+  );
   assert.equal(count.n, 0);
 });
 

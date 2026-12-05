@@ -1,0 +1,195 @@
+/*
+ * Wide screens: on laptops, desktops and landscape tablets the floating tab bar becomes a vertical rail
+ * beside the content column, so owners working at a desk get one-click navigation that never covers a row, and it
+ * stays put while scrolling. Phones are unchanged. Imported last in global.css so it wins the cascade.
+ */
+@media (min-width: 1180px) and (min-height: 560px) {
+  :root {
+    /* The content column. Pages marked `wide` (Home, Rent, Reports) get a wider one for two columns. */
+    --col: 720px;
+    --dock-w: 440px;
+  }
+  body:has(.page.wide) {
+    --col: min(1180px, calc(100vw - 248px));
+  }
+  .tabbar {
+    left: calc(50% - var(--col) / 2 - 112px);
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+    width: 88px;
+    height: auto;
+    padding: 6px;
+    border-radius: 30px;
+    grid-auto-flow: row;
+    grid-auto-rows: 70px;
+    grid-auto-columns: auto;
+  }
+  .tab {
+    font-size: 11px;
+    border-radius: 24px;
+  }
+  .tab:hover:not([aria-current="page"]) {
+    background: var(--fill-3);
+  }
+  .tab:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .tab-lens {
+    top: 6px;
+    left: 6px;
+    right: 6px;
+    bottom: auto;
+    width: auto;
+    height: calc((100% - 12px) / var(--n, 5));
+    border-radius: 24px;
+    transform: translate3d(0, calc(var(--i, 0) * 100%), 0);
+  }
+  .tab .badge {
+    top: 8px;
+  }
+  /* The rail never tucks away: there is room for it, and a desk user expects navigation to stay where it is. */
+  :root[data-chrome="hidden"] .tabbar {
+    translate: none;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  :root[data-chrome="hidden"] .fab {
+    translate: none;
+  }
+  :root[data-kb="open"] .tabbar {
+    transform: translateY(-50%);
+  }
+  /* No bottom bar to clear. */
+  .page {
+    padding-bottom: calc(var(--safe-b) + 48px);
+  }
+}
+
+/* ---------- Two-column pages ---------- */
+
+/* Phones and narrow windows: the columns are plain blocks and the docked-pane placeholder is not shown. */
+.split-side {
+  display: none;
+}
+
+@media (min-width: 1180px) and (min-height: 560px) {
+  body:has(.page.wide) .app,
+  body:has(.page.wide) .navbar {
+    max-width: var(--col);
+  }
+  body:has(.page.wide) .fab {
+    right: calc(50% - var(--col) / 2 + 20px);
+  }
+
+  /* Home and Reports: two independent columns of sections. */
+  .page.wide .wide-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 0;
+    align-items: start;
+  }
+  .page.wide .wide-col {
+    min-width: 0;
+  }
+
+  /* Rent: the ledger list on the left, the open charge docked on the right. */
+  .page.wide .split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--dock-w);
+    align-items: start;
+  }
+  .page.wide .split-main {
+    grid-column: 1;
+    min-width: 0;
+  }
+  .page.wide .split-side {
+    display: block;
+    grid-column: 2;
+    position: sticky;
+    top: calc(var(--safe-t) + 72px);
+    margin: 0 var(--gap) 26px 0;
+  }
+  .split-empty {
+    min-height: 240px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-align: center;
+    color: var(--label-2);
+  }
+  .split-empty b {
+    color: var(--label);
+    font-size: 17px;
+  }
+  .split-empty .cu-ic {
+    width: 48px;
+    height: 48px;
+    border-radius: 16px;
+    display: grid;
+    place-items: center;
+    background: var(--fill-3);
+    color: var(--accent);
+  }
+  .split-empty .cu-ic svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  /* A docked sheet is a pane, not a modal: no scrim, the page keeps scrolling, and it sits where the placeholder is. */
+  body:has(.sheet-root.docked):not(:has(.sheet-root:not(.docked))) {
+    overflow: auto;
+  }
+  .sheet-root.docked {
+    inset: auto;
+    top: calc(var(--safe-t) + 72px);
+    bottom: 24px;
+    right: calc(50% - var(--col) / 2 + var(--gap));
+    width: calc(var(--dock-w) - var(--gap));
+    z-index: 25;
+    align-items: flex-start;
+    pointer-events: none;
+  }
+  .sheet-root.docked .sheet {
+    pointer-events: auto;
+    width: 100%;
+    max-height: 100%;
+    margin: 0;
+    border-radius: var(--r-xl);
+    box-shadow: var(--card-shadow), 0 8px 30px rgba(0, 0, 0, 0.08);
+    animation: dock-in 0.3s var(--ease) both;
+  }
+  .sheet-root.docked .sheet.closing {
+    animation: dock-out 0.2s var(--ease) both;
+  }
+  .sheet-root.docked .sheet-head {
+    touch-action: auto;
+  }
+  .sheet-root.docked .sheet-head::before {
+    display: none;
+  }
+  .sheet-root.docked .sheet-body {
+    padding-bottom: 16px;
+  }
+}
+@keyframes dock-in {
+  from {
+    opacity: 0;
+    transform: translate3d(16px, 0, 0);
+  }
+}
+@keyframes dock-out {
+  to {
+    opacity: 0;
+    transform: translate3d(16px, 0, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet-root.docked .sheet,
+  .sheet-root.docked .sheet.closing {
+    animation-duration: 0.01ms;
+  }
+}

@@ -1,6 +1,11 @@
 import type { Context, Hono } from "hono";
 import { and, eq } from "drizzle-orm";
-import { db, settlementDeductions, settlements, tenancies } from "../db/index.ts";
+import {
+  db,
+  settlementDeductions,
+  settlements,
+  tenancies,
+} from "../db/index.ts";
 import { actorOf, roles, type Env } from "./core/auth.ts";
 import type { Actor } from "./core/access.ts";
 import { body } from "./core/http.ts";
@@ -16,7 +21,13 @@ import {
   oneOf,
   todayIST,
 } from "./core/util.ts";
-import { ensureCharges, loadWorkspace, logActivity, ownerProfile, type Workspace } from "./domain/data.ts";
+import {
+  ensureCharges,
+  loadWorkspace,
+  logActivity,
+  ownerProfile,
+  type Workspace,
+} from "./domain/data.ts";
 import {
   applyRenewal,
   leaseHistory,
@@ -77,11 +88,21 @@ function settlementJson(s: Settlement, deductions: Deduction[]) {
     refundPaidOn: s.refundPaidOn,
     note: s.note,
     finalizedAt: s.finalizedAt,
-    deductions: deductions.map((d) => ({ id: d.id, kind: d.kind, description: d.description, amount: d.amount })),
+    deductions: deductions.map((d) => ({
+      id: d.id,
+      kind: d.kind,
+      description: d.description,
+      amount: d.amount,
+    })),
   };
 }
 
-async function leaseJson(ownerId: string, ws: Workspace, tn: Tenancy, isOwner: boolean) {
+async function leaseJson(
+  ownerId: string,
+  ws: Workspace,
+  tn: Tenancy,
+  isOwner: boolean,
+) {
   const terms = await leaseHistory(ownerId, tn);
   const { u, p, t } = describe(ws, tn);
   const st = await settlementOf(tn.id);
@@ -157,7 +178,8 @@ export function registerLeaseRoutes(api: Hono<Env>) {
       : kind === "renewal"
         ? defaults.effectiveFrom
         : todayIST();
-    if (!effectiveFrom) return c.json({ error: "Enter the date the new terms start." }, 400);
+    if (!effectiveFrom)
+      return c.json({ error: "Enter the date the new terms start." }, 400);
     const months = cleanInt(b.months, 1, 60);
     let endDate: string | null = tn.endDate;
     if (b.endDate !== undefined && b.endDate !== null && b.endDate !== "") {
@@ -165,14 +187,29 @@ export function registerLeaseRoutes(api: Hono<Env>) {
       if (!endDate) return c.json({ error: "Enter a valid end date." }, 400);
     } else if (months) {
       // The day before the same date `months` later (a 31st is clamped in shorter months, like the 11-month default).
-      endDate = addDays(dueDateFor(addMonths(monthOf(effectiveFrom), months), Number(effectiveFrom.slice(8, 10))), -1);
+      endDate = addDays(
+        dueDateFor(
+          addMonths(monthOf(effectiveFrom), months),
+          Number(effectiveFrom.slice(8, 10)),
+        ),
+        -1,
+      );
     } else if (kind === "renewal") endDate = defaultLeaseEnd(effectiveFrom); // 11 months from the chosen start
-    const rent = b.rent === undefined || b.rent === "" ? tn.rent : cleanInt(b.rent, 1);
+    const rent =
+      b.rent === undefined || b.rent === "" ? tn.rent : cleanInt(b.rent, 1);
     if (!rent) return c.json({ error: "Enter the monthly rent." }, 400);
-    const dueDay = b.dueDay === undefined || b.dueDay === "" ? tn.dueDay : cleanInt(b.dueDay, 1, 28);
-    if (!dueDay) return c.json({ error: "The due day must be between 1 and 28." }, 400);
-    const deposit = b.deposit === undefined || b.deposit === "" ? tn.deposit : cleanInt(b.deposit, 0);
-    if (deposit === null) return c.json({ error: "Enter a valid deposit." }, 400);
+    const dueDay =
+      b.dueDay === undefined || b.dueDay === ""
+        ? tn.dueDay
+        : cleanInt(b.dueDay, 1, 28);
+    if (!dueDay)
+      return c.json({ error: "The due day must be between 1 and 28." }, 400);
+    const deposit =
+      b.deposit === undefined || b.deposit === ""
+        ? tn.deposit
+        : cleanInt(b.deposit, 0);
+    if (deposit === null)
+      return c.json({ error: "Enter a valid deposit." }, 400);
     const input: RenewInput = {
       kind,
       endDate,
@@ -187,14 +224,25 @@ export function registerLeaseRoutes(api: Hono<Env>) {
     if (err) return c.json({ error: err }, 400);
     await leaseHistory(a.ownerId, tn); // make sure the initial term exists before the new one
     const r = await applyRenewal(a.ownerId, tn, input);
-    await logActivity(a.id, kind === "renewal" ? "renew" : "revise", "tenancy", tn.id);
-    const change = rent !== tn.rent ? ` New rent ₹${rent.toLocaleString("en-IN")} from ${effectiveFrom}.` : "";
+    await logActivity(
+      a.id,
+      kind === "renewal" ? "renew" : "revise",
+      "tenancy",
+      tn.id,
+    );
+    const change =
+      rent !== tn.rent
+        ? ` New rent ₹${rent.toLocaleString("en-IN")} from ${effectiveFrom}.`
+        : "";
     await announce(
       c,
       await tenantItems(tn.tenantId, {
         ownerId: a.ownerId,
         kind: "lease_renewed",
-        title: kind === "renewal" ? "Your lease was renewed" : "Your rent was revised",
+        title:
+          kind === "renewal"
+            ? "Your lease was renewed"
+            : "Your rent was revised",
         body: `${kind === "renewal" && endDate ? `Now runs until ${endDate}.` : ""}${change}`.trim(),
         url: "/lease",
         entity: "lease_term",
@@ -202,23 +250,38 @@ export function registerLeaseRoutes(api: Hono<Env>) {
         dedupe: `lease_renewed:${r.term.id}`,
       }),
     );
-    return c.json({ ok: true, termId: r.term.id, repriced: r.repriced, endDate, rent });
+    return c.json({
+      ok: true,
+      termId: r.term.id,
+      repriced: r.repriced,
+      endDate,
+      rent,
+    });
   });
 
   /** Cancels a scheduled move-out: billing carries on as before (and the move-out month is repriced in full). */
   api.post("/tenancies/:id/move-out/cancel", roles("owner"), async (c) => {
     const { a, tn } = await tenancyFor(c, Number(c.req.param("id")));
     if (!tn) return c.json({ error: "Tenancy not found." }, 404);
-    if (tn.status !== "active" || !tn.moveOutDate) return c.json({ error: "No move-out is scheduled." }, 409);
-    const [s] = await db.select().from(settlements).where(eq(settlements.tenancyId, tn.id));
-    if (s?.status === "final") return c.json({ error: "The settlement is already final." }, 409);
+    if (tn.status !== "active" || !tn.moveOutDate)
+      return c.json({ error: "No move-out is scheduled." }, 409);
+    const [s] = await db
+      .select()
+      .from(settlements)
+      .where(eq(settlements.tenancyId, tn.id));
+    if (s?.status === "final")
+      return c.json({ error: "The settlement is already final." }, 409);
     const done = await db
       .update(tenancies)
       .set({ moveOutDate: null })
       .where(and(eq(tenancies.id, tn.id), eq(tenancies.status, "active")))
       .returning();
-    if (!done.length) return c.json({ error: "This tenancy has already ended." }, 409);
-    if (s) await db.delete(settlements).where(and(eq(settlements.id, s.id), eq(settlements.status, "draft")));
+    if (!done.length)
+      return c.json({ error: "This tenancy has already ended." }, 409);
+    if (s)
+      await db
+        .delete(settlements)
+        .where(and(eq(settlements.id, s.id), eq(settlements.status, "draft")));
     await repriceMoveOutMonth(a.ownerId, done[0], tn.moveOutDate);
     await ensureCharges(a.ownerId, undefined, true);
     await logActivity(a.id, "cancel_move_out", "tenancy", tn.id);
@@ -238,7 +301,10 @@ export function registerLeaseRoutes(api: Hono<Env>) {
       st = { s, deductions: st.deductions };
     }
     const moveOutDate =
-      st?.s.moveOutDate ?? tn.moveOutDate ?? (tn.status === "ended" ? tn.endDate : null) ?? todayIST();
+      st?.s.moveOutDate ??
+      tn.moveOutDate ??
+      (tn.status === "ended" ? tn.endDate : null) ??
+      todayIST();
     const preview = st ? null : await figuresFor(ws, tn, moveOutDate);
     return c.json({
       tenancy: {
@@ -276,10 +342,15 @@ export function registerLeaseRoutes(api: Hono<Env>) {
     const b = await body(c);
     const moveOutDate = b.moveOutDate
       ? cleanDate(b.moveOutDate)
-      : (tn.moveOutDate ?? (tn.status === "ended" ? tn.endDate : null) ?? todayIST());
+      : (tn.moveOutDate ??
+        (tn.status === "ended" ? tn.endDate : null) ??
+        todayIST());
     if (!moveOutDate) return c.json({ error: "Enter the move-out date." }, 400);
     if (moveOutDate < tn.startDate)
-      return c.json({ error: "The move-out date can't be before the tenancy started." }, 400);
+      return c.json(
+        { error: "The move-out date can't be before the tenancy started." },
+        400,
+      );
     if (tn.status === "active" && tn.moveOutDate !== moveOutDate) {
       const [updated] = await db
         .update(tenancies)
@@ -291,14 +362,24 @@ export function registerLeaseRoutes(api: Hono<Env>) {
         Object.assign(tn, updated);
       }
     }
-    const r = await openSettlement(a.ownerId, ws, tn, moveOutDate, cleanStr(b.note, 300));
+    const r = await openSettlement(
+      a.ownerId,
+      ws,
+      tn,
+      moveOutDate,
+      cleanStr(b.note, 300),
+    );
     if (r.created) await logActivity(a.id, "create", "settlement", r.s.id);
     // A draft started earlier follows a changed move-out date (a final settlement never changes).
     const s =
       !r.created && r.s.status === "draft" && r.s.moveOutDate !== moveOutDate
         ? await recompute(ws, tn, r.s, moveOutDate)
         : r.s;
-    return c.json({ ok: true, created: r.created, settlement: settlementJson(s, r.deductions) });
+    return c.json({
+      ok: true,
+      created: r.created,
+      settlement: settlementJson(s, r.deductions),
+    });
   });
 
   async function ownedSettlement(c: Context<Env>) {
@@ -306,7 +387,12 @@ export function registerLeaseRoutes(api: Hono<Env>) {
     const [s] = await db
       .select()
       .from(settlements)
-      .where(and(eq(settlements.id, Number(c.req.param("id"))), eq(settlements.ownerId, a.ownerId)));
+      .where(
+        and(
+          eq(settlements.id, Number(c.req.param("id"))),
+          eq(settlements.ownerId, a.ownerId),
+        ),
+      );
     if (!s) return null;
     const ws = await loadWorkspace(a.ownerId);
     const tn = ws.tenancyRows.find((t) => t.id === s.tenancyId);
@@ -316,54 +402,85 @@ export function registerLeaseRoutes(api: Hono<Env>) {
   api.post("/settlements/:id/deductions", roles("owner"), async (c) => {
     const found = await ownedSettlement(c);
     if (!found) return c.json({ error: "Settlement not found." }, 404);
-    if (found.s.status !== "draft") return c.json({ error: "This settlement is final and can't change." }, 409);
+    if (found.s.status !== "draft")
+      return c.json(
+        { error: "This settlement is final and can't change." },
+        409,
+      );
     const b = await body(c);
     const kind = oneOf(b.kind, DEDUCTION_KINDS);
-    if (!kind) return c.json({ error: "Choose what the deduction is for." }, 400);
+    if (!kind)
+      return c.json({ error: "Choose what the deduction is for." }, 400);
     const amount = cleanInt(b.amount, 1, 10_000_000);
     if (!amount) return c.json({ error: "Enter the amount." }, 400);
     const description = cleanStr(b.description, 160);
     if (!description) return c.json({ error: "Describe the deduction." }, 400);
-    await db.insert(settlementDeductions).values({ settlementId: found.s.id, kind, description, amount });
+    await db
+      .insert(settlementDeductions)
+      .values({ settlementId: found.s.id, kind, description, amount });
     const s = await recompute(found.ws, found.tn, found.s);
     const st = await settlementOf(found.tn.id);
-    return c.json({ ok: true, settlement: settlementJson(s, st?.deductions ?? []) });
+    return c.json({
+      ok: true,
+      settlement: settlementJson(s, st?.deductions ?? []),
+    });
   });
 
   api.delete("/settlements/:id/deductions/:did", roles("owner"), async (c) => {
     const found = await ownedSettlement(c);
     if (!found) return c.json({ error: "Settlement not found." }, 404);
-    if (found.s.status !== "draft") return c.json({ error: "This settlement is final and can't change." }, 409);
+    if (found.s.status !== "draft")
+      return c.json(
+        { error: "This settlement is final and can't change." },
+        409,
+      );
     await db
       .delete(settlementDeductions)
       .where(
-        and(eq(settlementDeductions.id, Number(c.req.param("did"))), eq(settlementDeductions.settlementId, found.s.id)),
+        and(
+          eq(settlementDeductions.id, Number(c.req.param("did"))),
+          eq(settlementDeductions.settlementId, found.s.id),
+        ),
       );
     const s = await recompute(found.ws, found.tn, found.s);
     const st = await settlementOf(found.tn.id);
-    return c.json({ ok: true, settlement: settlementJson(s, st?.deductions ?? []) });
+    return c.json({
+      ok: true,
+      settlement: settlementJson(s, st?.deductions ?? []),
+    });
   });
 
   api.patch("/settlements/:id", roles("owner"), async (c) => {
     const found = await ownedSettlement(c);
     if (!found) return c.json({ error: "Settlement not found." }, 404);
-    if (found.s.status !== "draft") return c.json({ error: "This settlement is final and can't change." }, 409);
+    if (found.s.status !== "draft")
+      return c.json(
+        { error: "This settlement is final and can't change." },
+        409,
+      );
     const b = await body(c);
     if (typeof b.note === "string")
       await db
         .update(settlements)
         .set({ note: cleanStr(b.note, 300) })
         .where(eq(settlements.id, found.s.id));
-    const [s] = await db.select().from(settlements).where(eq(settlements.id, found.s.id));
+    const [s] = await db
+      .select()
+      .from(settlements)
+      .where(eq(settlements.id, found.s.id));
     const next = await recompute(found.ws, found.tn, s);
     const st = await settlementOf(found.tn.id);
-    return c.json({ ok: true, settlement: settlementJson(next, st?.deductions ?? []) });
+    return c.json({
+      ok: true,
+      settlement: settlementJson(next, st?.deductions ?? []),
+    });
   });
 
   api.post("/settlements/:id/finalize", roles("owner"), async (c) => {
     const found = await ownedSettlement(c);
     if (!found) return c.json({ error: "Settlement not found." }, 404);
-    if (found.s.status !== "draft") return c.json({ error: "This settlement is already final." }, 409);
+    if (found.s.status !== "draft")
+      return c.json({ error: "This settlement is already final." }, 409);
     await ensureCharges(found.a.ownerId, found.ws, true);
     const r = await finalize(found.ws, found.tn, found.s, found.a.id);
     if (!r) return c.json({ error: "This settlement is already final." }, 409);
@@ -386,65 +503,87 @@ export function registerLeaseRoutes(api: Hono<Env>) {
       }),
     );
     const st = await settlementOf(found.tn.id);
-    return c.json({ ok: true, appliedMonths: r.appliedMonths, settlement: settlementJson(s, st?.deductions ?? []) });
+    return c.json({
+      ok: true,
+      appliedMonths: r.appliedMonths,
+      settlement: settlementJson(s, st?.deductions ?? []),
+    });
   });
 
   api.post("/settlements/:id/refund", roles("owner"), async (c) => {
     const found = await ownedSettlement(c);
     if (!found) return c.json({ error: "Settlement not found." }, 404);
-    if (found.s.status !== "final") return c.json({ error: "Finalise the settlement first." }, 409);
-    if (found.s.refundAmount <= 0) return c.json({ error: "There's nothing to refund." }, 409);
+    if (found.s.status !== "final")
+      return c.json({ error: "Finalise the settlement first." }, 409);
+    if (found.s.refundAmount <= 0)
+      return c.json({ error: "There's nothing to refund." }, 409);
     const b = await body(c);
     const method = oneOf(b.method, ["upi", "cash", "bank"] as const);
-    if (!method) return c.json({ error: "Choose how the refund was paid." }, 400);
+    if (!method)
+      return c.json({ error: "Choose how the refund was paid." }, 400);
     const paidOn = b.paidOn ? cleanDate(b.paidOn) : todayIST();
     if (!paidOn) return c.json({ error: "Enter a valid date." }, 400);
-    const done = await markRefunded(found.s, { method, ref: cleanStr(b.ref, 60), paidOn });
+    if (paidOn > todayIST())
+      return c.json({ error: "The refund date can't be in the future." }, 400);
+    const done = await markRefunded(found.s, {
+      method,
+      ref: cleanStr(b.ref, 60),
+      paidOn,
+    });
     if (!done) return c.json({ error: "The refund is already recorded." }, 409);
     await logActivity(found.a.id, "refund", "settlement", found.s.id);
     return c.json({ ok: true });
   });
 
   /** The settlement statement's data; the browser draws the PDF. Owner (draft or final) and tenant (final). */
-  api.get("/tenancies/:id/settlement.json", roles("owner", "tenant"), async (c) => {
-    const a = actorOf(c);
-    const ws = await loadWorkspace(a.ownerId);
-    const tn = visibleTenancy(ws, a, Number(c.req.param("id")));
-    if (!tn) return c.json({ error: "Settlement not found." }, 404);
-    const st = await settlementOf(tn.id);
-    if (!st || (a.role === "tenant" && st.s.status !== "final")) return c.json({ error: "Settlement not found." }, 404);
-    const { u, p, t } = describe(ws, tn);
-    const owner = await ownerProfile(a.ownerId);
-    const total = st.deductions.reduce((n, d) => n + d.amount, 0);
-    const model: SettlementModel = {
-      kind: "settlement",
-      filename: `${st.s.number || "Settlement-draft"}-${(u?.label ?? "unit").replace(/\W+/g, "-")}.pdf`,
-      number: st.s.number,
-      final: st.s.status === "final",
-      issuedOn: (st.s.finalizedAt ?? new Date()).toISOString().slice(0, 10),
-      tenantName: t?.fullName ?? "",
-      tenantPhone: t?.phone ?? "",
-      unitLabel: u?.label ?? "",
-      propertyName: p?.name ?? "",
-      address: p?.address ?? "",
-      startDate: tn.startDate,
-      moveOutDate: st.s.moveOutDate,
-      depositHeld: st.s.depositHeld,
-      outstandingRent: st.s.outstandingRent,
-      pendingUtilities: st.s.pendingUtilities,
-      advanceUnused: st.s.advanceUnused,
-      deductions: st.deductions.map((d) => ({ kind: d.kind, description: d.description, amount: d.amount })),
-      deductionTotal: total,
-      refundAmount: st.s.refundAmount,
-      refundStatus: st.s.refundStatus,
-      refundMethod: st.s.refundMethod,
-      refundRef: st.s.refundRef,
-      refundPaidOn: st.s.refundPaidOn,
-      note: st.s.note,
-      ownerName: owner?.fullName ?? "",
-      ownerPhone: owner?.phone ?? "",
-      ownerPan: owner?.pan ?? "",
-    };
-    return c.json(model, 200, { "cache-control": "private, no-store" });
-  });
+  api.get(
+    "/tenancies/:id/settlement.json",
+    roles("owner", "tenant"),
+    async (c) => {
+      const a = actorOf(c);
+      const ws = await loadWorkspace(a.ownerId);
+      const tn = visibleTenancy(ws, a, Number(c.req.param("id")));
+      if (!tn) return c.json({ error: "Settlement not found." }, 404);
+      const st = await settlementOf(tn.id);
+      if (!st || (a.role === "tenant" && st.s.status !== "final"))
+        return c.json({ error: "Settlement not found." }, 404);
+      const { u, p, t } = describe(ws, tn);
+      const owner = await ownerProfile(a.ownerId);
+      const total = st.deductions.reduce((n, d) => n + d.amount, 0);
+      const model: SettlementModel = {
+        kind: "settlement",
+        filename: `${st.s.number || "Settlement-draft"}-${(u?.label ?? "unit").replace(/\W+/g, "-")}.pdf`,
+        number: st.s.number,
+        final: st.s.status === "final",
+        issuedOn: (st.s.finalizedAt ?? new Date()).toISOString().slice(0, 10),
+        tenantName: t?.fullName ?? "",
+        tenantPhone: t?.phone ?? "",
+        unitLabel: u?.label ?? "",
+        propertyName: p?.name ?? "",
+        address: p?.address ?? "",
+        startDate: tn.startDate,
+        moveOutDate: st.s.moveOutDate,
+        depositHeld: st.s.depositHeld,
+        outstandingRent: st.s.outstandingRent,
+        pendingUtilities: st.s.pendingUtilities,
+        advanceUnused: st.s.advanceUnused,
+        deductions: st.deductions.map((d) => ({
+          kind: d.kind,
+          description: d.description,
+          amount: d.amount,
+        })),
+        deductionTotal: total,
+        refundAmount: st.s.refundAmount,
+        refundStatus: st.s.refundStatus,
+        refundMethod: st.s.refundMethod,
+        refundRef: st.s.refundRef,
+        refundPaidOn: st.s.refundPaidOn,
+        note: st.s.note,
+        ownerName: owner?.fullName ?? "",
+        ownerPhone: owner?.phone ?? "",
+        ownerPan: owner?.pan ?? "",
+      };
+      return c.json(model, 200, { "cache-control": "private, no-store" });
+    },
+  );
 }

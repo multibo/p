@@ -55,17 +55,26 @@ export default function Reports() {
         <div
           className="bars mt12"
           role="img"
-          aria-label={t("Sample: income ₹{income}k and expenses ₹{spend}k over 6 months", { income, spend })}
+          aria-label={t(
+            "Sample: income ₹{income}k and expenses ₹{spend}k over 6 months",
+            { income, spend },
+          )}
         >
           {DATA.map((d) => (
             <div className="b" key={d.m}>
               <div className="pair">
                 <i
-                  style={{ height: `${(d.inc / MAX) * 100}%`, background: "var(--series-1)" }}
+                  style={{
+                    height: `${(d.inc / MAX) * 100}%`,
+                    background: "var(--series-1)",
+                  }}
                   title={t("{m} income ₹{n}k", { m: d.m, n: d.inc })}
                 />
                 <i
-                  style={{ height: `${Math.max(3, (d.exp / MAX) * 100)}%`, background: "var(--series-2)" }}
+                  style={{
+                    height: `${Math.max(3, (d.exp / MAX) * 100)}%`,
+                    background: "var(--series-2)",
+                  }}
                   title={t("{m} expenses ₹{n}k", { m: d.m, n: d.exp })}
                 />
               </div>

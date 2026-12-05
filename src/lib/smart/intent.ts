@@ -10,7 +10,8 @@
  * Pure (no DOM) so it is unit-tested in tests/unit/intent.test.ts.
  */
 
-export type Verb = "call" | "whatsapp" | "remind" | "record";
+export type Verb =
+  "call" | "whatsapp" | "remind" | "record" | "promise" | "snooze";
 export interface Intent {
   verb: Verb;
   /** The words left for the tenant's name (lower case). */
@@ -41,6 +42,15 @@ const VERBS: Record<string, Verb> = {
   yaad: "remind",
   याद: "remind",
   रिमाइंड: "remind",
+  promise: "promise",
+  promised: "promise",
+  followup: "promise",
+  vaada: "promise",
+  वादा: "promise",
+  snooze: "snooze",
+  later: "snooze",
+  baad: "snooze",
+  बाद: "snooze",
   paid: "record",
   pay: "record",
   received: "record",
@@ -97,7 +107,12 @@ export function parseAmount(word: string): number | null {
 }
 
 export function parseIntent(query: string): Intent | null {
-  const words = query.trim().toLowerCase().replace(/₹\s+/g, "₹").split(/\s+/).filter(Boolean);
+  const words = query
+    .trim()
+    .toLowerCase()
+    .replace(/₹\s+/g, "₹")
+    .split(/\s+/)
+    .filter(Boolean);
   if (words.length < 2) return null;
   let verb: Verb | null = null;
   let amount: number | null = null;
@@ -119,17 +134,31 @@ export function parseIntent(query: string): Intent | null {
   // A bare amount with a name ("ravi 12000") means a payment came in.
   if (!verb && amount !== null) verb = "record";
   if (!verb || !name.length) return null;
-  return { verb, name: name.join(" "), amount: verb === "record" ? amount : null };
+  return {
+    verb,
+    name: name.join(" "),
+    amount: verb === "record" ? amount : null,
+  };
 }
 
 /** Ranks people by how well `name` matches them: first-name start beats any-word start beats anywhere. */
-export function matchPeople<T extends { fullName: string }>(name: string, people: T[], limit = 3): T[] {
+export function matchPeople<T extends { fullName: string }>(
+  name: string,
+  people: T[],
+  limit = 3,
+): T[] {
   const q = name.toLowerCase();
   const scored = people
     .map((p) => {
       const full = p.fullName.toLowerCase();
       const parts = full.split(/[\s&]+/);
-      const s = full.startsWith(q) ? 3 : parts.some((w) => w.startsWith(q)) ? 2 : full.includes(q) ? 1 : 0;
+      const s = full.startsWith(q)
+        ? 3
+        : parts.some((w) => w.startsWith(q))
+          ? 2
+          : full.includes(q)
+            ? 1
+            : 0;
       return { p, s };
     })
     .filter((x) => x.s > 0)

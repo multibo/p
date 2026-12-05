@@ -8,7 +8,13 @@ import { haptic } from "../lib/ui/perf";
  * A tap opens it full screen, so the owner can compare it with what was recorded and the tenant can see what was sent.
  * `proofUrl` is a short-lived signed link from the ledger (worker/server/domain/proofs.ts).
  */
-export function ProofChip({ url, compact = false }: { url: string | null | undefined; compact?: boolean }) {
+export function ProofChip({
+  url,
+  compact = false,
+}: {
+  url: string | null | undefined;
+  compact?: boolean;
+}) {
   const t = useT();
   const [open, setOpen] = useState(false);
   if (!url) return null;

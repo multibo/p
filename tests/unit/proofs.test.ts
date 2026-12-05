@@ -1,7 +1,7 @@
 /**
  * Payment proofs (worker/server/domain/proofs.ts): turning the vision model's reply into a clean guess, reading the
  * dates people's apps print, and ranking the owner's tenants against what the picture shows. Pure functions only;
- * nothing here touches D1 or Workers AI.
+ * nothing here touches the database or the AI.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -91,18 +91,43 @@ test("amounts: rupee signs, Rs., INR, commas and paise are handled and rounded t
 });
 
 test("amounts that aren't a believable payment are dropped", () => {
-  for (const v of [0, -500, "-500", "", "abc", "12.5.0", null, undefined, 1e8, Infinity, Number.NaN, true]) {
+  for (const v of [
+    0,
+    -500,
+    "-500",
+    "",
+    "abc",
+    "12.5.0",
+    null,
+    undefined,
+    1e8,
+    Infinity,
+    Number.NaN,
+    true,
+  ]) {
     assert.equal(parseProof({ amount: v }).amount, null, `amount ${String(v)}`);
   }
 });
 
 test("status words from apps and banks map to success, pending or failed", () => {
   const status = (v: unknown) => parseProof({ status: v }).status;
-  for (const v of ["SUCCESS", "Payment Successful", "Paid", "Completed", "Sent", "Received", "Credited", "Debited"])
+  for (const v of [
+    "SUCCESS",
+    "Payment Successful",
+    "Paid",
+    "Completed",
+    "Sent",
+    "Received",
+    "Credited",
+    "Debited",
+  ])
     assert.equal(status(v), "success", v);
-  for (const v of ["Pending", "Processing", "in process"]) assert.equal(status(v), "pending", v);
-  for (const v of ["Failed", "Payment failed", "Declined", "Reversed"]) assert.equal(status(v), "failed", v);
-  for (const v of ["", "maybe", null, 1]) assert.equal(status(v), "unknown", String(v));
+  for (const v of ["Pending", "Processing", "in process"])
+    assert.equal(status(v), "pending", v);
+  for (const v of ["Failed", "Payment failed", "Declined", "Reversed"])
+    assert.equal(status(v), "failed", v);
+  for (const v of ["", "maybe", null, 1])
+    assert.equal(status(v), "unknown", String(v));
 });
 
 test("method is read from the label, else inferred as UPI from a UTR or UPI handle", () => {
@@ -147,17 +172,39 @@ test("confidence is clamped to 0..1, and capped at 0.3 when no amount could be r
 });
 
 test("text fields are trimmed and cut to length; non-strings become empty", () => {
-  const g = parseProof({ payerName: "a".repeat(100), app: "b".repeat(50), note: "c".repeat(200), payeeName: 42 });
+  const g = parseProof({
+    payerName: "a".repeat(100),
+    app: "b".repeat(50),
+    note: "c".repeat(200),
+    payeeName: 42,
+  });
   assert.equal(g.payerName.length, 80);
   assert.equal(g.app.length, 30);
   assert.equal(g.note.length, 120);
   assert.equal(g.payeeName, "");
-  assert.equal(parseProof({ chatContact: "  Ravi (G-1)  " }).chatContact, "Ravi (G-1)");
+  assert.equal(
+    parseProof({ chatContact: "  Ravi (G-1)  " }).chatContact,
+    "Ravi (G-1)",
+  );
 });
 
 test("junk, empty and unparseable replies give an empty guess that asks the person to fill it in", () => {
-  for (const raw of [null, undefined, "", "   ", "I can't read this image.", "{not json}", "{amount: }", 42, true]) {
-    assert.deepEqual(parseProof(raw), UNREADABLE, `reply ${JSON.stringify(raw)}`);
+  for (const raw of [
+    null,
+    undefined,
+    "",
+    "   ",
+    "I can't read this image.",
+    "{not json}",
+    "{amount: }",
+    42,
+    true,
+  ]) {
+    assert.deepEqual(
+      parseProof(raw),
+      UNREADABLE,
+      `reply ${JSON.stringify(raw)}`,
+    );
   }
 });
 
@@ -168,13 +215,21 @@ test("an empty object is read as nothing found, without the unreadable note", ()
 test("cleanDetails keeps only the fields that were read (and never the note)", () => {
   assert.deepEqual(cleanDetails(null), {});
   assert.deepEqual(cleanDetails("₹500"), {});
-  assert.deepEqual(cleanDetails({ amount: "₹500", utr: "123456", note: "blurry", payerName: "" }), {
-    amount: 500,
-    utr: "123456",
-    method: "upi",
-    status: "unknown",
-    confidence: 0,
-  });
+  assert.deepEqual(
+    cleanDetails({
+      amount: "₹500",
+      utr: "123456",
+      note: "blurry",
+      payerName: "",
+    }),
+    {
+      amount: 500,
+      utr: "123456",
+      method: "upi",
+      status: "unknown",
+      confidence: 0,
+    },
+  );
 });
 
 /* ---------- cleanProofDate ---------- */
@@ -272,7 +327,13 @@ const tenant = (id: number, fullName: string, phone: string): Tenant => ({
   pan: "",
   clientKey: null,
 });
-const tenancy = (id: number, unitId: number, tenantId: number, rent: number, status = "active"): Tenancy => ({
+const tenancy = (
+  id: number,
+  unitId: number,
+  tenantId: number,
+  rent: number,
+  status = "active",
+): Tenancy => ({
   id,
   unitId,
   tenantId,
@@ -294,7 +355,13 @@ const tenancy = (id: number, unitId: number, tenantId: number, rent: number, sta
   rentGstRate: 0,
 });
 /** Only id, month, balance and tenancyId matter to matching; the rest just satisfies LedgerRow. */
-const charge = (id: number, tenancyId: number, month: string, balance: number, amount = balance): LedgerRow => ({
+const charge = (
+  id: number,
+  tenancyId: number,
+  month: string,
+  balance: number,
+  amount = balance,
+): LedgerRow => ({
   id,
   month,
   amount,
@@ -347,9 +414,17 @@ const ledger: LedgerRow[] = [
   charge(505, 4, "2026-11", 8000),
 ];
 
-const guess = (g: Partial<ProofGuess>): ProofGuess => ({ ...UNREADABLE, note: "", ...g });
+const guess = (g: Partial<ProofGuess>): ProofGuess => ({
+  ...UNREADABLE,
+  note: "",
+  ...g,
+});
 const ranked = (g: Partial<ProofGuess>) =>
-  matchTenancies(ws, ledger, guess(g)).map((m) => [m.tenantName, m.score, m.reasons]);
+  matchTenancies(ws, ledger, guess(g)).map((m) => [
+    m.tenantName,
+    m.score,
+    m.reasons,
+  ]);
 
 test("with nothing read, every current tenancy is listed, those with something due first", () => {
   const out = matchTenancies(ws, ledger, guess({}));
@@ -379,34 +454,78 @@ test("with nothing read, every current tenancy is listed, those with something d
 });
 
 test("the payer's phone number is near-certain, whatever format the tenant's number was saved in", () => {
-  assert.deepEqual(ranked({ payerPhone: "9876543210" })[0], ["Ravi Kumar", 73, ["Payer's phone number"]]);
+  assert.deepEqual(ranked({ payerPhone: "9876543210" })[0], [
+    "Ravi Kumar",
+    73,
+    ["Payer's phone number"],
+  ]);
 });
 
 test("a phone number inside the UPI handle matches too", () => {
-  assert.deepEqual(ranked({ payerUpi: "9123456780@ybl" })[0], ["Priya Sharma", 73, ["Phone number matches"]]);
+  assert.deepEqual(ranked({ payerUpi: "9123456780@ybl" })[0], [
+    "Priya Sharma",
+    73,
+    ["Phone number matches"],
+  ]);
 });
 
 test("the payer's name matches, the first name counting most", () => {
-  assert.deepEqual(ranked({ payerName: "RAVI KUMAR" })[0], ["Ravi Kumar", 48, ["Payer name"]]);
-  assert.deepEqual(ranked({ payerName: "Mr. Ravi" })[0], ["Ravi Kumar", 33, ["Payer name"]]);
+  assert.deepEqual(ranked({ payerName: "RAVI KUMAR" })[0], [
+    "Ravi Kumar",
+    48,
+    ["Payer name"],
+  ]);
+  assert.deepEqual(ranked({ payerName: "Mr. Ravi" })[0], [
+    "Ravi Kumar",
+    33,
+    ["Payer name"],
+  ]);
   // A surname alone counts for much less.
-  assert.deepEqual(ranked({ payerName: "Kumar" })[0], ["Ravi Kumar", 18, ["Payer name"]]);
+  assert.deepEqual(ranked({ payerName: "Kumar" })[0], [
+    "Ravi Kumar",
+    18,
+    ["Payer name"],
+  ]);
   assert.deepEqual(ranked({ payerName: "Suresh" })[0], ["Ravi Kumar", 3, []]);
 });
 
 test("a name in the UPI handle is read with dots, underscores and digits as spaces", () => {
-  assert.deepEqual(ranked({ payerUpi: "priya.sharma_91@okhdfc" })[0], ["Priya Sharma", 48, ["Payer name"]]);
+  assert.deepEqual(ranked({ payerUpi: "priya.sharma_91@okhdfc" })[0], [
+    "Priya Sharma",
+    48,
+    ["Payer name"],
+  ]);
 });
 
 test("the WhatsApp chat header counts: a contact name, or a phone number", () => {
-  assert.deepEqual(ranked({ chatContact: "Priya Sharma F-1" })[0], ["Priya Sharma", 48, ["WhatsApp chat name"]]);
-  assert.deepEqual(ranked({ chatContact: "+91 98765 43210" })[0], ["Ravi Kumar", 73, ["Phone number matches"]]);
+  assert.deepEqual(ranked({ chatContact: "Priya Sharma F-1" })[0], [
+    "Priya Sharma",
+    48,
+    ["WhatsApp chat name"],
+  ]);
+  assert.deepEqual(ranked({ chatContact: "+91 98765 43210" })[0], [
+    "Ravi Kumar",
+    73,
+    ["Phone number matches"],
+  ]);
 });
 
 test("the amount due, or the rent, breaks ties", () => {
-  assert.deepEqual(ranked({ amount: 12500 })[0], ["Priya Sharma", 23, ["Amount matches what's due"]]);
-  assert.deepEqual(ranked({ amount: 20000 })[0], ["Ravi Kumar", 23, ["Amount matches what's due"]]);
-  assert.deepEqual(ranked({ amount: 10000 })[0], ["Ravi Kumar", 23, ["Amount matches what's due"]]);
+  assert.deepEqual(ranked({ amount: 12500 })[0], [
+    "Priya Sharma",
+    23,
+    ["Amount matches what's due"],
+  ]);
+  assert.deepEqual(ranked({ amount: 20000 })[0], [
+    "Ravi Kumar",
+    23,
+    ["Amount matches what's due"],
+  ]);
+  assert.deepEqual(ranked({ amount: 10000 })[0], [
+    "Ravi Kumar",
+    23,
+    ["Amount matches what's due"],
+  ]);
   // Mohan owes nothing, but ₹8,040 is within ₹80 (1%) of his rent; the others are then ordered by what they owe.
   assert.deepEqual(ranked({ amount: 8040 }), [
     ["Mohan Das", 12, ["Amount matches the rent"]],
@@ -416,16 +535,34 @@ test("the amount due, or the rent, breaks ties", () => {
 });
 
 test("phone, name and amount together are capped at 100", () => {
-  assert.deepEqual(ranked({ payerPhone: "9876543210", payerName: "Ravi Kumar", amount: 20000 })[0], [
-    "Ravi Kumar",
-    100,
-    ["Payer's phone number", "Payer name", "Amount matches what's due"],
-  ]);
+  assert.deepEqual(
+    ranked({
+      payerPhone: "9876543210",
+      payerName: "Ravi Kumar",
+      amount: 20000,
+    })[0],
+    [
+      "Ravi Kumar",
+      100,
+      ["Payer's phone number", "Payer name", "Amount matches what's due"],
+    ],
+  );
 });
 
 test("ended tenancies and tenancies without a tenant record are never suggested", () => {
-  const out = matchTenancies(ws, ledger, guess({ payerPhone: "9000000001", payerName: "Old Tenant", amount: 8000 }));
+  const out = matchTenancies(
+    ws,
+    ledger,
+    guess({ payerPhone: "9000000001", payerName: "Old Tenant", amount: 8000 }),
+  );
   assert.deepEqual(out.map((m) => m.tenancyId).sort(), [1, 2, 3]);
   assert.ok(out.every((m) => m.tenantName !== "Old Tenant"));
-  assert.deepEqual(matchTenancies({ ...ws, tenancyRows: [] }, ledger, guess({ payerPhone: "9876543210" })), []);
+  assert.deepEqual(
+    matchTenancies(
+      { ...ws, tenancyRows: [] },
+      ledger,
+      guess({ payerPhone: "9876543210" }),
+    ),
+    [],
+  );
 });

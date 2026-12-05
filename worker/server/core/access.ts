@@ -13,7 +13,10 @@ export interface Actor {
 }
 
 /** Charges, payments and ledgers: the workspace owner or the tenant on the tenancy. Never staff. */
-export function canReadLedger(actor: Actor, rec: { ownerId: string; tenantId: number }): boolean {
+export function canReadLedger(
+  actor: Actor,
+  rec: { ownerId: string; tenantId: number },
+): boolean {
   if (actor.ownerId !== rec.ownerId) return false;
   if (actor.role === "owner") return true;
   if (actor.role === "tenant") return actor.tenantIds.includes(rec.tenantId);
@@ -27,7 +30,10 @@ export function canReadRequest(
 ): boolean {
   if (actor.ownerId !== rec.ownerId) return false;
   if (actor.role === "owner" || actor.role === "staff") return true;
-  return rec.raisedBy === actor.id || rec.unitTenantIds.some((t) => actor.tenantIds.includes(t));
+  return (
+    rec.raisedBy === actor.id ||
+    rec.unitTenantIds.some((t) => actor.tenantIds.includes(t))
+  );
 }
 
 /**
@@ -44,13 +50,19 @@ export function canCommentOnRequest(
 }
 
 /** Tenant records: owner fully, staff view-only (no ledger), tenants only their own record. */
-export function canReadTenant(actor: Actor, rec: { ownerId: string; tenantId: number }): boolean {
+export function canReadTenant(
+  actor: Actor,
+  rec: { ownerId: string; tenantId: number },
+): boolean {
   if (actor.ownerId !== rec.ownerId) return false;
   if (actor.role === "owner" || actor.role === "staff") return true;
   return actor.tenantIds.includes(rec.tenantId);
 }
 
-export const canUpdateRequestStatus = (a: Actor) => a.role === "owner" || a.role === "staff";
+export const canUpdateRequestStatus = (a: Actor) =>
+  a.role === "owner" || a.role === "staff";
 export const canManage = (a: Actor) => a.role === "owner";
-export const canViewUnits = (a: Actor) => a.role === "owner" || a.role === "staff";
-export const canLogExpense = (a: Actor) => a.role === "owner" || a.role === "staff";
+export const canViewUnits = (a: Actor) =>
+  a.role === "owner" || a.role === "staff";
+export const canLogExpense = (a: Actor) =>
+  a.role === "owner" || a.role === "staff";

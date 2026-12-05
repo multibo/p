@@ -4,14 +4,23 @@ import { useApi } from "../../lib/api";
 import { features } from "../../lib/features";
 import { telLink } from "../../lib/links";
 import type { WorkspaceResponse } from "../../lib/types";
-import { Avatar, Empty, ErrorState, NavButton, Page, Section, Skeleton } from "../../components/kit";
+import {
+  Avatar,
+  Empty,
+  ErrorState,
+  NavButton,
+  Page,
+  Section,
+  Skeleton,
+} from "../../components/kit";
 import { I } from "../../components/icons";
 import "../../styles/ops.css";
 import { useT } from "../../lib/i18n";
 
 export default function Units() {
   const tx = useT();
-  const { data, error, loading, reload } = useApi<WorkspaceResponse>("/api/workspace");
+  const { data, error, loading, reload } =
+    useApi<WorkspaceResponse>("/api/workspace");
   const [q, setQ] = useState("");
   const nav = useNavigate();
 
@@ -21,7 +30,11 @@ export default function Units() {
       .map((p) => ({
         ...p,
         units: p.units.filter(
-          (u) => !s || [u.label, u.type, u.tenancy?.tenantName ?? "", p.name].some((x) => x.toLowerCase().includes(s)),
+          (u) =>
+            !s ||
+            [u.label, u.type, u.tenancy?.tenantName ?? "", p.name].some((x) =>
+              x.toLowerCase().includes(s),
+            ),
         ),
       }))
       .filter((p) => p.units.length);
@@ -33,8 +46,18 @@ export default function Units() {
   return (
     <Page
       title="Units"
-      eyebrow={data ? tx("{occupied} of {n} occupied", { occupied, n: all.length }) : undefined}
-      right={<NavButton icon="gear" label="Settings" onClick={() => nav("/settings")} />}
+      eyebrow={
+        data
+          ? tx("{occupied} of {n} occupied", { occupied, n: all.length })
+          : undefined
+      }
+      right={
+        <NavButton
+          icon="gear"
+          label="Settings"
+          onClick={() => nav("/settings")}
+        />
+      }
     >
       {all.length > 4 && (
         <div className="pad mb16">
@@ -55,7 +78,10 @@ export default function Units() {
           <Skeleton rows={5} />
         </Section>
       ) : error || !data ? (
-        <ErrorState error={error ?? { message: "Couldn't load units." }} retry={reload} />
+        <ErrorState
+          error={error ?? { message: "Couldn't load units." }}
+          retry={reload}
+        />
       ) : !data.properties.length ? (
         <Empty
           icon="building"
@@ -63,7 +89,11 @@ export default function Units() {
           text="When the owner adds properties and units, they'll appear here."
         />
       ) : !props.length ? (
-        <Empty icon="search" title="No matches" text={tx("Nothing matches “{q}”.", { q })} />
+        <Empty
+          icon="search"
+          title="No matches"
+          text={tx("Nothing matches “{q}”.", { q })}
+        />
       ) : (
         props.map((p) => (
           <Section key={p.id} title={p.name} footer={p.address || undefined}>
@@ -122,7 +152,9 @@ export default function Units() {
                         <button
                           type="button"
                           className="circle-btn plain"
-                          aria-label={tx("Scan meter for {label}", { label: u.label })}
+                          aria-label={tx("Scan meter for {label}", {
+                            label: u.label,
+                          })}
                           onClick={() => nav(`/meters?unit=${u.id}`)}
                         >
                           <I.camera />
@@ -131,8 +163,14 @@ export default function Units() {
                       <button
                         type="button"
                         className="circle-btn plain"
-                        aria-label={tx("Log expense for {label}", { label: u.label })}
-                        onClick={() => nav(`/expenses?new=1&property=${p.id}&note=${encodeURIComponent(u.label)}`)}
+                        aria-label={tx("Log expense for {label}", {
+                          label: u.label,
+                        })}
+                        onClick={() =>
+                          nav(
+                            `/expenses?new=1&property=${p.id}&note=${encodeURIComponent(u.label)}`,
+                          )
+                        }
                       >
                         <I.wallet />
                       </button>
@@ -140,7 +178,9 @@ export default function Units() {
                         <a
                           className="circle-btn plain"
                           href={telLink(t.tenantPhone)}
-                          aria-label={tx("Call {tenantName}", { tenantName: t.tenantName })}
+                          aria-label={tx("Call {tenantName}", {
+                            tenantName: t.tenantName,
+                          })}
                         >
                           <I.phone />
                         </a>

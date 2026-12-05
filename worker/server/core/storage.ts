@@ -19,7 +19,8 @@ export function toBase64(bytes: Uint8Array): string {
   const native = (bytes as unknown as Base64Proto).toBase64;
   if (typeof native === "function") return native.call(bytes);
   let out = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) out += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    out += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(out);
 }
 
@@ -32,7 +33,11 @@ function fromBase64(text: string): Uint8Array {
   return out;
 }
 
-export async function putPhoto(key: string, bytes: ArrayBuffer, _meta: Record<string, string> = {}): Promise<void> {
+export async function putPhoto(
+  key: string,
+  bytes: ArrayBuffer,
+  _meta: Record<string, string> = {},
+): Promise<void> {
   if (bytes.byteLength > MAX_PHOTO_BYTES) throw new Error("photo too large");
   const data = toBase64(new Uint8Array(bytes));
   await db
@@ -40,13 +45,23 @@ export async function putPhoto(key: string, bytes: ArrayBuffer, _meta: Record<st
     .values({ key, data, size: bytes.byteLength, createdAt: new Date() })
     .onConflictDoUpdate({
       target: photoData.key,
-      set: { data, size: bytes.byteLength, createdAt: sql`excluded.created_at` },
+      set: {
+        data,
+        size: bytes.byteLength,
+        createdAt: sql`excluded.created_at`,
+      },
     });
 }
 
 export async function getPhoto(key: string): Promise<ArrayBuffer | null> {
-  const [row] = await db.select({ data: photoData.data }).from(photoData).where(eq(photoData.key, key));
+  const [row] = await db
+    .select({ data: photoData.data })
+    .from(photoData)
+    .where(eq(photoData.key, key));
   if (!row) return null;
   const bytes = fromBase64(row.data);
-  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  return bytes.buffer.slice(
+    bytes.byteOffset,
+    bytes.byteOffset + bytes.byteLength,
+  ) as ArrayBuffer;
 }

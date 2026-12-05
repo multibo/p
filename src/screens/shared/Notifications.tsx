@@ -3,7 +3,15 @@ import { useNavigate } from "react-router";
 import { api, ApiError, invalidate, useApi } from "../../lib/api";
 import { relTime } from "../../lib/format";
 import type { NotificationItem, NotificationsResponse } from "../../lib/types";
-import { Empty, ErrorState, Page, Section, SkeletonPage, Spinner, useToast } from "../../components/kit";
+import {
+  Empty,
+  ErrorState,
+  Page,
+  Section,
+  SkeletonPage,
+  Spinner,
+  useToast,
+} from "../../components/kit";
 import { Icon, type IconName } from "../../components/icons";
 import { UNREAD_KEY } from "../../components/Bell";
 import { Swipeable, type RowAction } from "../../components/Swipeable";
@@ -40,7 +48,8 @@ const KIND: Record<string, { icon: IconName; bg: string }> = {
 
 export default function Notifications() {
   const t = useT();
-  const { data, error, loading, reload } = useApi<NotificationsResponse>("/api/notifications");
+  const { data, error, loading, reload } =
+    useApi<NotificationsResponse>("/api/notifications");
   const toast = useToast();
   const nav = useNavigate();
   const [older, setOlder] = useState<NotificationItem[]>([]);
@@ -48,7 +57,10 @@ export default function Notifications() {
   const [busy, setBusy] = useState<"" | "all" | "more">("");
   const [readLocal, setReadLocal] = useState<Set<number>>(new Set());
 
-  const items = [...(data?.items ?? []), ...older.filter((o) => !data?.items.some((x) => x.id === o.id))];
+  const items = [
+    ...(data?.items ?? []),
+    ...older.filter((o) => !data?.items?.some((x) => x.id === o.id)),
+  ];
   const hasMore = more ?? data?.more ?? false;
   const unread = items.filter((n) => !n.read && !readLocal.has(n.id)).length;
 
@@ -74,7 +86,10 @@ export default function Notifications() {
       await markRead();
       setReadLocal(new Set(items.map((n) => n.id)));
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : "Couldn't mark them as read.", "alert");
+      toast(
+        e instanceof ApiError ? e.message : "Couldn't mark them as read.",
+        "alert",
+      );
     } finally {
       setBusy("");
     }
@@ -85,7 +100,9 @@ export default function Notifications() {
     if (!last) return;
     setBusy("more");
     try {
-      const r = await api<NotificationsResponse>(`/api/notifications?before=${last.id}`);
+      const r = await api<NotificationsResponse>(
+        `/api/notifications?before=${last.id}`,
+      );
       setOlder((o) => [...o, ...r.items]);
       setMore(r.more);
     } catch (e) {
@@ -111,7 +128,10 @@ export default function Notifications() {
   if (error || !data)
     return (
       <Page title="Notifications" back tabs={false}>
-        <ErrorState error={error ?? { message: "Couldn't load notifications." }} retry={reload} />
+        <ErrorState
+          error={error ?? { message: "Couldn't load notifications." }}
+          retry={reload}
+        />
       </Page>
     );
 
@@ -124,10 +144,19 @@ export default function Notifications() {
           text="Payments, requests, lease reminders and settlements show up here. Turn on push in Settings to get them on your phone."
         />
       ) : (
-        <Section footer={hasMore ? undefined : t("Older notifications are kept for your records.")}>
+        <Section
+          footer={
+            hasMore
+              ? undefined
+              : t("Older notifications are kept for your records.")
+          }
+        >
           <div className="list icons">
             {items.map((n) => {
-              const k = KIND[n.kind] ?? { icon: "inbox" as IconName, bg: "var(--accent)" };
+              const k = KIND[n.kind] ?? {
+                icon: "inbox" as IconName,
+                bg: "var(--accent)",
+              };
               const isRead = n.read || readLocal.has(n.id);
               // Swipe right to mark as read; hold for the menu (components/Swipeable.tsx).
               const start: RowAction[] = isRead
@@ -144,7 +173,15 @@ export default function Notifications() {
                   ];
               const menu: RowAction[] =
                 n.url && n.url !== "/notifications"
-                  ? [{ key: "open", label: "Open link", icon: "chevR", tone: "var(--indigo)", run: () => void open(n) }]
+                  ? [
+                      {
+                        key: "open",
+                        label: "Open link",
+                        icon: "chevR",
+                        tone: "var(--indigo)",
+                        run: () => void open(n),
+                      },
+                    ]
                   : [];
               return (
                 <Swipeable key={n.id} title={n.title} start={start} menu={menu}>
@@ -153,20 +190,38 @@ export default function Notifications() {
                       <Icon name={k.icon} />
                     </span>
                     <span className="grow">
-                      <span className="title" style={{ display: "block", fontWeight: isRead ? undefined : 600 }}>
+                      <span
+                        className="title"
+                        style={{
+                          display: "block",
+                          fontWeight: isRead ? undefined : 600,
+                        }}
+                      >
                         {n.title}
                       </span>
                       {n.body && (
-                        <span className="sub" style={{ display: "block", whiteSpace: "normal" }}>
+                        <span
+                          className="sub"
+                          style={{ display: "block", whiteSpace: "normal" }}
+                        >
                           {n.body}
                         </span>
                       )}
-                      <span className="t-foot c2" style={{ display: "block", marginTop: 2 }}>
+                      <span
+                        className="t-foot c2"
+                        style={{ display: "block", marginTop: 2 }}
+                      >
                         {relTime(n.createdAt)}
                       </span>
                     </span>
                     <span className="end">
-                      {!isRead && <span className="unread-dot" role="img" aria-label={t("Unread")} />}
+                      {!isRead && (
+                        <span
+                          className="unread-dot"
+                          role="img"
+                          aria-label={t("Unread")}
+                        />
+                      )}
                     </span>
                   </button>
                 </Swipeable>
@@ -174,7 +229,11 @@ export default function Notifications() {
             })}
           </div>
           {hasMore && (
-            <button className="btn tinted md mt12" onClick={loadMore} disabled={!!busy}>
+            <button
+              className="btn tinted md mt12"
+              onClick={loadMore}
+              disabled={!!busy}
+            >
               {busy === "more" ? <Spinner /> : t("Show older")}
             </button>
           )}

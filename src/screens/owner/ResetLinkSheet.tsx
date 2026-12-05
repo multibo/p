@@ -2,7 +2,15 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { firstName } from "../../lib/format";
 import { whatsappLink } from "../../lib/links";
-import { copyText, FormError, Row, Section, Sheet, Spinner, useToast } from "../../components/kit";
+import {
+  copyText,
+  FormError,
+  Row,
+  Section,
+  Sheet,
+  Spinner,
+  useToast,
+} from "../../components/kit";
 import { I } from "../../components/icons";
 import "../../styles/ops.css";
 import { useT } from "../../lib/i18n";
@@ -18,7 +26,13 @@ export interface Person {
  * The owner makes a one-time password reset link for staff or a tenant (POST /api/members/:id/reset-link) and
  * sends it on WhatsApp. Works without any email setup. Each new link cancels the previous one.
  */
-export function ResetLinkSheet({ person, onClose }: { person: Person | null; onClose: () => void }) {
+export function ResetLinkSheet({
+  person,
+  onClose,
+}: {
+  person: Person | null;
+  onClose: () => void;
+}) {
   const t = useT();
   const toast = useToast();
   // Keep the last person while the sheet animates closed.
@@ -44,9 +58,12 @@ export function ResetLinkSheet({ person, onClose }: { person: Person | null; onC
     setBusy(true);
     setErr("");
     try {
-      const r = await api<{ url: string }>(`/api/members/${encodeURIComponent(shown.id)}/reset-link`, {
-        method: "POST",
-      });
+      const r = await api<{ url: string }>(
+        `/api/members/${encodeURIComponent(shown.id)}/reset-link`,
+        {
+          method: "POST",
+        },
+      );
       setUrl(r.url);
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : "Couldn't make a reset link.");
@@ -64,13 +81,19 @@ export function ResetLinkSheet({ person, onClose }: { person: Person | null; onC
   }
 
   return (
-    <Sheet open={!!person} onClose={onClose} title={url ? t("Reset link ready") : t("Password help")}>
+    <Sheet
+      open={!!person}
+      onClose={onClose}
+      title={url ? t("Reset link ready") : t("Password help")}
+    >
       <Section>
         <div className="list">
           <Row
             avatar={name}
             title={name}
-            sub={[shown?.role === "staff" ? "Staff" : "Tenant", shown?.email].filter(Boolean).join(" · ")}
+            sub={[shown?.role === "staff" ? "Staff" : "Tenant", shown?.email]
+              .filter(Boolean)
+              .join(" · ")}
           />
         </div>
       </Section>
@@ -81,7 +104,12 @@ export function ResetLinkSheet({ person, onClose }: { person: Person | null; onC
         >
           <div className="link-box">{url}</div>
           <div className="stack-8 mt12">
-            <a className="btn whatsapp" href={whatsappLink("", text)} target="_blank" rel="noopener noreferrer">
+            <a
+              className="btn whatsapp"
+              href={whatsappLink("", text)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               <I.chat /> {t("Send on WhatsApp")}
             </a>
             <div className="btn-row">
@@ -106,7 +134,10 @@ export function ResetLinkSheet({ person, onClose }: { person: Person | null; onC
         </Section>
       ) : (
         <Section
-          footer={t("If {who} forgot their password, make a one-time link that lets them choose a new one.", { who })}
+          footer={t(
+            "If {who} forgot their password, make a one-time link that lets them choose a new one.",
+            { who },
+          )}
         >
           <FormError text={err} />
           <button className="btn" onClick={make} disabled={busy}>

@@ -32,10 +32,36 @@ const numberType = (oid: number) => ({
 let client: Sql | null = null;
 let override: Sql | null = null;
 
+/**
+ * Query parameters some providers add for other drivers (Vercel's Supabase integration adds `supa=base-pooler.x`,
+ * Prisma-style URLs carry `pgbouncer=true`). postgres.js would send them to the server as settings, which the
+ * pooler refuses, so they are dropped. `sslmode` stays (it decides TLS below).
+ */
+const FOREIGN_PARAMS = ["supa", "pgbouncer", "connection_limit", "pool_timeout"];
+
+export function cleanDatabaseUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    let changed = false;
+    for (const p of FOREIGN_PARAMS)
+      if (u.searchParams.has(p)) {
+        u.searchParams.delete(p);
+        changed = true;
+      }
+    return changed ? u.toString() : url;
+  } catch {
+    return url;
+  }
+}
+
 function connectionString(): string {
-  const url = env("DATABASE_URL") ?? env("POSTGRES_URL") ?? env("SUPABASE_DB_URL");
-  if (!url) throw new Error("DATABASE_URL is not set (the Supabase Postgres connection string).");
-  return url;
+  const url =
+    env("DATABASE_URL") ?? env("POSTGRES_URL") ?? env("SUPABASE_DB_URL");
+  if (!url)
+    throw new Error(
+      "DATABASE_URL is not set (the Supabase Postgres connection string).",
+    );
+  return cleanDatabaseUrl(url);
 }
 
 function baseClient(): Sql {
@@ -66,12 +92,21 @@ function routedClient(base: () => Sql): Sql {
   return new Proxy(function () {} as unknown as Sql, {
     get(_t, prop) {
       if (prop === "unsafe") {
-        return (query: string, params?: unknown[], opts?: Record<string, unknown>) =>
-          (txStore.getStore() ?? base()).unsafe(query, params as never, { ...opts, prepare: false });
+        return (
+          query: string,
+          params?: unknown[],
+          opts?: Record<string, unknown>,
+        ) =>
+          (txStore.getStore() ?? base()).unsafe(query, params as never, {
+            ...opts,
+            prepare: false,
+          });
       }
       const target = base() as unknown as Record<PropertyKey, unknown>;
       const v = Reflect.get(target, prop, target);
-      return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(target) : v;
+      return typeof v === "function"
+        ? (v as (...a: unknown[]) => unknown).bind(target)
+        : v;
     },
   });
 }
@@ -79,11 +114,15 @@ function routedClient(base: () => Sql): Sql {
 type Base = PostgresJsDatabase;
 
 /** Results of a batch, in order (each element is what awaiting that query on its own would give). */
-type BatchResult<T extends readonly unknown[]> = { -readonly [K in keyof T]: Awaited<T[K]> };
+type BatchResult<T extends readonly unknown[]> = {
+  -readonly [K in keyof T]: Awaited<T[K]>;
+};
 
 export interface Db extends Base {
   /** Runs the queries one after another in one transaction (all or nothing) and returns their results. */
-  batch<T extends readonly [unknown, ...unknown[]] | readonly unknown[]>(queries: T): Promise<BatchResult<T>>;
+  batch<T extends readonly [unknown, ...unknown[]] | readonly unknown[]>(
+    queries: T,
+  ): Promise<BatchResult<T>>;
   /** Runs a raw SQL query and returns its rows. */
   all<T = Record<string, unknown>>(query: SQL): Promise<T[]>;
   /** Runs a raw SQL statement. */
@@ -100,7 +139,9 @@ function build(): Db {
       for (const q of queries) out.push(await q);
       return out;
     })) as Db["batch"];
-  d.all = async <T>(query: SQL) => [...((await d.execute(query)) as unknown as T[])];
+  d.all = async <T>(query: SQL) => [
+    ...((await d.execute(query)) as unknown as T[]),
+  ];
   d.run = async (query: SQL) => {
     await d.execute(query);
   };
@@ -140,9 +181,10 @@ export async function lockRows(table: string, ids: number[]) {
   if (!ids.length) return;
   const tx = txStore.getStore();
   if (!tx) throw new Error("lockRows needs a transaction");
-  await tx.unsafe(`select id from "${table.replace(/"/g, "")}" where id = any($1::int[]) order by id for update`, [
-    ids,
-  ] as never);
+  await tx.unsafe(
+    `select id from "${table.replace(/"/g, "")}" where id = any($1::int[]) order by id for update`,
+    [ids] as never,
+  );
 }
 
 /** Tests and local tools: use this postgres.js client instead of DATABASE_URL. */

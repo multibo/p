@@ -15,7 +15,7 @@ import "../../styles/legal.css";
 
 export type LegalKind = "privacy" | "terms";
 
-const UPDATED = "28 November 2026";
+const UPDATED = "5 December 2026";
 const CONTACT = (import.meta.env.VITE_CONTACT_EMAIL ?? "").trim();
 
 interface Part {
@@ -46,13 +46,13 @@ const PRIVACY: Part[] = [
     p: [
       "Only to run the app: showing rent and requests to the people in your workspace, sending the notifications you ask for, and making receipts and statements.",
       "No advertising, no tracking across sites, and no selling or renting of data. The app uses one sign-in cookie and no analytics cookies.",
-      "Meter photos may be read by an AI model run by Cloudflare (Workers AI) to suggest the reading. You can always correct it, and the operator can turn this off.",
+      "Photos of meters, bills and payment screenshots may be read by an AI model (through the Vercel AI Gateway) to suggest the details. Nothing is saved until you check it, and the operator can turn this off.",
     ],
   },
   {
     h: "Where it is kept",
     p: [
-      "Data is stored with Cloudflare (Pages, Workers and the D1 database), which hosts the app. Traffic is encrypted with HTTPS.",
+      "The app is hosted on Vercel, and data (including attached photos) is stored in a Supabase Postgres database. Traffic is encrypted with HTTPS.",
       "Receipt verification pages (/verify) show only what is already printed on the receipt, to anyone with its code.",
     ],
   },
@@ -141,7 +141,9 @@ export default function Legal({ kind }: { kind: LegalKind }) {
       <main id="legal-main" className="legal-main" tabIndex={-1}>
         <article className="legal-card">
           <h1>{t(title)}</h1>
-          <p className="legal-updated">{t("Last updated {date}", { date: UPDATED })}</p>
+          <p className="legal-updated">
+            {t("Last updated {date}", { date: UPDATED })}
+          </p>
           {parts.map((part) => (
             <section key={part.h}>
               <h2>{t(part.h)}</h2>
@@ -155,17 +157,26 @@ export default function Legal({ kind }: { kind: LegalKind }) {
             <p>
               {CONTACT ? (
                 <>
-                  {t("Questions about this site or your data:")} <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
+                  {t("Questions about this site or your data:")}{" "}
+                  <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
                 </>
               ) : (
-                t("Questions about this site or your data: contact the operator of this pOS site.")
+                t(
+                  "Questions about this site or your data: contact the operator of this pOS site.",
+                )
               )}
             </p>
           </section>
-          <p className="legal-note">{t("If a translation differs from the English text, the English text applies.")}</p>
+          <p className="legal-note">
+            {t(
+              "If a translation differs from the English text, the English text applies.",
+            )}
+          </p>
         </article>
         <nav className="legal-links" aria-label={t("Legal")}>
-          <Link to={privacy ? "/terms" : "/privacy"}>{t(privacy ? "Terms of use" : "Privacy policy")}</Link>
+          <Link to={privacy ? "/terms" : "/privacy"}>
+            {t(privacy ? "Terms of use" : "Privacy policy")}
+          </Link>
           <Link to="/verify">{t("Verify a receipt")}</Link>
         </nav>
       </main>

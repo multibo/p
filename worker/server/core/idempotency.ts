@@ -11,10 +11,17 @@ export function offlineKey(v: unknown): string | null {
 }
 
 /** The Postgres error behind `e` (Drizzle wraps the driver's error as `cause`), or null. */
-function pgErrorOf(e: unknown): { code?: string; constraint_name?: string; message?: string } | null {
-  for (let cur = e, depth = 0; cur && typeof cur === "object" && depth < 5; depth++) {
+function pgErrorOf(
+  e: unknown,
+): { code?: string; constraint_name?: string; message?: string } | null {
+  for (
+    let cur = e, depth = 0;
+    cur && typeof cur === "object" && depth < 5;
+    depth++
+  ) {
     const c = cur as { code?: unknown; cause?: unknown };
-    if (typeof c.code === "string" && /^[0-9A-Z]{5}$/.test(c.code)) return cur as never;
+    if (typeof c.code === "string" && /^[0-9A-Z]{5}$/.test(c.code))
+      return cur as never;
     cur = c.cause;
   }
   return null;
@@ -27,7 +34,11 @@ function pgErrorOf(e: unknown): { code?: string; constraint_name?: string; messa
 export function isClientKeyConflict(e: unknown): boolean {
   const pg = pgErrorOf(e);
   if (!pg || pg.code !== "23505") return false;
-  return /client_key/i.test(pg.constraint_name ?? "") || /client_key/i.test(pg.message ?? "");
+  return (
+    /client_key/i.test(pg.constraint_name ?? "") ||
+    /client_key/i.test(pg.message ?? "")
+  );
 }
 
-export const KEY_TAKEN = "This entry was already saved by someone else. Discard it and add it again.";
+export const KEY_TAKEN =
+  "This entry was already saved by someone else. Discard it and add it again.";

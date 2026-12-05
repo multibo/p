@@ -1,6 +1,6 @@
 /**
  * CSV exports built in the browser from the owner's backup (`GET /api/backup.json`, see worker/server/exportRoutes.ts).
- * The Worker only reads rows; joining names and writing CSV happens here, like the PDFs. Files open in Excel, Google
+ * The server only reads rows; joining names and writing CSV happens here, like the PDFs. Files open in Excel, Google
  * Sheets and Tally imports: UTF-8 with a BOM (so ₹ and Hindi names survive Excel), CRLF line ends, amounts in
  * whole rupees.
  */
@@ -16,7 +16,12 @@ export interface BackupDoc {
   exportedOn: string;
   owner: { fullName: string } | null;
   properties: (Row & { name: string; address: string })[];
-  units: (Row & { propertyId: number; label: string; type: string; baseRent: number })[];
+  units: (Row & {
+    propertyId: number;
+    label: string;
+    type: string;
+    baseRent: number;
+  })[];
   tenants: (Row & {
     fullName: string;
     phone: string;
@@ -86,7 +91,12 @@ export interface BackupDoc {
     status: string;
     recordedByName: string;
   })[];
-  documents: (Row & { kind: string; number: string; paymentId: number | null; batchId: number | null })[];
+  documents: (Row & {
+    kind: string;
+    number: string;
+    paymentId: number | null;
+    batchId: number | null;
+  })[];
   [table: string]: unknown;
 }
 
@@ -103,10 +113,18 @@ function csvCell(v: Cell): string {
 }
 
 function toCsv(head: string[], rows: Cell[][]): string {
-  return "﻿" + [head, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+  return (
+    "﻿" +
+    [head, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n") +
+    "\r\n"
+  );
 }
 
-const METHOD: Record<string, string> = { upi: "UPI", cash: "Cash", bank: "Bank transfer" };
+const METHOD: Record<string, string> = {
+  upi: "UPI",
+  cash: "Cash",
+  bank: "Bank transfer",
+};
 
 /** Lookups shared by the exports. */
 function index(b: BackupDoc) {
@@ -117,18 +135,38 @@ function index(b: BackupDoc) {
   const charge = new Map(b.charges.map((c) => [c.id, c]));
   const where = (unitId: number | null | undefined) => {
     const u = unitId != null ? unit.get(unitId) : undefined;
-    return { unit: u?.label ?? "", property: u ? (prop.get(u.propertyId)?.name ?? "") : "" };
+    return {
+      unit: u?.label ?? "",
+      property: u ? (prop.get(u.propertyId)?.name ?? "") : "",
+    };
   };
   const ofTenancy = (id: number) => {
     const tn = tenancy.get(id);
-    return { tn, tenant: tn ? (tenant.get(tn.tenantId)?.fullName ?? "") : "", ...where(tn?.unitId) };
+    return {
+      tn,
+      tenant: tn ? (tenant.get(tn.tenantId)?.fullName ?? "") : "",
+      ...where(tn?.unitId),
+    };
   };
   return { prop, unit, tenant, tenancy, charge, where, ofTenancy };
 }
 
-export type ExportKind = "payments" | "ledger" | "expenses" | "tenants" | "leases" | "units" | "requests" | "meters";
+export type ExportKind =
+  | "payments"
+  | "ledger"
+  | "expenses"
+  | "tenants"
+  | "leases"
+  | "units"
+  | "requests"
+  | "meters";
 
-export const EXPORTS: { kind: ExportKind; title: string; sub: string; count: (b: BackupDoc) => number }[] = [
+export const EXPORTS: {
+  kind: ExportKind;
+  title: string;
+  sub: string;
+  count: (b: BackupDoc) => number;
+}[] = [
   {
     kind: "payments",
     title: "Payments",
@@ -141,7 +179,12 @@ export const EXPORTS: { kind: ExportKind; title: string; sub: string; count: (b:
     sub: "Month by month: rent, bills, late fees, paid and due",
     count: (b) => b.charges.length,
   },
-  { kind: "expenses", title: "Expenses", sub: "Date, property, category and amount", count: (b) => b.expenses.length },
+  {
+    kind: "expenses",
+    title: "Expenses",
+    sub: "Date, property, category and amount",
+    count: (b) => b.expenses.length,
+  },
   {
     kind: "tenants",
     title: "Tenants",
@@ -166,11 +209,19 @@ export const EXPORTS: { kind: ExportKind; title: string; sub: string; count: (b:
     sub: "What was reported, when and its status",
     count: (b) => b.maintenanceRequests.length,
   },
-  { kind: "meters", title: "Meter readings", sub: "Readings, usage and bills", count: (b) => b.meterReadings.length },
+  {
+    kind: "meters",
+    title: "Meter readings",
+    sub: "Readings, usage and bills",
+    count: (b) => b.meterReadings.length,
+  },
 ];
 
 /** The CSV for one export: file contents and a dated filename. */
-export function buildCsv(b: BackupDoc, kind: ExportKind): { filename: string; csv: string } {
+export function buildCsv(
+  b: BackupDoc,
+  kind: ExportKind,
+): { filename: string; csv: string } {
   const ix = index(b);
   const day = b.exportedOn;
   const file = (name: string) => `pOS-${name}-${day}.csv`;
@@ -181,14 +232,20 @@ export function buildCsv(b: BackupDoc, kind: ExportKind): { filename: string; cs
     for (const d of b.documents)
       if (d.kind === "receipt") {
         if (d.batchId != null) receiptByBatch.set(d.batchId, d.number);
-        else if (d.paymentId != null) receiptByPayment.set(d.paymentId, d.number);
+        else if (d.paymentId != null)
+          receiptByPayment.set(d.paymentId, d.number);
       }
     const rows = [...b.payments]
       .sort((x, y) => x.paidOn.localeCompare(y.paidOn) || x.id - y.id)
       .map((p) => {
         const c = ix.charge.get(p.chargeId);
-        const t = c ? ix.ofTenancy(c.tenancyId) : { tenant: "", unit: "", property: "" };
-        const receipt = p.batchId != null ? receiptByBatch.get(p.batchId) : receiptByPayment.get(p.id);
+        const t = c
+          ? ix.ofTenancy(c.tenancyId)
+          : { tenant: "", unit: "", property: "" };
+        const receipt =
+          p.batchId != null
+            ? receiptByBatch.get(p.batchId)
+            : receiptByPayment.get(p.id);
         return [
           p.paidOn,
           t.tenant,
@@ -201,7 +258,9 @@ export function buildCsv(b: BackupDoc, kind: ExportKind): { filename: string; cs
           p.status,
           receipt ?? "",
           p.batchId != null ? `#${p.batchId}` : "",
-          [p.note, p.voidReason && `Voided: ${p.voidReason}`].filter(Boolean).join(" · "),
+          [p.note, p.voidReason && `Voided: ${p.voidReason}`]
+            .filter(Boolean)
+            .join(" · "),
         ];
       });
     return {
@@ -229,7 +288,8 @@ export function buildCsv(b: BackupDoc, kind: ExportKind): { filename: string; cs
   if (kind === "ledger") {
     const paid = new Map<number, number>();
     for (const p of b.payments)
-      if (p.status === "confirmed") paid.set(p.chargeId, (paid.get(p.chargeId) ?? 0) + p.amount);
+      if (p.status === "confirmed")
+        paid.set(p.chargeId, (paid.get(p.chargeId) ?? 0) + p.amount);
     const rows = [...b.charges]
       .map((c) => ({ c, t: ix.ofTenancy(c.tenancyId) }))
       .sort(
@@ -292,7 +352,18 @@ export function buildCsv(b: BackupDoc, kind: ExportKind): { filename: string; cs
       ]);
     return {
       filename: file("expenses"),
-      csv: toCsv(["Date", "Property", "Category", "Amount (Rs)", "Approved", "Recurring", "Note"], rows),
+      csv: toCsv(
+        [
+          "Date",
+          "Property",
+          "Category",
+          "Amount (Rs)",
+          "Approved",
+          "Recurring",
+          "Note",
+        ],
+        rows,
+      ),
     };
   }
 
@@ -318,7 +389,20 @@ export function buildCsv(b: BackupDoc, kind: ExportKind): { filename: string; cs
       ]);
     return {
       filename: file("tenants"),
-      csv: toCsv(["Name", "Phone", "Email", "PAN", "Moved in", "Deposit (Rs)", "Home", "Status", "Uses the app"], rows),
+      csv: toCsv(
+        [
+          "Name",
+          "Phone",
+          "Email",
+          "PAN",
+          "Moved in",
+          "Deposit (Rs)",
+          "Home",
+          "Status",
+          "Uses the app",
+        ],
+        rows,
+      ),
     };
   }
 
@@ -361,9 +445,15 @@ export function buildCsv(b: BackupDoc, kind: ExportKind): { filename: string; cs
   }
 
   if (kind === "units") {
-    const active = new Map(b.tenancies.filter((t) => t.status === "active").map((t) => [t.unitId, t]));
+    const active = new Map(
+      b.tenancies
+        .filter((t) => t.status === "active")
+        .map((t) => [t.unitId, t]),
+    );
     const rows = [...b.units]
-      .sort((x, y) => x.propertyId - y.propertyId || x.label.localeCompare(y.label))
+      .sort(
+        (x, y) => x.propertyId - y.propertyId || x.label.localeCompare(y.label),
+      )
       .map((u) => {
         const p = ix.prop.get(u.propertyId);
         const tn = active.get(u.id);
@@ -379,7 +469,18 @@ export function buildCsv(b: BackupDoc, kind: ExportKind): { filename: string; cs
       });
     return {
       filename: file("properties-units"),
-      csv: toCsv(["Property", "Address", "Unit", "Type", "Base rent (Rs)", "Tenant", "Current rent (Rs)"], rows),
+      csv: toCsv(
+        [
+          "Property",
+          "Address",
+          "Unit",
+          "Type",
+          "Base rent (Rs)",
+          "Tenant",
+          "Current rent (Rs)",
+        ],
+        rows,
+      ),
     };
   }
 
@@ -388,16 +489,37 @@ export function buildCsv(b: BackupDoc, kind: ExportKind): { filename: string; cs
       .sort((x, y) => x.createdAt.localeCompare(y.createdAt))
       .map((r) => {
         const w = ix.where(r.unitId);
-        return [r.createdAt.slice(0, 10), w.unit, w.property, r.title, r.priority, r.status, r.raisedByName];
+        return [
+          r.createdAt.slice(0, 10),
+          w.unit,
+          w.property,
+          r.title,
+          r.priority,
+          r.status,
+          r.raisedByName,
+        ];
       });
     return {
       filename: file("requests"),
-      csv: toCsv(["Reported on", "Unit", "Property", "Problem", "Priority", "Status", "Reported by"], rows),
+      csv: toCsv(
+        [
+          "Reported on",
+          "Unit",
+          "Property",
+          "Problem",
+          "Priority",
+          "Status",
+          "Reported by",
+        ],
+        rows,
+      ),
     };
   }
 
   const rows = [...b.meterReadings]
-    .sort((x, y) => (x.readOn ?? "").localeCompare(y.readOn ?? "") || x.id - y.id)
+    .sort(
+      (x, y) => (x.readOn ?? "").localeCompare(y.readOn ?? "") || x.id - y.id,
+    )
     .map((m) => {
       const w = ix.where(m.unitId);
       return [
@@ -416,14 +538,30 @@ export function buildCsv(b: BackupDoc, kind: ExportKind): { filename: string; cs
   return {
     filename: file("meter-readings"),
     csv: toCsv(
-      ["Read on", "Unit", "Property", "Meter", "Previous", "Reading", "Usage", "Bill (Rs)", "Status", "Recorded by"],
+      [
+        "Read on",
+        "Unit",
+        "Property",
+        "Meter",
+        "Previous",
+        "Reading",
+        "Usage",
+        "Bill (Rs)",
+        "Status",
+        "Recorded by",
+      ],
       rows,
     ),
   };
 }
 
 /** Saves text as a file (download on a computer; the share sheet when `share` and the phone supports it). */
-export async function saveText(text: string, filename: string, type: string, share = false) {
+export async function saveText(
+  text: string,
+  filename: string,
+  type: string,
+  share = false,
+) {
   const blob = new Blob([text], { type });
   if (share) {
     const f = new File([blob], filename, { type });

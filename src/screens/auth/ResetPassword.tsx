@@ -2,7 +2,13 @@ import { useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { loginKey } from "../../../shared/loginKey";
 import { useAuth } from "../../lib/auth";
-import { Field, FormError, Section, Spinner, useToast } from "../../components/kit";
+import {
+  Field,
+  FormError,
+  Section,
+  Spinner,
+  useToast,
+} from "../../components/kit";
 import "../../styles/auth.css";
 import { useT } from "../../lib/i18n";
 
@@ -23,13 +29,21 @@ export default function ResetPassword() {
     setBusy(true);
     try {
       // The login key is salted with the account's email, which the reset link knows.
-      const { email } = await api<{ email: string }>(`/api/auth/reset/${encodeURIComponent(recovery)}`);
-      await api("/api/auth/reset", { body: { token: recovery, key: await loginKey(email, pw) } });
+      const { email } = await api<{ email: string }>(
+        `/api/auth/reset/${encodeURIComponent(recovery)}`,
+      );
+      await api("/api/auth/reset", {
+        body: { token: recovery, key: await loginKey(email, pw) },
+      });
       toast("Password updated");
       clearRecovery();
       await signedIn();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Couldn't update your password. Try again.");
+      setError(
+        e instanceof ApiError
+          ? e.message
+          : "Couldn't update your password. Try again.",
+      );
       setBusy(false);
     }
   };
@@ -37,7 +51,11 @@ export default function ResetPassword() {
   return (
     <main
       className="page fade no-tabs"
-      style={{ paddingTop: "calc(var(--safe-t) + 28px)", maxWidth: 520, margin: "0 auto" }}
+      style={{
+        paddingTop: "calc(var(--safe-t) + 28px)",
+        maxWidth: 520,
+        margin: "0 auto",
+      }}
     >
       <div className="large-title">
         <h1 className="t-large" style={{ margin: 0 }}>

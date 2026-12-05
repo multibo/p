@@ -3,7 +3,14 @@ import { useSearchParams } from "react-router";
 import { api, ApiError, invalidate, useApi } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { dateLabel, rupees, todayISO } from "../../lib/format";
-import type { MeterGuess, MeterKind, MeterProperty, MeterRates, MeterReading, MetersResponse } from "../../lib/types";
+import type {
+  MeterGuess,
+  MeterKind,
+  MeterProperty,
+  MeterRates,
+  MeterReading,
+  MetersResponse,
+} from "../../lib/types";
 import {
   Empty,
   ErrorState,
@@ -36,7 +43,9 @@ const KIND: Record<MeterKind, { label: string; unit: string; bg: string }> = {
   water: { label: "Water", unit: "units", bg: "var(--teal)" },
 };
 const fmt = (n: number | null | undefined) =>
-  n == null ? "—" : new Intl.NumberFormat("en-IN", { maximumFractionDigits: 1 }).format(n);
+  n == null
+    ? "—"
+    : new Intl.NumberFormat("en-IN", { maximumFractionDigits: 1 }).format(n);
 const perUnit = (paise: number) =>
   `₹${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(paise / 100)}`;
 
@@ -44,20 +53,33 @@ export default function Meters() {
   const t = useT();
   const { me } = useAuth();
   const isOwner = me?.profile?.role === "owner";
-  const { data, error, loading, reload } = useApi<MetersResponse>("/api/meters");
+  const { data, error, loading, reload } =
+    useApi<MetersResponse>("/api/meters");
   const [params, setParams] = useSearchParams();
   // `?unit=<id>` (from a unit row or the staff Today screen) opens the scanner on that unit straight away.
-  const [scan, setScan] = useState<{ unitId?: number; kind?: MeterKind } | null>(() =>
-    params.get("unit") ? { unitId: Number(params.get("unit")), kind: "electricity" } : null,
+  const [scan, setScan] = useState<{
+    unitId?: number;
+    kind?: MeterKind;
+  } | null>(() =>
+    params.get("unit")
+      ? { unitId: Number(params.get("unit")), kind: "electricity" }
+      : null,
   );
   // null: closed · "default": workspace default · a property: that property's own rates.
   const [rates, setRates] = useState<"default" | MeterProperty | null>(null);
   const [open, setOpen] = useState<MeterReading | null>(null);
 
-  const monthReadings = (data?.readings ?? []).filter((r) => r.readOn?.slice(0, 7) === todayISO().slice(0, 7));
-  const billed = monthReadings.filter((r) => r.status !== "pending").reduce((s, r) => s + r.amount, 0);
+  const monthReadings = (data?.readings ?? []).filter(
+    (r) => r.readOn?.slice(0, 7) === todayISO().slice(0, 7),
+  );
+  const billed = monthReadings
+    .filter((r) => r.status !== "pending")
+    .reduce((s, r) => s + r.amount, 0);
   const occupied = (data?.units ?? []).filter((u) => u.occupied);
-  const missing = occupied.filter((u) => !monthReadings.some((r) => r.unitId === u.id && r.kind === "electricity"));
+  const missing = occupied.filter(
+    (u) =>
+      !monthReadings.some((r) => r.unitId === u.id && r.kind === "electricity"),
+  );
   const pending = (data?.readings ?? []).filter((r) => r.status === "pending");
 
   return (
@@ -65,7 +87,14 @@ export default function Meters() {
       title="Meter readings"
       back={isOwner ? "/more" : undefined}
       tabs={!isOwner}
-      right={<NavButton icon="camera" label="Scan a meter" accent onClick={() => setScan({})} />}
+      right={
+        <NavButton
+          icon="camera"
+          label="Scan a meter"
+          accent
+          onClick={() => setScan({})}
+        />
+      }
     >
       {loading ? (
         <Section>
@@ -74,7 +103,10 @@ export default function Meters() {
       ) : error || !data ? (
         <>
           <OutboxNote kind="meter" />
-          <ErrorState error={error ?? { message: "Couldn't load meter readings." }} retry={reload} />
+          <ErrorState
+            error={error ?? { message: "Couldn't load meter readings." }}
+            retry={reload}
+          />
         </>
       ) : !data.units.length ? (
         <Empty
@@ -96,7 +128,10 @@ export default function Meters() {
               <div className="stat">
                 <div className="k">{t("Read this month")}</div>
                 <div className="v">
-                  {t("{n} of {n2}", { n: occupied.length - missing.length, n2: occupied.length })}
+                  {t("{n} of {n2}", {
+                    n: occupied.length - missing.length,
+                    n2: occupied.length,
+                  })}
                 </div>
               </div>
               <div className="stat">
@@ -114,7 +149,9 @@ export default function Meters() {
                   ? t(
                       "Staff readings don't change any rent until you approve them. Check the photo and number, then approve.",
                     )
-                  : t("The owner checks these readings before any bill is added to rent.")
+                  : t(
+                      "The owner checks these readings before any bill is added to rent.",
+                    )
               }
             >
               <div className="list">
@@ -126,7 +163,10 @@ export default function Meters() {
           )}
 
           {missing.length > 0 && (
-            <Section title="Still to read" footer="Occupied units without an electricity reading this month.">
+            <Section
+              title="Still to read"
+              footer="Occupied units without an electricity reading this month."
+            >
               <div className="list icons">
                 {missing.map((u) => (
                   <Row
@@ -134,9 +174,13 @@ export default function Meters() {
                     icon="gauge"
                     iconBg={KIND.electricity.bg}
                     title={u.label}
-                    sub={[u.propertyName, u.tenantName].filter(Boolean).join(" · ")}
+                    sub={[u.propertyName, u.tenantName]
+                      .filter(Boolean)
+                      .join(" · ")}
                     end={<span className="pill orange">{t("Scan")}</span>}
-                    onClick={() => setScan({ unitId: u.id, kind: "electricity" })}
+                    onClick={() =>
+                      setScan({ unitId: u.id, kind: "electricity" })
+                    }
                   />
                 ))}
               </div>
@@ -153,7 +197,9 @@ export default function Meters() {
                     ? t(
                         "Bills from your readings are added to the month's rent by default. Change this in Automations.",
                       )
-                    : t("Bills from your readings are only added to rent when you choose."),
+                    : t(
+                        "Bills from your readings are only added to rent when you choose.",
+                      ),
                 },
               )}
             >
@@ -173,7 +219,11 @@ export default function Meters() {
                     iconBg="var(--indigo)"
                     title={p.name}
                     sub={rateLine(p)}
-                    value={p.custom.electricity || p.custom.water ? "Own rates" : "Default"}
+                    value={
+                      p.custom.electricity || p.custom.water
+                        ? "Own rates"
+                        : "Default"
+                    }
                     chevron
                     onClick={() => setRates(p)}
                   />
@@ -194,7 +244,9 @@ export default function Meters() {
               </div>
             ) : (
               <div className="card tight t-sub c2 center-text">
-                {t("No readings yet. The first reading for each meter sets the starting point.")}
+                {t(
+                  "No readings yet. The first reading for each meter sets the starting point.",
+                )}
               </div>
             )}
           </Section>
@@ -213,7 +265,13 @@ export default function Meters() {
           }}
         />
       )}
-      {data && isOwner && <RatesSheet target={rates} defaults={data.rates} onClose={() => setRates(null)} />}
+      {data && isOwner && (
+        <RatesSheet
+          target={rates}
+          defaults={data.rates}
+          onClose={() => setRates(null)}
+        />
+      )}
       <ReadingSheet r={open} isOwner={isOwner} onClose={() => setOpen(null)} />
     </Page>
   );
@@ -236,7 +294,10 @@ function ReadingRow({ r, onOpen }: { r: MeterReading; onOpen: () => void }) {
         </span>
         <span className="sub" style={{ display: "block" }}>
           {fmt(r.reading)} {KIND[r.kind].unit} ·{" "}
-          {r.usage ? t("{value} used", { value: fmt(r.usage) }) : t("First reading")} · {dateLabel(r.readOn)}
+          {r.usage
+            ? t("{value} used", { value: fmt(r.usage) })
+            : t("First reading")}{" "}
+          · {dateLabel(r.readOn)}
         </span>
       </span>
       <span className="end">
@@ -252,7 +313,9 @@ function ReadingRow({ r, onOpen }: { r: MeterReading; onOpen: () => void }) {
               <span className="pill gray">{t("Not billed")}</span>
             ))
           )}
-          {r.flag && r.status !== "pending" && <span className="pill red">{t("Unusual")}</span>}
+          {r.flag && r.status !== "pending" && (
+            <span className="pill red">{t("Unusual")}</span>
+          )}
         </span>
         <I.chevR className="chev" />
       </span>
@@ -300,7 +363,12 @@ function ScanSheet({
 
   useEffect(() => {
     if (!open) return;
-    setUnitId(preset?.unitId ?? data.units.find((u) => u.occupied)?.id ?? data.units[0]?.id ?? 0);
+    setUnitId(
+      preset?.unitId ??
+        data.units.find((u) => u.occupied)?.id ??
+        data.units[0]?.id ??
+        0,
+    );
     setKind(preset?.kind ?? "electricity");
     setPhoto(null);
     setGuess(null);
@@ -315,11 +383,15 @@ function ScanSheet({
 
   const unit = data.units.find((u) => u.id === unitId);
   const prev = unit?.last[kind] ?? null;
-  const propRates = data.properties.find((p) => p.id === unit?.propertyId) ?? data.rates;
+  const propRates =
+    data.properties.find((p) => p.id === unit?.propertyId) ?? data.rates;
   const rate = kind === "water" ? propRates.water : propRates.electricity;
   const value = Number(reading.replace(/[,\s]/g, ""));
   const valid = reading.trim() !== "" && Number.isFinite(value) && value >= 0;
-  const usage = valid && prev && !reset ? Math.max(0, Math.round((value - prev.reading) * 10) / 10) : 0;
+  const usage =
+    valid && prev && !reset
+      ? Math.max(0, Math.round((value - prev.reading) * 10) / 10)
+      : 0;
   const bill = Math.round((usage * rate) / 100);
   const below = valid && prev && value < prev.reading && !reset;
   // Any change to what's being saved needs a fresh sanity check.
@@ -333,19 +405,36 @@ function ScanSheet({
     setGuess(null);
     setErr("");
     // No connection: keep the photo for the outbox. Reading the number from it needs the server, so it's typed.
-    if (navigator.onLine === false) return setPhoto({ preview, state: "offline", file });
+    if (navigator.onLine === false)
+      return setPhoto({ preview, state: "offline", file });
     // One request: the server stores the photo and the AI reads it at the same time.
     setPhoto({ preview, state: "scanning" });
     try {
-      const { key, ...g } = await scanUpload<MeterGuess & { key: string }>(`/api/meters/scan?kind=${kind}`, file);
+      // Streamed: the number goes into the field as soon as the AI has read it, before its confidence and note.
+      const { key, ...g } = await scanUpload<MeterGuess & { key: string }>(
+        `/api/meters/scan?kind=${kind}`,
+        file,
+        (part) => {
+          if (typeof part.reading === "number")
+            setReading(String(part.reading));
+        },
+      );
       setGuess(g);
       if (g.reading !== null) setReading(String(g.reading));
       setPhoto({ preview, key, state: "done" });
     } catch (e) {
       // The connection dropped before the photo was uploaded: keep it for the outbox.
       const lost = e instanceof ApiError && e.status === 0;
-      setPhoto((p) => (p ? { ...p, state: p.key ? "done" : lost ? "offline" : "error", file } : p));
-      setErr(e instanceof ApiError ? e.message : "The photo couldn't be read. Type the number from the meter.");
+      setPhoto((p) =>
+        p
+          ? { ...p, state: p.key ? "done" : lost ? "offline" : "error", file }
+          : p,
+      );
+      setErr(
+        e instanceof ApiError
+          ? e.message
+          : "The photo couldn't be read. Type the number from the meter.",
+      );
     }
   }
 
@@ -356,7 +445,12 @@ function ScanSheet({
     try {
       // Kept on the phone and sent later when there's no connection (src/lib/sync/outbox.ts). Online, the server's checks
       // (lower than last time, unusual usage) come back here right away; for a queued reading they show on /outbox.
-      const sent = await sendOrQueue<{ amount: number; applied: boolean; pending: boolean; firstReading: boolean }>({
+      const sent = await sendOrQueue<{
+        amount: number;
+        applied: boolean;
+        pending: boolean;
+        firstReading: boolean;
+      }>({
         kind: "meter",
         body: {
           unitId,
@@ -369,14 +463,22 @@ function ScanSheet({
           reset,
           confirmUnusual: !!unusual,
         },
-        photos: photo?.state === "offline" && photo.file ? [photo.file] : undefined,
+        photos:
+          photo?.state === "offline" && photo.file ? [photo.file] : undefined,
         title: [unit?.label, t(KIND[kind].label)].filter(Boolean).join(" · "),
-        detail: [`${fmt(value)} ${t(KIND[kind].unit)}`, unit?.propertyName, dateLabel(readOn)]
+        detail: [
+          `${fmt(value)} ${t(KIND[kind].unit)}`,
+          unit?.propertyName,
+          dateLabel(readOn),
+        ]
           .filter(Boolean)
           .join(" · "),
       });
       if (sent.queued) {
-        toast(t("Saved on this phone. It's sent when you're back online."), "cloudUp");
+        toast(
+          t("Saved on this phone. It's sent when you're back online."),
+          "cloudUp",
+        );
         onClose();
         return;
       }
@@ -400,7 +502,12 @@ function ScanSheet({
         setUnusual(e.message);
         return;
       }
-      if (e instanceof ApiError && e.status === 400 && /lower than the last/.test(e.message)) setLower(true);
+      if (
+        e instanceof ApiError &&
+        e.status === 400 &&
+        /lower than the last/.test(e.message)
+      )
+        setLower(true);
       setErr(e instanceof ApiError ? e.message : "Couldn't save the reading.");
     } finally {
       setBusy(false);
@@ -408,7 +515,8 @@ function ScanSheet({
   }
 
   const sure = guess ? Math.round(guess.confidence * 100) : 0;
-  const sureColor = sure >= 85 ? "var(--green)" : sure >= 60 ? "var(--orange)" : "var(--red)";
+  const sureColor =
+    sure >= 85 ? "var(--green)" : sure >= 60 ? "var(--orange)" : "var(--red)";
 
   return (
     <Sheet
@@ -417,7 +525,9 @@ function ScanSheet({
       title="Scan a meter"
       onDone={save}
       doneLabel={unusual ? "Save anyway" : "Save reading"}
-      doneDisabled={!valid || photo?.state === "uploading" || photo?.state === "scanning"}
+      doneDisabled={
+        !valid || photo?.state === "uploading" || photo?.state === "scanning"
+      }
       busy={busy}
     >
       <Section>
@@ -426,7 +536,10 @@ function ScanSheet({
             label="Unit"
             value={unitId}
             onChange={setUnitId}
-            options={data.units.map((u) => ({ value: u.id, label: `${u.label} · ${u.propertyName}` }))}
+            options={data.units.map((u) => ({
+              value: u.id,
+              label: `${u.label} · ${u.propertyName}`,
+            }))}
           />
         </div>
         <div className="mt12">
@@ -458,7 +571,10 @@ function ScanSheet({
           ) : (
             <span className="scan-empty">
               <I.camera />
-              <span className="t-headline" style={{ display: "block", marginTop: 8 }}>
+              <span
+                className="t-headline"
+                style={{ display: "block", marginTop: 8 }}
+              >
                 {t("Take a photo of the meter")}
               </span>
               <span className="t-foot" style={{ opacity: 0.75 }}>
@@ -466,7 +582,9 @@ function ScanSheet({
               </span>
             </span>
           )}
-          {(photo?.state === "uploading" || photo?.state === "scanning") && <span className="scan-line" />}
+          {(photo?.state === "uploading" || photo?.state === "scanning") && (
+            <span className="scan-line" />
+          )}
           {photo && (
             <span className="scan-chip">
               {t(
@@ -501,17 +619,25 @@ function ScanSheet({
           guess
             ? guess.note
             : prev
-              ? t("Last reading {value} on {date}.", { value: fmt(prev.reading), date: dateLabel(prev.readOn, true) })
-              : t("No earlier reading for this meter. This one sets the starting point.")
+              ? t("Last reading {value} on {date}.", {
+                  value: fmt(prev.reading),
+                  date: dateLabel(prev.readOn, true),
+                })
+              : t(
+                  "No earlier reading for this meter. This one sets the starting point.",
+                )
         }
       >
         {guess && guess.reading !== null && (
           <div className="between mb8" style={{ padding: "0 4px" }}>
             <span className="confidence">
-              <i style={{ background: sureColor }} /> {t("Read from photo ·")} {sure}
+              <i style={{ background: sureColor }} /> {t("Read from photo ·")}{" "}
+              {sure}
               {t("% sure")}
             </span>
-            {sure < 85 && <span className="t-foot c2">{t("Please double-check")}</span>}
+            {sure < 85 && (
+              <span className="t-foot c2">{t("Please double-check")}</span>
+            )}
           </div>
         )}
         <div className="list reading-input">
@@ -523,7 +649,12 @@ function ScanSheet({
             big
             placeholder="0000.0"
           />
-          <Field label="Read on" type="date" value={readOn} onChange={setReadOn} />
+          <Field
+            label="Read on"
+            type="date"
+            value={readOn}
+            onChange={setReadOn}
+          />
         </div>
       </Section>
 
@@ -575,7 +706,10 @@ function ScanSheet({
             </div>
           ) : (
             <div className="card tight t-sub c2">
-              {t("The owner approves this reading before {amount} is added to the rent.", { amount: rupees(bill) })}
+              {t(
+                "The owner approves this reading before {amount} is added to the rent.",
+                { amount: rupees(bill) },
+              )}
             </div>
           )}
         </Section>
@@ -651,7 +785,13 @@ function RatesSheet({
       : save({ electricity: Number(e || 0), water: Number(w || 0) });
 
   return (
-    <Sheet open={!!target} onClose={onClose} title={prop ? prop.name : t("Default rates")} onDone={submit} busy={busy}>
+    <Sheet
+      open={!!target}
+      onClose={onClose}
+      title={prop ? prop.name : t("Default rates")}
+      onDone={submit}
+      busy={busy}
+    >
       <Section
         footer={
           prop
@@ -690,7 +830,9 @@ function RatesSheet({
             type="button"
             className="btn gray"
             disabled={busy}
-            onClick={() => save({ propertyId: prop.id, electricity: null, water: null })}
+            onClick={() =>
+              save({ propertyId: prop.id, electricity: null, water: null })
+            }
           >
             {t("Use default rates")}
           </button>
@@ -700,7 +842,15 @@ function RatesSheet({
   );
 }
 
-function ReadingSheet({ r, isOwner, onClose }: { r: MeterReading | null; isOwner: boolean; onClose: () => void }) {
+function ReadingSheet({
+  r,
+  isOwner,
+  onClose,
+}: {
+  r: MeterReading | null;
+  isOwner: boolean;
+  onClose: () => void;
+}) {
   const t = useT();
   const toast = useToast();
   const [last, setLast] = useState(r);
@@ -712,7 +862,10 @@ function ReadingSheet({ r, isOwner, onClose }: { r: MeterReading | null; isOwner
   useEffect(() => {
     setConfirm(false);
   }, [r]);
-  const sure = useMemo(() => (x?.confidence != null ? Math.round(x.confidence * 100) : null), [x]);
+  const sure = useMemo(
+    () => (x?.confidence != null ? Math.round(x.confidence * 100) : null),
+    [x],
+  );
 
   async function run(tag: string, fn: () => Promise<unknown>, done: string) {
     setBusy(tag);
@@ -730,7 +883,11 @@ function ReadingSheet({ r, isOwner, onClose }: { r: MeterReading | null; isOwner
   }
 
   return (
-    <Sheet open={!!r} onClose={onClose} title={x ? `${x.unitLabel} · ${KIND[x.kind].label}` : t("Reading")}>
+    <Sheet
+      open={!!r}
+      onClose={onClose}
+      title={x ? `${x.unitLabel} · ${KIND[x.kind].label}` : t("Reading")}
+    >
       {x && (
         <>
           {x.photo && (
@@ -743,7 +900,11 @@ function ReadingSheet({ r, isOwner, onClose }: { r: MeterReading | null; isOwner
                 aria-label={t("View meter photo")}
               >
                 <img src={x.photo} alt={t("Meter photo")} />
-                {sure !== null && <span className="scan-chip">{t("Read from photo · {sure}% sure", { sure })}</span>}
+                {sure !== null && (
+                  <span className="scan-chip">
+                    {t("Read from photo · {sure}% sure", { sure })}
+                  </span>
+                )}
               </button>
             </Section>
           )}
@@ -757,9 +918,20 @@ function ReadingSheet({ r, isOwner, onClose }: { r: MeterReading | null; isOwner
                   </span>
                 }
               />
-              <Row title="Previous" value={<span className="num">{fmt(x.previous)}</span>} />
-              <Row title="Units used" value={<span className="num">{x.usage ? fmt(x.usage) : "—"}</span>} />
-              <Row title="Rate" value={x.rate ? `${perUnit(x.rate)} per unit` : "Not billed"} />
+              <Row
+                title="Previous"
+                value={<span className="num">{fmt(x.previous)}</span>}
+              />
+              <Row
+                title="Units used"
+                value={
+                  <span className="num">{x.usage ? fmt(x.usage) : "—"}</span>
+                }
+              />
+              <Row
+                title="Rate"
+                value={x.rate ? `${perUnit(x.rate)} per unit` : "Not billed"}
+              />
               <Row
                 title={<span className="w6">{t("Bill")}</span>}
                 value={
@@ -771,7 +943,13 @@ function ReadingSheet({ r, isOwner, onClose }: { r: MeterReading | null; isOwner
               <Row
                 title="Read on"
                 value={dateLabel(x.readOn, true)}
-                sub={x.recordedByName ? t("By {recordedByName}", { recordedByName: x.recordedByName }) : undefined}
+                sub={
+                  x.recordedByName
+                    ? t("By {recordedByName}", {
+                        recordedByName: x.recordedByName,
+                      })
+                    : undefined
+                }
               />
               <Row
                 title="Status"
@@ -804,7 +982,9 @@ function ReadingSheet({ r, isOwner, onClose }: { r: MeterReading | null; isOwner
                       "Approving adds the bill to this month's rent (when the unit has a tenant). Deleting rejects the reading.",
                     )
                   : x.applied
-                    ? t("This bill is part of the month's rent charge. Deleting the reading removes it from the rent.")
+                    ? t(
+                        "This bill is part of the month's rent charge. Deleting the reading removes it from the rent.",
+                      )
                     : undefined
               }
             >
@@ -816,8 +996,11 @@ function ReadingSheet({ r, isOwner, onClose }: { r: MeterReading | null; isOwner
                     onClick={() =>
                       run(
                         "apply",
-                        () => api(`/api/meters/${x.id}/apply`, { method: "POST" }),
-                        x.amount > 0 ? `Approved · ${rupees(x.amount)} added to rent` : "Reading approved",
+                        () =>
+                          api(`/api/meters/${x.id}/apply`, { method: "POST" }),
+                        x.amount > 0
+                          ? `Approved · ${rupees(x.amount)} added to rent`
+                          : "Reading approved",
                       )
                     }
                   >
@@ -827,7 +1010,9 @@ function ReadingSheet({ r, isOwner, onClose }: { r: MeterReading | null; isOwner
                       <>
                         <I.check />{" "}
                         {x.amount > 0
-                          ? t("Approve and add {amount}", { amount: rupees(x.amount) })
+                          ? t("Approve and add {amount}", {
+                              amount: rupees(x.amount),
+                            })
                           : t("Approve reading")}
                       </>
                     )}
@@ -840,7 +1025,8 @@ function ReadingSheet({ r, isOwner, onClose }: { r: MeterReading | null; isOwner
                     onClick={() =>
                       run(
                         "apply",
-                        () => api(`/api/meters/${x.id}/apply`, { method: "POST" }),
+                        () =>
+                          api(`/api/meters/${x.id}/apply`, { method: "POST" }),
                         `${rupees(x.amount)} added to rent`,
                       )
                     }
@@ -859,7 +1045,11 @@ function ReadingSheet({ r, isOwner, onClose }: { r: MeterReading | null; isOwner
                   disabled={!!busy}
                   onClick={() => {
                     if (!confirm) return setConfirm(true);
-                    run("del", () => api(`/api/meters/${x.id}`, { method: "DELETE" }), "Reading deleted");
+                    run(
+                      "del",
+                      () => api(`/api/meters/${x.id}`, { method: "DELETE" }),
+                      "Reading deleted",
+                    );
                   }}
                 >
                   {busy === "del" ? (

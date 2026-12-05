@@ -75,7 +75,8 @@ const subscribe = (l: () => void) => {
 };
 
 function applyToDocument() {
-  if (typeof document !== "undefined") document.documentElement.lang = current === "hi" ? "hi-IN" : "en-IN";
+  if (typeof document !== "undefined")
+    document.documentElement.lang = current === "hi" ? "hi-IN" : "en-IN";
 }
 applyToDocument();
 
@@ -106,9 +107,17 @@ export function setLocale(l: unknown) {
 }
 
 /** Translates outside React (module code, async handlers that have no hook at hand). */
-export function tr(text: string, vars?: Vars, locale: Locale = current): string {
+export function tr(
+  text: string,
+  vars?: Vars,
+  locale: Locale = current,
+): string {
   const s = DICT[locale]?.[text] ?? text;
-  return vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s;
+  return vars
+    ? s.replace(/\{(\w+)\}/g, (m, k: string) =>
+        k in vars ? String(vars[k]) : m,
+      )
+    : s;
 }
 
 /** Translates a string prop if it is one; anything else (an element, a number) is returned untouched. */
@@ -127,8 +136,12 @@ export function useLocale(): Locale {
 /** `t(text, vars)` in the current language; screens re-render when the language changes. */
 export function useT() {
   const locale = useLocale();
-  return useCallback((text: string, vars?: Vars) => tr(text, vars, locale), [locale]);
+  return useCallback(
+    (text: string, vars?: Vars) => tr(text, vars, locale),
+    [locale],
+  );
 }
 
 /** The Intl locale for numbers and dates. */
-export const intlLocale = (l: Locale = current) => (l === "hi" ? "hi-IN" : "en-IN");
+export const intlLocale = (l: Locale = current) =>
+  l === "hi" ? "hi-IN" : "en-IN";

@@ -3,10 +3,30 @@ import { LockedPreview } from "./LockedPreview";
 import { useT } from "../../../lib/i18n";
 
 const STEPS: { icon: IconName; bg: string; title: string; sub: string }[] = [
-  { icon: "gauge", bg: "var(--orange)", title: "Meter reading saved", sub: "Staff scans the meter on the 1st" },
-  { icon: "rupee", bg: "var(--green)", title: "Bill added to rent", sub: "186 units × ₹8 = ₹1,491" },
-  { icon: "chat", bg: "#25d366", title: "Tenant reminded", sub: "WhatsApp message 2 days before the due date" },
-  { icon: "receipt", bg: "var(--teal)", title: "Receipt sent", sub: "PDF goes out as soon as you confirm payment" },
+  {
+    icon: "gauge",
+    bg: "var(--orange)",
+    title: "Meter reading saved",
+    sub: "Staff scans the meter on the 1st",
+  },
+  {
+    icon: "rupee",
+    bg: "var(--green)",
+    title: "Bill added to rent",
+    sub: "186 units × ₹8 = ₹1,491",
+  },
+  {
+    icon: "chat",
+    bg: "#25d366",
+    title: "Tenant reminded",
+    sub: "WhatsApp message 2 days before the due date",
+  },
+  {
+    icon: "receipt",
+    bg: "var(--teal)",
+    title: "Receipt sent",
+    sub: "PDF goes out as soon as you confirm payment",
+  },
 ];
 
 export default function Automations() {

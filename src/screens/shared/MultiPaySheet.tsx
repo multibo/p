@@ -1,10 +1,21 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, ApiError, useApi } from "../../lib/api";
 import { features } from "../../lib/features";
-import { dateLabel, daysFromToday, firstName, monthLabel, rupees, todayISO } from "../../lib/format";
+import {
+  dateLabel,
+  daysFromToday,
+  firstName,
+  monthLabel,
+  rupees,
+  todayISO,
+} from "../../lib/format";
 import { upiLink, whatsappLink } from "../../lib/links";
 import { haptic } from "../../lib/ui/perf";
-import type { PayPlanMonth, PayPlanResponse, RecordPaymentResult } from "../../lib/types";
+import type {
+  PayPlanMonth,
+  PayPlanResponse,
+  RecordPaymentResult,
+} from "../../lib/types";
 import {
   ErrorState,
   Field,
@@ -49,24 +60,36 @@ function previewSplit(
   months: PayPlanMonth[],
   req: { through: string } | { amount: number },
 ): { lines: PreviewLine[]; total: number } {
-  const sorted = months.filter((m) => m.balance > 0).sort((a, b) => a.month.localeCompare(b.month));
+  const sorted = months
+    .filter((m) => m.balance > 0)
+    .sort((a, b) => a.month.localeCompare(b.month));
   let remaining =
     "through" in req
-      ? sorted.filter((m) => m.month <= req.through).reduce((s, m) => s + m.balance, 0)
+      ? sorted
+          .filter((m) => m.month <= req.through)
+          .reduce((s, m) => s + m.balance, 0)
       : Math.max(0, Math.floor(req.amount));
   const lines: PreviewLine[] = [];
   for (const m of sorted) {
     if (remaining <= 0) break;
     const applied = Math.min(m.balance, remaining);
     remaining -= applied;
-    lines.push({ month: m.month, applied, balance: m.balance, balanceAfter: m.balance - applied, advance: m.advance });
+    lines.push({
+      month: m.month,
+      applied,
+      balance: m.balance,
+      balanceAfter: m.balance - applied,
+      advance: m.advance,
+    });
   }
   return { lines, total: lines.reduce((s, l) => s + l.applied, 0) };
 }
 
 /** "Nov 2026" or "Nov 2026 – Feb 2027". */
 function spanLabel(from: string, to: string) {
-  return from === to ? monthLabel(from) : `${monthLabel(from)} – ${monthLabel(to)}`;
+  return from === to
+    ? monthLabel(from)
+    : `${monthLabel(from)} – ${monthLabel(to)}`;
 }
 
 const newKey = () =>
@@ -104,17 +127,26 @@ export function MultiPaySheet({
       setOpening((n) => n + 1);
     }
   }, [tenancyId]);
-  const plan = useApi<PayPlanResponse>(shown ? `/api/tenancies/${shown}/pay-plan` : null);
+  const plan = useApi<PayPlanResponse>(
+    shown ? `/api/tenancies/${shown}/pay-plan` : null,
+  );
   const isTenant = role === "tenant";
 
   return (
-    <Sheet open={!!tenancyId} onClose={onClose} title={isTenant ? t("Pay several months") : t("Record several months")}>
+    <Sheet
+      open={!!tenancyId}
+      onClose={onClose}
+      title={isTenant ? t("Pay several months") : t("Record several months")}
+    >
       {plan.loading ? (
         <Section>
           <Skeleton rows={4} avatar={false} />
         </Section>
       ) : plan.error || !plan.data ? (
-        <ErrorState error={plan.error ?? { message: "Couldn't load the months." }} retry={plan.reload} />
+        <ErrorState
+          error={plan.error ?? { message: "Couldn't load the months." }}
+          retry={plan.reload}
+        />
       ) : (
         <PlanBody
           key={`${shown}-${opening}`}
@@ -151,13 +183,19 @@ function PlanBody({
   const t = useT();
   const toast = useToast();
   const isTenant = role === "tenant";
-  const months = useMemo(() => [...data.months].sort((a, b) => a.month.localeCompare(b.month)), [data.months]);
+  const months = useMemo(
+    () => [...data.months].sort((a, b) => a.month.localeCompare(b.month)),
+    [data.months],
+  );
   const dueMonths = months.filter((m) => !m.advance);
   const aheadMonths = months.filter((m) => m.advance);
 
   // Start on "everything due" when something is due, else on the first month ahead.
   const [through, setThrough] = useState<string>(
-    () => (dueMonths.length ? dueMonths[dueMonths.length - 1].month : months[0]?.month) ?? "",
+    () =>
+      (dueMonths.length
+        ? dueMonths[dueMonths.length - 1].month
+        : months[0]?.month) ?? "",
   );
   const [mode, setMode] = useState<Mode>("months");
   const [amount, setAmount] = useState("");
@@ -170,27 +208,44 @@ function PlanBody({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [clientKey] = useState(newKey);
-  const [sent, setSent] = useState<{ amount: number; utr: string } | null>(null);
+  const [sent, setSent] = useState<{ amount: number; utr: string } | null>(
+    null,
+  );
 
   const typed = Math.round(Number(amount.replace(/[,\s₹]/g, "")) || 0);
   const preview = useMemo(
-    () => (mode === "months" ? previewSplit(months, { through }) : previewSplit(months, { amount: typed })),
+    () =>
+      mode === "months"
+        ? previewSplit(months, { through })
+        : previewSplit(months, { amount: typed }),
     [mode, months, through, typed],
   );
   const lines = preview.lines;
   const total = preview.total;
   const first = lines[0]?.month;
   const last = lines[lines.length - 1];
-  const fullyPaidThrough = last ? (last.balanceAfter === 0 ? last.month : lines[lines.length - 2]?.month) : undefined;
+  const fullyPaidThrough = last
+    ? last.balanceAfter === 0
+      ? last.month
+      : lines[lines.length - 2]?.month
+    : undefined;
   const aheadCount = lines.filter((l) => l.advance).length;
   const over = mode === "amount" && typed > data.max;
 
   const payee = data.payee;
   const ownerFirst = payee?.name ? firstName(payee.name) : "the owner";
-  const upiNote = first && last ? `Rent ${spanLabel(first, last.month)} ${unitLabel}`.trim() : "Rent";
+  const upiNote =
+    first && last
+      ? `Rent ${spanLabel(first, last.month)} ${unitLabel}`.trim()
+      : "Rent";
   const link =
     isTenant && payee?.upiId && total > 0
-      ? upiLink({ upiId: payee.upiId, name: payee.name || "Owner", amount: total, note: upiNote })
+      ? upiLink({
+          upiId: payee.upiId,
+          name: payee.name || "Owner",
+          amount: total,
+          note: upiNote,
+        })
       : "";
 
   if (!months.length) {
@@ -206,9 +261,13 @@ function PlanBody({
               ? t("A payment is already waiting for confirmation.")
               : isTenant
                 ? t("Every month is paid{value}.", {
-                    value: data.maxMonthsAhead ? t(" as far ahead as your lease allows") : "",
+                    value: data.maxMonthsAhead
+                      ? t(" as far ahead as your lease allows")
+                      : "",
                   })
-                : t("Every month is paid as far ahead as the lease and your Advance rent setting allow.")}
+                : t(
+                    "Every month is paid as far ahead as the lease and your Advance rent setting allow.",
+                  )}
           </div>
         </div>
       </Section>
@@ -218,9 +277,12 @@ function PlanBody({
   function validate() {
     if (mode === "amount") {
       if (!typed || typed < 1) return "Enter the amount.";
-      if (over) return `That's more than can be paid now. The most is ${rupees(data.max)}.`;
+      if (over)
+        return `That's more than can be paid now. The most is ${rupees(data.max)}.`;
     }
     if (!lines.length || total < 1) return "Choose at least one month.";
+    if (!isTenant && paidOn > todayISO())
+      return "The payment date can't be in the future.";
     return "";
   }
 
@@ -229,7 +291,9 @@ function PlanBody({
     if (problem) return setErr(problem);
     const clean = utr.replace(/\s/g, "");
     if (isTenant && clean && !/^[A-Za-z0-9]{6,22}$/.test(clean))
-      return setErr("The UTR is usually a 12-digit number. Check it, or leave it blank.");
+      return setErr(
+        "The UTR is usually a 12-digit number. Check it, or leave it blank.",
+      );
     setErr("");
     setBusy(true);
     try {
@@ -240,7 +304,10 @@ function PlanBody({
       };
       if (isTenant) body.note = payee?.upiId ? "" : "Paid to owner directly";
       else Object.assign(body, { method, paidOn, note: note.trim() });
-      const r = await api<RecordPaymentResult>(`/api/tenancies/${data.tenancyId}/payments`, { body });
+      const r = await api<RecordPaymentResult>(
+        `/api/tenancies/${data.tenancyId}/payments`,
+        { body },
+      );
       haptic("money");
       onRecorded();
       if (isTenant) {
@@ -254,9 +321,16 @@ function PlanBody({
             ? {
                 label: "Share receipt",
                 run: () =>
-                  void import("../owner/confirm")
+                  void import("../owner/Confirm")
                     .then((m) => m.shareReceipt(r.paymentId))
-                    .catch((e) => toast(e instanceof ApiError ? e.message : "Couldn't prepare the receipt.", "alert")),
+                    .catch((e) =>
+                      toast(
+                        e instanceof ApiError
+                          ? e.message
+                          : "Couldn't prepare the receipt.",
+                        "alert",
+                      ),
+                    ),
               }
             : undefined,
         );
@@ -264,7 +338,11 @@ function PlanBody({
       }
     } catch (e) {
       haptic("warn");
-      setErr(e instanceof ApiError ? e.message : "Couldn't save that. Please try again.");
+      setErr(
+        e instanceof ApiError
+          ? e.message
+          : "Couldn't save that. Please try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -293,18 +371,31 @@ function PlanBody({
       <div className="center-text" style={{ padding: "4px 20px 12px" }}>
         <div className="t-sub c2">
           {first && last ? spanLabel(first, last.month) : t("Choose months")}
-          {lines.length > 0 && ` · ${lines.length} ${lines.length === 1 ? "month" : "months"}`}
+          {lines.length > 0 &&
+            ` · ${lines.length} ${lines.length === 1 ? "month" : "months"}`}
         </div>
         <div className="amount-lg mt8 money">{rupees(total)}</div>
-        <div className="hstack" style={{ justifyContent: "center", marginTop: 8, flexWrap: "wrap", gap: 6 }}>
+        <div
+          className="hstack"
+          style={{
+            justifyContent: "center",
+            marginTop: 8,
+            flexWrap: "wrap",
+            gap: 6,
+          }}
+        >
           {fullyPaidThrough && (
             <span className="pill green">
-              <I.checkCircle /> {t("Paid through")} {monthLabel(fullyPaidThrough)}
+              <I.checkCircle /> {t("Paid through")}{" "}
+              {monthLabel(fullyPaidThrough)}
             </span>
           )}
           {aheadCount > 0 && (
             <span className="pill purple">
-              {t("{aheadCount} {value} ahead", { aheadCount, value: aheadCount === 1 ? t("month") : t("months") })}
+              {t("{aheadCount} {value} ahead", {
+                aheadCount,
+                value: aheadCount === 1 ? t("month") : t("months"),
+              })}
             </span>
           )}
         </div>
@@ -319,14 +410,17 @@ function PlanBody({
                 <div className="grow">
                   <b>{t("Waiting for {ownerFirst}", { ownerFirst })}</b>
                   <span>
-                    {t("{value} listed here until {ownerFirst} confirms {value2}.", {
-                      value:
-                        data.awaiting === 1
-                          ? t("One month you already reported isn't")
-                          : `${data.awaiting} months you already reported aren't`,
-                      ownerFirst,
-                      value2: data.awaiting === 1 ? t("it") : t("them"),
-                    })}
+                    {t(
+                      "{value} listed here until {ownerFirst} confirms {value2}.",
+                      {
+                        value:
+                          data.awaiting === 1
+                            ? t("One month you already reported isn't")
+                            : `${data.awaiting} months you already reported aren't`,
+                        ownerFirst,
+                        value2: data.awaiting === 1 ? t("it") : t("them"),
+                      },
+                    )}
                   </span>
                 </div>
               </div>
@@ -339,7 +433,8 @@ function PlanBody({
               onChange={(v) => {
                 setMode(v);
                 setErr("");
-                if (v === "amount" && !amount) setAmount(String(total || months[0].balance));
+                if (v === "amount" && !amount)
+                  setAmount(String(total || months[0].balance));
               }}
               options={[
                 { value: "months", label: "Months" },
@@ -353,13 +448,25 @@ function PlanBody({
               title="Pay up to"
               footer={
                 aheadMonths.length
-                  ? t("Tap the last month to pay. Every month before it is included. Rent can be paid up to {value}.", {
-                      value: monthLabel(aheadMonths[aheadMonths.length - 1].month, true),
-                    })
-                  : t("Tap the last month to pay. Every month before it is included.")
+                  ? t(
+                      "Tap the last month to pay. Every month before it is included. Rent can be paid up to {value}.",
+                      {
+                        value: monthLabel(
+                          aheadMonths[aheadMonths.length - 1].month,
+                          true,
+                        ),
+                      },
+                    )
+                  : t(
+                      "Tap the last month to pay. Every month before it is included.",
+                    )
               }
             >
-              <div className="list month-pick" role="radiogroup" aria-label={t("Pay up to month")}>
+              <div
+                className="list month-pick"
+                role="radiogroup"
+                aria-label={t("Pay up to month")}
+              >
                 {months.map((m) => {
                   const on = m.month <= through;
                   const isEnd = m.month === through;
@@ -386,15 +493,22 @@ function PlanBody({
                         </span>
                         <span className="sub" style={{ display: "block" }}>
                           {m.advance
-                            ? t("Ahead · due {date}", { date: dateLabel(m.dueDate) })
+                            ? t("Ahead · due {date}", {
+                                date: dateLabel(m.dueDate),
+                              })
                             : late
-                              ? t("Overdue since {date}", { date: dateLabel(m.dueDate) })
+                              ? t("Overdue since {date}", {
+                                  date: dateLabel(m.dueDate),
+                                })
                               : t("Due {date}", { date: dateLabel(m.dueDate) })}
-                          {m.paid > 0 && t(" · {amount} paid", { amount: rupees(m.paid) })}
+                          {m.paid > 0 &&
+                            t(" · {amount} paid", { amount: rupees(m.paid) })}
                         </span>
                       </span>
                       <span className="end">
-                        <span className={`num w6 ${late ? "c-red" : ""}`}>{rupees(m.balance)}</span>
+                        <span className={`num w6 ${late ? "c-red" : ""}`}>
+                          {rupees(m.balance)}
+                        </span>
                         {m.advance ? (
                           <span className="pill purple">{t("Ahead")}</span>
                         ) : late ? (
@@ -411,14 +525,27 @@ function PlanBody({
           ) : (
             <Section
               title="Amount"
-              footer={t("It goes to the oldest month first. Up to {amount} can be paid now.", {
-                amount: rupees(data.max),
-              })}
+              footer={t(
+                "It goes to the oldest month first. Up to {amount} can be paid now.",
+                {
+                  amount: rupees(data.max),
+                },
+              )}
             >
               <div className="list">
-                <Field label="Amount" value={amount} onChange={setAmount} inputMode="numeric" prefix="₹" big />
+                <Field
+                  label="Amount"
+                  value={amount}
+                  onChange={setAmount}
+                  inputMode="numeric"
+                  prefix="₹"
+                  big
+                />
               </div>
-              <div className="chips mt8" style={{ margin: "8px 0 0", padding: "2px 0 4px" }}>
+              <div
+                className="chips mt8"
+                style={{ margin: "8px 0 0", padding: "2px 0 4px" }}
+              >
                 {dueMonths.length > 0 && (
                   <QuickAmount
                     label="All dues"
@@ -435,7 +562,9 @@ function PlanBody({
                       label={t("+{n} ahead", { n })}
                       value={
                         dueMonths.reduce((s, m) => s + m.balance, 0) +
-                        aheadMonths.slice(0, n).reduce((s, m) => s + m.balance, 0)
+                        aheadMonths
+                          .slice(0, n)
+                          .reduce((s, m) => s + m.balance, 0)
                       }
                       current={amount}
                       set={setAmount}
@@ -443,7 +572,11 @@ function PlanBody({
                   ))}
               </div>
               {over && (
-                <FormError text={t("The most that can be paid now is {amount}.", { amount: rupees(data.max) })} />
+                <FormError
+                  text={t("The most that can be paid now is {amount}.", {
+                    amount: rupees(data.max),
+                  })}
+                />
               )}
             </Section>
           )}
@@ -457,7 +590,9 @@ function PlanBody({
                       {monthLabel(l.month, true)}
                       {l.balanceAfter > 0 && (
                         <span className="bd-due c2">
-                          {t("Part payment · {amount} left on this month", { amount: rupees(l.balanceAfter) })}
+                          {t("Part payment · {amount} left on this month", {
+                            amount: rupees(l.balanceAfter),
+                          })}
                         </span>
                       )}
                     </span>
@@ -473,7 +608,10 @@ function PlanBody({
           )}
 
           {!isTenant && (
-            <Section title="Received" footer="Saved as confirmed. One receipt covers every month in this payment.">
+            <Section
+              title="Received"
+              footer="Saved as confirmed. One receipt covers every month in this payment."
+            >
               <Segmented
                 label="Paid by"
                 value={method}
@@ -485,7 +623,12 @@ function PlanBody({
                 ]}
               />
               <div className="list mt12">
-                <Field label="Received on" type="date" value={paidOn} onChange={setPaidOn} />
+                <Field
+                  label="Received on"
+                  type="date"
+                  value={paidOn}
+                  onChange={setPaidOn}
+                />
                 {method !== "cash" && (
                   <Field
                     label={method === "upi" ? t("UTR") : t("Reference")}
@@ -495,7 +638,13 @@ function PlanBody({
                     maxLength={40}
                   />
                 )}
-                <Field label="Note" value={note} onChange={setNote} placeholder="Optional" maxLength={200} />
+                <Field
+                  label="Note"
+                  value={note}
+                  onChange={setNote}
+                  placeholder="Optional"
+                  maxLength={200}
+                />
               </div>
             </Section>
           )}
@@ -520,8 +669,15 @@ function PlanBody({
                     >
                       <I.rupee /> {t("Pay")} {rupees(total)} {t("with UPI")}
                     </a>
-                    <button type="button" className="qr-toggle" onClick={() => setShowQr((v) => !v)}>
-                      <I.qr /> {showQr ? t("Hide QR code") : t("Scan from another phone")}
+                    <button
+                      type="button"
+                      className="qr-toggle"
+                      onClick={() => setShowQr((v) => !v)}
+                    >
+                      <I.qr />{" "}
+                      {showQr
+                        ? t("Hide QR code")
+                        : t("Scan from another phone")}
                     </button>
                     {showQr && total > 0 && (
                       <QR
@@ -530,6 +686,12 @@ function PlanBody({
                           amount: rupees(total),
                           value: payee?.name ?? "the owner",
                         })}
+                        caption={
+                          <>
+                            <b>{rupees(total)}</b>
+                            {upiNote}
+                          </>
+                        }
                       />
                     )}
                   </>
@@ -537,8 +699,16 @@ function PlanBody({
                   <div className="banner blue">
                     <I.wallet />
                     <div className="grow">
-                      <b>{t("Pay {value} directly", { value: payee?.name || "your owner" })}</b>
-                      <span>{t("Pay by cash, bank transfer or UPI as usual, then let them know here.")}</span>
+                      <b>
+                        {t("Pay {value} directly", {
+                          value: payee?.name || "your owner",
+                        })}
+                      </b>
+                      <span>
+                        {t(
+                          "Pay by cash, bank transfer or UPI as usual, then let them know here.",
+                        )}
+                      </span>
                     </div>
                   </div>
                 )}
@@ -559,8 +729,16 @@ function PlanBody({
                 <button className="btn gray" onClick={onClose} disabled={busy}>
                   {t("Cancel")}
                 </button>
-                <button className="btn" onClick={submit} disabled={busy || !lines.length}>
-                  {busy ? <Spinner /> : t("Save {amount}", { amount: rupees(total) })}
+                <button
+                  className="btn"
+                  onClick={submit}
+                  disabled={busy || !lines.length}
+                >
+                  {busy ? (
+                    <Spinner />
+                  ) : (
+                    t("Save {amount}", { amount: rupees(total) })
+                  )}
                 </button>
               </div>
             )}
@@ -574,7 +752,10 @@ function PlanBody({
             <div className="list">
               <div className="row">
                 <span className="grow title">{t("Amount")}</span>
-                <span className="value num money" style={{ color: "var(--label)" }}>
+                <span
+                  className="value num money"
+                  style={{ color: "var(--label)" }}
+                >
                   {rupees(total)}
                 </span>
               </div>
@@ -593,7 +774,11 @@ function PlanBody({
           </Section>
           <Section>
             <div className="btn-row">
-              <button className="btn gray" onClick={() => setStep("plan")} disabled={busy}>
+              <button
+                className="btn gray"
+                onClick={() => setStep("plan")}
+                disabled={busy}
+              >
                 {t("Back")}
               </button>
               <button className="btn" onClick={submit} disabled={busy}>
@@ -601,9 +786,12 @@ function PlanBody({
               </button>
             </div>
             <div className="t-foot c2 center-text mt12">
-              {t("Every month in this payment shows “awaiting confirmation” until {ownerFirst} confirms it.", {
-                ownerFirst,
-              })}
+              {t(
+                "Every month in this payment shows “awaiting confirmation” until {ownerFirst} confirms it.",
+                {
+                  ownerFirst,
+                },
+              )}
             </div>
           </Section>
         </>
@@ -624,7 +812,12 @@ function QuickAmount({
   set: (v: string) => void;
 }) {
   return (
-    <button type="button" className="chip" aria-pressed={current === String(value)} onClick={() => set(String(value))}>
+    <button
+      type="button"
+      className="chip"
+      aria-pressed={current === String(value)}
+      onClick={() => set(String(value))}
+    >
       {label} {rupees(value)}
     </button>
   );

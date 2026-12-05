@@ -1,11 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, invalidate } from "../../lib/api";
 import { dateLabel, daysFromToday, monthLabel, rupees } from "../../lib/format";
-import { upiLink, whatsappLink } from "../../lib/links";
+import { rentUpiNote, upiLink, whatsappLink } from "../../lib/links";
 import { haptic } from "../../lib/ui/perf";
 import { proofDetails, scanProof, type ScannedProof } from "../../lib/proof";
 import type { LedgerRow, TenantHome } from "../../lib/types";
-import { copyText, Field, FormError, QR, Section, Sheet, Spinner, StatusPill, useToast } from "../../components/kit";
+import {
+  copyText,
+  Field,
+  FormError,
+  QR,
+  Section,
+  Sheet,
+  Spinner,
+  StatusPill,
+  useToast,
+} from "../../components/kit";
 import { I } from "../../components/icons";
 import "../../styles/tenant.css";
 import "../../styles/scan.css";
@@ -16,7 +26,10 @@ const UPI_KEY = "pos.upiOpened";
 const UPI_WINDOW_MS = 30 * 60_000;
 export function readUpiReturn(): number | null {
   try {
-    const v = JSON.parse(sessionStorage.getItem(UPI_KEY) ?? "null") as { id: number; at: number } | null;
+    const v = JSON.parse(sessionStorage.getItem(UPI_KEY) ?? "null") as {
+      id: number;
+      at: number;
+    } | null;
     return v && Date.now() - v.at < UPI_WINDOW_MS ? v.id : null;
   } catch {
     return null;
@@ -24,7 +37,8 @@ export function readUpiReturn(): number | null {
 }
 function rememberUpi(id: number | null) {
   try {
-    if (id) sessionStorage.setItem(UPI_KEY, JSON.stringify({ id, at: Date.now() }));
+    if (id)
+      sessionStorage.setItem(UPI_KEY, JSON.stringify({ id, at: Date.now() }));
     else sessionStorage.removeItem(UPI_KEY);
   } catch {
     /* storage blocked: the in-page prompt still works */
@@ -60,7 +74,9 @@ export function PaySheet({
   const [back, setBack] = useState(false);
   const [other, setOther] = useState(false);
   const [showQr, setShowQr] = useState(false);
-  const [sent, setSent] = useState<{ amount: number; utr: string } | null>(null);
+  const [sent, setSent] = useState<{ amount: number; utr: string } | null>(
+    null,
+  );
   const [proof, setProof] = useState<ScannedProof | null>(null);
   const [reading, setReading] = useState(false);
   const proofInput = useRef<HTMLInputElement>(null);
@@ -91,16 +107,25 @@ export function PaySheet({
 
   const c = charge;
   const ownerFirst = payee.name ? payee.name.split(" ")[0] : "the owner";
-  const note = c ? `Rent ${monthLabel(c.month)} ${c.unitLabel}` : "";
+  const note = c ? rentUpiNote(c.month, c.unitLabel) : "";
   const link =
-    c && payee.upiId ? upiLink({ upiId: payee.upiId, name: payee.name || "Owner", amount: c.balance, note }) : "";
+    c && payee.upiId
+      ? upiLink({
+          upiId: payee.upiId,
+          name: payee.name || "Owner",
+          amount: c.balance,
+          note,
+        })
+      : "";
   const awaiting = !!c && c.pending > 0 && step !== "sent";
 
   async function markPaid() {
     if (!c) return;
     const clean = utr.replace(/\s/g, "");
     if (clean && !/^[A-Za-z0-9]{6,22}$/.test(clean))
-      return setErr("The UTR is usually a 12-digit number. Check it, or leave it blank.");
+      return setErr(
+        "The UTR is usually a 12-digit number. Check it, or leave it blank.",
+      );
     setErr("");
     setBusy(true);
     try {
@@ -108,8 +133,17 @@ export function PaySheet({
         body: {
           utr: clean,
           amount: c.balance,
-          note: other ? "Paid by cash or bank transfer" : payee.upiId ? "" : "Paid to owner directly",
-          ...(proof ? { proofKey: proof.key, proofDetails: proofDetails(proof.scan.read) } : {}),
+          note: other
+            ? "Paid by cash or bank transfer"
+            : payee.upiId
+              ? ""
+              : "Paid to owner directly",
+          ...(proof
+            ? {
+                proofKey: proof.key,
+                proofDetails: proofDetails(proof.scan.read),
+              }
+            : {}),
         },
       });
       haptic("money");
@@ -119,7 +153,11 @@ export function PaySheet({
       setStep("sent");
     } catch (e) {
       haptic("warn");
-      setErr(e instanceof ApiError ? e.message : "Couldn't send that. Please try again.");
+      setErr(
+        e instanceof ApiError
+          ? e.message
+          : "Couldn't send that. Please try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -128,7 +166,8 @@ export function PaySheet({
   /** A screenshot of the payment: AI reads the UTR, and the picture goes to the owner with the claim. */
   async function addProof(file: File | null | undefined) {
     if (!file) return;
-    if (!file.type.startsWith("image/")) return toast(t("Choose a picture (screenshot or photo)"), "alert");
+    if (!file.type.startsWith("image/"))
+      return toast(t("Choose a picture (screenshot or photo)"), "alert");
     setReading(true);
     setErr("");
     try {
@@ -137,13 +176,25 @@ export function PaySheet({
       const r = p.scan.read;
       if (r.utr && !utr.trim()) setUtr(r.utr.slice(0, 22));
       if (r.status === "failed")
-        setErr("This screenshot shows a failed payment. Check your payment app before sending.");
+        setErr(
+          "This screenshot shows a failed payment. Check your payment app before sending.",
+        );
       else if (r.amount && c && r.amount !== c.balance)
-        toast(t("The screenshot shows {amount}. Your owner will see it.", { amount: rupees(r.amount) }), "alert");
+        toast(
+          t("The screenshot shows {amount}. Your owner will see it.", {
+            amount: rupees(r.amount),
+          }),
+          "alert",
+        );
       haptic(r.utr ? "success" : "tap");
     } catch (e) {
       haptic("warn");
-      toast(e instanceof ApiError ? e.message : t("Couldn't read that picture. Try again."), "alert");
+      toast(
+        e instanceof ApiError
+          ? e.message
+          : t("Couldn't read that picture. Try again."),
+        "alert",
+      );
     } finally {
       setReading(false);
     }
@@ -170,7 +221,13 @@ export function PaySheet({
     <Sheet
       open={!!charge}
       onClose={close}
-      title={step === "pay" ? t("Pay rent") : step === "confirm" ? t("I have paid") : t("Sent")}
+      title={
+        step === "pay"
+          ? t("Pay rent")
+          : step === "confirm"
+            ? t("I have paid")
+            : t("Sent")
+      }
     >
       {c && step === "sent" && sent ? (
         <SentState
@@ -203,10 +260,13 @@ export function PaySheet({
                   <div className="grow">
                     <b>{t("Waiting for confirmation")}</b>
                     <span>
-                      {t("You told {value} you paid {amount}. They'll confirm it soon.", {
-                        value: payee.name || "the owner",
-                        amount: rupees(c.pending),
-                      })}
+                      {t(
+                        "You told {value} you paid {amount}. They'll confirm it soon.",
+                        {
+                          value: payee.name || "the owner",
+                          amount: rupees(c.pending),
+                        },
+                      )}
                     </span>
                   </div>
                 </div>
@@ -216,17 +276,28 @@ export function PaySheet({
                 {back && payee.upiId && (
                   <Section>
                     <div className="card return-card">
-                      <div className="t-headline">{t("Did the payment go through?")}</div>
+                      <div className="t-headline">
+                        {t("Did the payment go through?")}
+                      </div>
                       <div className="t-sub c2 mt8" style={{ marginTop: 4 }}>
-                        {t("If your UPI app showed “Success”, let {ownerFirst} know so they can confirm it.", {
-                          ownerFirst,
-                        })}
+                        {t(
+                          "If your UPI app showed “Success”, let {ownerFirst} know so they can confirm it.",
+                          {
+                            ownerFirst,
+                          },
+                        )}
                       </div>
                       <div className="btn-row mt12">
-                        <button className="btn gray md" onClick={() => setBack(false)}>
+                        <button
+                          className="btn gray md"
+                          onClick={() => setBack(false)}
+                        >
                           {t("Not yet")}
                         </button>
-                        <button className="btn green md" onClick={() => setStep("confirm")}>
+                        <button
+                          className="btn green md"
+                          onClick={() => setStep("confirm")}
+                        >
                           <I.check /> {t("Yes, it's paid")}
                         </button>
                       </div>
@@ -245,42 +316,75 @@ export function PaySheet({
                             setOpened(true);
                             rememberUpi(c.id);
                           }}
-                          aria-label={t("Pay {amount} with a UPI app", { amount: rupees(c.balance) })}
+                          aria-label={t("Pay {amount} with a UPI app", {
+                            amount: rupees(c.balance),
+                          })}
                         >
-                          <I.rupee /> {t("Pay")} {rupees(c.balance)} {t("with UPI")}
+                          <I.rupee /> {t("Pay")} {rupees(c.balance)}{" "}
+                          {t("with UPI")}
                         </a>
                         <div className="t-foot c2 center-text mt8">
-                          {t("Opens GPay, PhonePe, Paytm, BHIM or your bank app with the amount filled in")}
+                          {t(
+                            "Opens GPay, PhonePe, Paytm, BHIM or your bank app with the amount filled in",
+                          )}
                         </div>
-                        <button type="button" className="qr-toggle" onClick={() => setShowQr((v) => !v)}>
-                          <I.qr /> {showQr ? t("Hide QR code") : t("Scan from another phone")}
+                        <button
+                          type="button"
+                          className="qr-toggle"
+                          onClick={() => setShowQr((v) => !v)}
+                        >
+                          <I.qr />{" "}
+                          {showQr
+                            ? t("Hide QR code")
+                            : t("Scan from another phone")}
                         </button>
                         {showQr && (
                           <>
                             <QR
                               text={link}
-                              label={t("UPI QR code to pay {amount} to {name}", {
-                                amount: rupees(c.balance),
-                                name: payee.name,
-                              })}
+                              label={t(
+                                "UPI QR code to pay {amount} to {name}",
+                                {
+                                  amount: rupees(c.balance),
+                                  name: payee.name,
+                                },
+                              )}
+                              caption={
+                                <>
+                                  <b>{rupees(c.balance)}</b>
+                                  {note}
+                                </>
+                              }
                             />
                             <div className="list mt16">
                               <div className="row">
                                 <span className="grow">
-                                  <span className="sub" style={{ display: "block" }}>
+                                  <span
+                                    className="sub"
+                                    style={{ display: "block" }}
+                                  >
                                     {t("Pay to")}
                                   </span>
-                                  <span className="title" style={{ display: "block" }}>
+                                  <span
+                                    className="title"
+                                    style={{ display: "block" }}
+                                  >
                                     {payee.name || t("Owner")}
                                   </span>
                                 </span>
                               </div>
                               <button className="row" onClick={copyUpi}>
                                 <span className="grow">
-                                  <span className="sub" style={{ display: "block" }}>
+                                  <span
+                                    className="sub"
+                                    style={{ display: "block" }}
+                                  >
                                     {t("UPI ID")}
                                   </span>
-                                  <span className="title num" style={{ display: "block" }}>
+                                  <span
+                                    className="title num"
+                                    style={{ display: "block" }}
+                                  >
                                     {payee.upiId}
                                   </span>
                                 </span>
@@ -294,7 +398,10 @@ export function PaySheet({
                       </div>
                     </Section>
                     <Section>
-                      <button className={`btn ${opened ? "green" : "tinted"}`} onClick={() => setStep("confirm")}>
+                      <button
+                        className={`btn ${opened ? "green" : "tinted"}`}
+                        onClick={() => setStep("confirm")}
+                      >
                         <I.checkCircle /> {t("I have paid")}
                       </button>
                       <button
@@ -315,7 +422,11 @@ export function PaySheet({
                       <div className="banner blue">
                         <I.wallet />
                         <div className="grow">
-                          <b>{t("Pay {value} directly", { value: payee.name || "your owner" })}</b>
+                          <b>
+                            {t("Pay {value} directly", {
+                              value: payee.name || "your owner",
+                            })}
+                          </b>
                           <span>
                             {t(
                               "Your owner hasn't added a UPI ID yet. Pay by cash, bank transfer or UPI as usual, then let them know here.",
@@ -325,7 +436,10 @@ export function PaySheet({
                       </div>
                     </Section>
                     <Section>
-                      <button className="btn green" onClick={() => setStep("confirm")}>
+                      <button
+                        className="btn green"
+                        onClick={() => setStep("confirm")}
+                      >
                         <I.checkCircle /> {t("I have paid")}
                       </button>
                     </Section>
@@ -349,7 +463,10 @@ export function PaySheet({
                   <div className="list">
                     <div className="row">
                       <span className="grow title">{t("Amount")}</span>
-                      <span className="value num money" style={{ color: "var(--label)" }}>
+                      <span
+                        className="value num money"
+                        style={{ color: "var(--label)" }}
+                      >
                         {rupees(c.balance)}
                       </span>
                     </div>
@@ -373,7 +490,9 @@ export function PaySheet({
                     {proof ? (
                       <img className="ico" src={proof.preview} alt="" />
                     ) : (
-                      <span className="ico">{reading ? <Spinner /> : <I.sparkle />}</span>
+                      <span className="ico">
+                        {reading ? <Spinner /> : <I.sparkle />}
+                      </span>
                     )}
                     <span className="grow">
                       <b>
@@ -386,15 +505,24 @@ export function PaySheet({
                       <small>
                         {proof
                           ? proof.scan.read.utr
-                            ? t("UTR {utr} filled in. Tap to change the picture.", { utr: proof.scan.read.utr })
-                            : t("Your owner sees the picture with your payment. Tap to change it.")
-                          : t("AI fills in the UTR, and your owner can confirm faster")}
+                            ? t(
+                                "UTR {utr} filled in. Tap to change the picture.",
+                                { utr: proof.scan.read.utr },
+                              )
+                            : t(
+                                "Your owner sees the picture with your payment. Tap to change it.",
+                              )
+                          : t(
+                              "AI fills in the UTR, and your owner can confirm faster",
+                            )}
                       </small>
                     </span>
                   </button>
                   <div className="list mt12">
                     <Field
-                      label={other ? t("Reference (optional)") : t("UTR (optional)")}
+                      label={
+                        other ? t("Reference (optional)") : t("UTR (optional)")
+                      }
                       value={utr}
                       onChange={setUtr}
                       inputMode={other ? "text" : "numeric"}
@@ -419,14 +547,21 @@ export function PaySheet({
                       {t("Back")}
                     </button>
                     <button className="btn" onClick={markPaid} disabled={busy}>
-                      {busy ? <Spinner /> : t("Send to {ownerFirst}", { ownerFirst })}
+                      {busy ? (
+                        <Spinner />
+                      ) : (
+                        t("Send to {ownerFirst}", { ownerFirst })
+                      )}
                     </button>
                   </div>
                   <div className="t-foot c2 center-text mt12">
-                    {t("Due {date}. Marked as “awaiting confirmation” until {ownerFirst} confirms.", {
-                      date: dateLabel(c.dueDate, true),
-                      ownerFirst,
-                    })}
+                    {t(
+                      "Due {date}. Marked as “awaiting confirmation” until {ownerFirst} confirms.",
+                      {
+                        date: dateLabel(c.dueDate, true),
+                        ownerFirst,
+                      },
+                    )}
                   </div>
                 </Section>
               </>
@@ -452,7 +587,8 @@ function Breakdown({ c }: { c: LedgerRow }) {
       {extra > 0 && (
         <div className="row">
           <span className="grow">
-            {t("Meter bill")} <span className="c2">{t("(electricity / water)")}</span>
+            {t("Meter bill")}{" "}
+            <span className="c2">{t("(electricity / water)")}</span>
           </span>
           <span className="num">{rupees(extra)}</span>
         </div>
@@ -503,8 +639,11 @@ export function SentState({
         </div>
         <div className="t-title2 mt16">{t("Sent to {owner}", { owner })}</div>
         <div className="t-sub c2" style={{ marginTop: 6 }}>
-          {t("You told")} {owner} {t("you paid")} <b className="num">{rupees(amount)}</b>
-          {t(". Owners usually confirm within a day. It shows as paid here as soon as they do.")}
+          {t("You told")} {owner} {t("you paid")}{" "}
+          <b className="num">{rupees(amount)}</b>
+          {t(
+            ". Owners usually confirm within a day. It shows as paid here as soon as they do.",
+          )}
         </div>
       </div>
       <div className="wait-steps mt16" aria-label={t("Payment progress")}>
@@ -522,7 +661,12 @@ export function SentState({
       </div>
       <div className="stack-8 mt24">
         {waLink && (
-          <a className="btn whatsapp" href={waLink} target="_blank" rel="noopener noreferrer">
+          <a
+            className="btn whatsapp"
+            href={waLink}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             <I.chat /> {t("Message")} {owner}
           </a>
         )}

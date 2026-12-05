@@ -1,12 +1,26 @@
 import type { Context, Hono } from "hono";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { env } from "./core/bindings.ts";
-import { db, documents, meterReadings, charges, profiles, properties, tenancies } from "../db/index.ts";
+import {
+  db,
+  documents,
+  meterReadings,
+  charges,
+  profiles,
+  properties,
+  tenancies,
+} from "../db/index.ts";
 import { actorOf, roles, type Env } from "./core/auth.ts";
 import type { Actor } from "./core/access.ts";
-import { activeTenancyByUnit, ensureCharges, loadWorkspace, logActivity } from "./domain/data.ts";
+import {
+  activeTenancyByUnit,
+  ensureCharges,
+  loadWorkspace,
+  logActivity,
+} from "./domain/data.ts";
 import { body, savePhoto, signKeys, validPhotoKey } from "./core/http.ts";
 import { isMultipart, readUpload, type Upload } from "./core/upload.ts";
+import { scanReply } from "./core/stream.ts";
 import { billAiEnabled, EMPTY_BILL, readBillPhoto } from "./domain/bills.ts";
 import { getPhoto } from "./core/storage.ts";
 import {
@@ -32,19 +46,43 @@ import {
   type MeterKind,
 } from "./domain/meters.ts";
 import { buildReport } from "./domain/reports.ts";
-import { FLOWS, flow, loadFlows, logRun, recentRuns, saveFlow, type FlowKey } from "./domain/automations.ts";
-import { cleanDate, cleanInt, oneOf, safeEqual, todayIST } from "./core/util.ts";
+import {
+  FLOWS,
+  flow,
+  loadFlows,
+  logRun,
+  recentRuns,
+  saveFlow,
+  type FlowKey,
+} from "./domain/automations.ts";
+import {
+  cleanDate,
+  cleanInt,
+  oneOf,
+  safeEqual,
+  todayIST,
+} from "./core/util.ts";
 import { rateLimit } from "./core/rateLimit.ts";
-import { isClientKeyConflict, KEY_TAKEN, offlineKey } from "./core/idempotency.ts";
+import {
+  isClientKeyConflict,
+  KEY_TAKEN,
+  offlineKey,
+} from "./core/idempotency.ts";
 import { meterUsage } from "./domain/billing.ts";
-import { ownerIds, reminderQueue, runDailyCycle, runDailyForOwner } from "./domain/daily.ts";
+import {
+  ownerIds,
+  reminderQueue,
+  runDailyCycle,
+  runDailyForOwner,
+} from "./domain/daily.ts";
 
 /*
  * Printable documents: the routes below return each document's data as JSON (`…/receipt.json`, `…/agreement.json`,
- * `/reports/print.json`) and the browser draws the PDF (shared/pdf/, src/lib/share/pdf.ts). Drawing PDFs takes far more
- * CPU time than the free plan's 10 ms per request allows, and phones do it in a fraction of a second.
+ * `/reports/print.json`) and the browser draws the PDF (shared/pdf/, src/lib/share/pdf.ts). Drawing PDFs on the server would
+ * ship pdf-lib in the function and cost CPU time on every request; phones do it in a fraction of a second.
  */
-const doc = (c: Context, data: unknown) => c.json(data, 200, { "cache-control": "private, no-store" });
+const doc = (c: Context, data: unknown) =>
+  c.json(data, 200, { "cache-control": "private, no-store" });
 
 /** Tenant may read a payment's receipt only if the payment is on their own tenancy and a receipt was issued. */
 async function tenantOwnsPayment(a: Actor, paymentId: number) {
@@ -59,14 +97,18 @@ async function tenantOwnsPayment(a: Actor, paymentId: number) {
  * by hand, POST with the secret in `x-cron-secret` (or the same Authorization header).
  */
 export async function cronDaily(c: Context<Env>) {
-  const bearer = /^Bearer\s+(.+)$/i.exec(c.req.header("authorization") ?? "")?.[1]?.trim();
+  const bearer = /^Bearer\s+(.+)$/i
+    .exec(c.req.header("authorization") ?? "")?.[1]
+    ?.trim();
   const given = c.req.header("x-cron-secret") ?? bearer ?? "";
   const expected = env("CRON_SECRET");
-  if (!given || !expected || !(await safeEqual(given, expected))) return c.json({ error: "Forbidden" }, 403);
+  if (!given || !expected || !(await safeEqual(given, expected)))
+    return c.json({ error: "Forbidden" }, 403);
   // ?owner=<id> re-runs one workspace; with no parameter every workspace runs in this one request.
   const owner = c.req.query("owner");
   if (owner) {
-    if (!(await ownerIds()).includes(owner)) return c.json({ error: "Unknown workspace" }, 404);
+    if (!(await ownerIds()).includes(owner))
+      return c.json({ error: "Unknown workspace" }, 404);
     return c.json({ ok: true, ...(await runDailyForOwner(owner)) });
   }
   return c.json(await runDailyCycle());
@@ -81,14 +123,20 @@ export function registerToolRoutes(api: Hono<Env>) {
     const a = actorOf(c);
     if (a.role === "owner") return c.json(await listReceipts(a.ownerId));
     const ws = await loadWorkspace(a.ownerId);
-    const mine = ws.tenancyRows.filter((t) => a.tenantIds.includes(t.tenantId)).map((t) => t.id);
+    const mine = ws.tenancyRows
+      .filter((t) => a.tenantIds.includes(t.tenantId))
+      .map((t) => t.id);
     return c.json(await listReceipts(a.ownerId, mine));
   });
 
   api.post("/payments/:id/receipt", roles("owner"), async (c) => {
     const a = actorOf(c);
     const r = await ensureReceipt(a.ownerId, Number(c.req.param("id")));
-    if (!r) return c.json({ error: "Receipts are issued for confirmed payments only." }, 400);
+    if (!r)
+      return c.json(
+        { error: "Receipts are issued for confirmed payments only." },
+        400,
+      );
     if (r.created) await logActivity(a.id, "issue", "receipt", r.doc.id);
     return c.json({ id: r.doc.id, number: r.doc.number, created: r.created });
   });
@@ -96,9 +144,14 @@ export function registerToolRoutes(api: Hono<Env>) {
   api.get("/payments/:id/receipt.json", roles("owner", "tenant"), async (c) => {
     const a = actorOf(c);
     const id = Number(c.req.param("id"));
-    if (a.role === "tenant" && !(await tenantOwnsPayment(a, id))) return c.json({ error: "Receipt not found." }, 404);
+    if (a.role === "tenant" && !(await tenantOwnsPayment(a, id)))
+      return c.json({ error: "Receipt not found." }, 404);
     const data = await receiptData(a.ownerId, id, new URL(c.req.url).origin);
-    if (!data) return c.json({ error: "No receipt has been issued for this payment yet." }, 404);
+    if (!data)
+      return c.json(
+        { error: "No receipt has been issued for this payment yet." },
+        404,
+      );
     return doc(c, data);
   });
 
@@ -111,7 +164,11 @@ export function registerToolRoutes(api: Hono<Env>) {
           .select()
           .from(documents)
           .where(
-            and(eq(documents.ownerId, a.ownerId), eq(documents.kind, "agreement"), inArray(documents.tenancyId, ids)),
+            and(
+              eq(documents.ownerId, a.ownerId),
+              eq(documents.kind, "agreement"),
+              inArray(documents.tenancyId, ids),
+            ),
           )
       : [];
     const unitById = new Map(ws.unitRows.map((u) => [u.id, u]));
@@ -133,7 +190,9 @@ export function registerToolRoutes(api: Hono<Env>) {
             rent: t.rent,
             startDate: t.startDate,
             endDate: t.endDate,
-            document: d ? { id: d.id, number: d.number, createdAt: d.createdAt } : null,
+            document: d
+              ? { id: d.id, number: d.number, createdAt: d.createdAt }
+              : null,
           };
         }),
     );
@@ -143,41 +202,59 @@ export function registerToolRoutes(api: Hono<Env>) {
     const a = actorOf(c);
     const id = Number(c.req.param("id"));
     const ws = await loadWorkspace(a.ownerId);
-    if (!ws.tenancyRows.some((t) => t.id === id)) return c.json({ error: "Tenancy not found." }, 404);
+    if (!ws.tenancyRows.some((t) => t.id === id))
+      return c.json({ error: "Tenancy not found." }, 404);
     const d = await ensureAgreement(a.ownerId, id);
     await logActivity(a.id, "issue", "agreement", d.id);
     return c.json({ id: d.id, number: d.number });
   });
 
-  api.get("/tenancies/:id/agreement.json", roles("owner", "tenant"), async (c) => {
-    const a = actorOf(c);
-    const id = Number(c.req.param("id"));
-    const ws = await loadWorkspace(a.ownerId);
-    const tn = ws.tenancyRows.find((t) => t.id === id);
-    if (!tn || (a.role === "tenant" && !a.tenantIds.includes(tn.tenantId)))
-      return c.json({ error: "Agreement not found." }, 404);
-    if (a.role === "tenant") {
-      const [d] = await db
-        .select()
-        .from(documents)
-        .where(and(eq(documents.tenancyId, id), eq(documents.kind, "agreement")));
-      if (!d) return c.json({ error: "Your owner hasn't shared an agreement yet." }, 404);
-    }
-    const data = await agreementData(a.ownerId, id);
-    if (!data) return c.json({ error: "Agreement not found." }, 404);
-    return doc(c, data);
-  });
+  api.get(
+    "/tenancies/:id/agreement.json",
+    roles("owner", "tenant"),
+    async (c) => {
+      const a = actorOf(c);
+      const id = Number(c.req.param("id"));
+      const ws = await loadWorkspace(a.ownerId);
+      const tn = ws.tenancyRows.find((t) => t.id === id);
+      if (!tn || (a.role === "tenant" && !a.tenantIds.includes(tn.tenantId)))
+        return c.json({ error: "Agreement not found." }, 404);
+      if (a.role === "tenant") {
+        const [d] = await db
+          .select()
+          .from(documents)
+          .where(
+            and(eq(documents.tenancyId, id), eq(documents.kind, "agreement")),
+          );
+        if (!d)
+          return c.json(
+            { error: "Your owner hasn't shared an agreement yet." },
+            404,
+          );
+      }
+      const data = await agreementData(a.ownerId, id);
+      if (!data) return c.json({ error: "Agreement not found." }, 404);
+      return doc(c, data);
+    },
+  );
 
   api.get("/tenant/documents", roles("tenant"), async (c) => {
     const a = actorOf(c);
     const ws = await loadWorkspace(a.ownerId);
-    const mine = ws.tenancyRows.filter((t) => a.tenantIds.includes(t.tenantId)).map((t) => t.id);
+    const mine = ws.tenancyRows
+      .filter((t) => a.tenantIds.includes(t.tenantId))
+      .map((t) => t.id);
     const receipts = await listReceipts(a.ownerId, mine);
     const agreements = mine.length
       ? await db
           .select()
           .from(documents)
-          .where(and(eq(documents.kind, "agreement"), inArray(documents.tenancyId, mine)))
+          .where(
+            and(
+              eq(documents.kind, "agreement"),
+              inArray(documents.tenancyId, mine),
+            ),
+          )
       : [];
     return c.json({
       receipts,
@@ -238,13 +315,17 @@ export function registerToolRoutes(api: Hono<Env>) {
         id: p.id,
         name: p.name,
         ...effectiveRates(defaults, p),
-        custom: { electricity: p.electricityRate !== null, water: p.waterRate !== null },
+        custom: {
+          electricity: p.electricityRate !== null,
+          water: p.waterRate !== null,
+        },
       })),
       autoBill: (await flow(a.ownerId, "meter_to_bill")).enabled,
       pendingCount: readings.filter((r) => r.status === "pending").length,
       units: ws.unitRows.map((u) => {
         const tn = active.get(u.id);
-        const last = (kind: string) => readings.find((r) => r.unitId === u.id && r.kind === kind) ?? null;
+        const last = (kind: string) =>
+          readings.find((r) => r.unitId === u.id && r.kind === kind) ?? null;
         return {
           id: u.id,
           label: u.label,
@@ -275,12 +356,18 @@ export function registerToolRoutes(api: Hono<Env>) {
     } else {
       const b = await body(c);
       kindRaw = b.kind;
-      if (!(await validPhotoKey(a, b.photoKey)) || typeof b.photoKey !== "string")
+      if (
+        !(await validPhotoKey(a, b.photoKey)) ||
+        typeof b.photoKey !== "string"
+      )
         return c.json({ error: "Take a photo of the meter first." }, 400);
       photoKey = b.photoKey;
     }
-    const kind = oneOf(kindRaw, ["electricity", "water"] as const) ?? "electricity";
-    const saving = upload ? savePhoto(a, upload.bytes, upload.ext) : Promise.resolve(photoKey);
+    const kind =
+      oneOf(kindRaw, ["electricity", "water"] as const) ?? "electricity";
+    const saving = upload
+      ? savePhoto(a, upload.bytes, upload.ext)
+      : Promise.resolve(photoKey);
     if (!meterAiEnabled())
       return c.json({
         key: await saving,
@@ -291,7 +378,11 @@ export function registerToolRoutes(api: Hono<Env>) {
     // Over the daily limit (or the limiter is down): the photo is still kept, and the number is typed instead.
     let allowed = false;
     try {
-      allowed = await rateLimit(`meter-scan:${a.ownerId}`, 60, 24 * 60 * 60_000);
+      allowed = await rateLimit(
+        `meter-scan:${a.ownerId}`,
+        60,
+        24 * 60 * 60_000,
+      );
     } catch (e) {
       console.error("meter scan rate limit unavailable", e);
     }
@@ -303,7 +394,11 @@ export function registerToolRoutes(api: Hono<Env>) {
         note: "That's a lot of scans today. Type the reading instead.",
       });
     const bytes = upload ? upload.bytes : await getPhoto(photoKey);
-    if (!bytes) return c.json({ error: "That photo is no longer available. Take it again." }, 404);
+    if (!bytes)
+      return c.json(
+        { error: "That photo is no longer available. Take it again." },
+        404,
+      );
     const mime = upload
       ? upload.mime
       : photoKey.endsWith(".png")
@@ -311,18 +406,21 @@ export function registerToolRoutes(api: Hono<Env>) {
         : photoKey.endsWith(".webp")
           ? "image/webp"
           : "image/jpeg";
-    const [key, guess] = await Promise.all([
-      saving,
-      readMeterPhoto(bytes, mime, kind).catch((e) => {
-        console.error("meter scan failed", e);
-        return {
-          reading: null,
-          confidence: 0,
-          note: "Couldn't read the photo right now. Type the number from the meter.",
-        };
-      }),
-    ]);
-    return c.json({ key, ...guess });
+    // With `?stream=1` the reading goes to the phone as soon as the AI has written it (core/stream.ts).
+    return scanReply(c, async (emit) => {
+      const [key, guess] = await Promise.all([
+        saving,
+        readMeterPhoto(bytes, mime, kind, emit).catch((e) => {
+          console.error("meter scan failed", e);
+          return {
+            reading: null,
+            confidence: 0,
+            note: "Couldn't read the photo right now. Type the number from the meter.",
+          };
+        }),
+      ]);
+      return { body: { key, ...guess } };
+    });
   });
 
   /** An expense bill photo (multipart `file`) → what the AI read: amount, date, vendor, category, note. */
@@ -343,17 +441,27 @@ export function registerToolRoutes(api: Hono<Env>) {
       console.error("bill scan rate limit unavailable", e);
     }
     if (!allowed)
-      return c.json({ ...EMPTY_BILL, ai: false, note: "That's a lot of scans today. Fill in the details yourself." });
-    try {
-      return c.json({ ...(await readBillPhoto(up.bytes, up.mime)), ai: true });
-    } catch (e) {
-      console.error("bill scan failed", e);
       return c.json({
         ...EMPTY_BILL,
         ai: false,
-        note: "Couldn't read the picture right now. Fill in the details yourself.",
+        note: "That's a lot of scans today. Fill in the details yourself.",
       });
-    }
+    return scanReply(c, async (emit) => {
+      try {
+        return {
+          body: { ...(await readBillPhoto(up.bytes, up.mime, emit)), ai: true },
+        };
+      } catch (e) {
+        console.error("bill scan failed", e);
+        return {
+          body: {
+            ...EMPTY_BILL,
+            ai: false,
+            note: "Couldn't read the picture right now. Fill in the details yourself.",
+          },
+        };
+      }
+    });
   });
 
   api.post("/meters", roles("owner", "staff"), async (c) => {
@@ -362,15 +470,22 @@ export function registerToolRoutes(api: Hono<Env>) {
     const ws = await loadWorkspace(a.ownerId);
     const unit = ws.unitRows.find((u) => u.id === Number(b.unitId));
     if (!unit) return c.json({ error: "Choose a unit." }, 400);
-    const kind = (oneOf(b.kind, ["electricity", "water"] as const) ?? "electricity") as MeterKind;
+    const kind = (oneOf(b.kind, ["electricity", "water"] as const) ??
+      "electricity") as MeterKind;
     // A retry from the offline outbox returns the reading it already saved (before any check, since the saved
     // reading is now the latest one and would otherwise be compared with itself).
     const clientKey = offlineKey(b.clientKey);
     const replayed = async () => {
       if (!clientKey) return null;
-      const [old] = await db.select().from(meterReadings).where(eq(meterReadings.clientKey, clientKey));
+      const [old] = await db
+        .select()
+        .from(meterReadings)
+        .where(eq(meterReadings.clientKey, clientKey));
       if (!old) return null;
-      if (old.recordedBy !== a.id || !ws.unitRows.some((u) => u.id === old.unitId))
+      if (
+        old.recordedBy !== a.id ||
+        !ws.unitRows.some((u) => u.id === old.unitId)
+      )
         return c.json({ error: KEY_TAKEN }, 409);
       return c.json({
         id: old.id,
@@ -385,7 +500,10 @@ export function registerToolRoutes(api: Hono<Env>) {
     };
     const again = await replayed();
     if (again) return again;
-    const reading = typeof b.reading === "number" ? b.reading : Number(String(b.reading ?? "").replace(/[,\s]/g, ""));
+    const reading =
+      typeof b.reading === "number"
+        ? b.reading
+        : Number(String(b.reading ?? "").replace(/[,\s]/g, ""));
     if (!Number.isFinite(reading) || reading < 0 || reading > 1e9)
       return c.json({ error: "Enter the number shown on the meter." }, 400);
     const readOn = cleanDate(b.readOn) ?? todayIST();
@@ -409,16 +527,29 @@ export function registerToolRoutes(api: Hono<Env>) {
     const amount = billFor(usage, rate);
 
     // Sanity check on every reading: unusually high usage must be confirmed before it is saved.
-    const flag = usage > 0 ? unusualUsage(usage, await recentUsage(unit.id, kind), kind) : null;
+    const flag =
+      usage > 0
+        ? unusualUsage(usage, await recentUsage(unit.id, kind), kind)
+        : null;
     if (flag && b.confirmUnusual !== true) {
       return c.json(
-        { error: `${flag} Check the number on the meter, then confirm to save it.`, code: "unusual", usage, amount },
+        {
+          error: `${flag} Check the number on the meter, then confirm to save it.`,
+          code: "unusual",
+          usage,
+          amount,
+        },
         409,
       );
     }
 
-    const photoPath = (await validPhotoKey(a, b.photoKey)) ? (b.photoKey as string) : null;
-    const confidence = typeof b.confidence === "number" ? Math.min(1, Math.max(0, b.confidence)) : null;
+    const photoPath = (await validPhotoKey(a, b.photoKey))
+      ? (b.photoKey as string)
+      : null;
+    const confidence =
+      typeof b.confidence === "number"
+        ? Math.min(1, Math.max(0, b.confidence))
+        : null;
     // Staff readings never change a charge: they wait for the owner, who approves them with /meters/:id/apply.
     const pending = a.role !== "owner";
     let row: typeof meterReadings.$inferSelect;
@@ -447,7 +578,8 @@ export function registerToolRoutes(api: Hono<Env>) {
         .returning();
     } catch (e) {
       // Two retries of the same entry at once: the other one saved it.
-      if (isClientKeyConflict(e)) return (await replayed()) ?? c.json({ error: KEY_TAKEN }, 409);
+      if (isClientKeyConflict(e))
+        return (await replayed()) ?? c.json({ error: KEY_TAKEN }, 409);
       throw e;
     }
     await logActivity(a.id, "create", "meter_reading", row.id);
@@ -468,7 +600,15 @@ export function registerToolRoutes(api: Hono<Env>) {
         }
       }
     }
-    return c.json({ id: row.id, usage, amount, applied, pending, flag: flag ?? "", firstReading: previous === null });
+    return c.json({
+      id: row.id,
+      usage,
+      amount,
+      applied,
+      pending,
+      flag: flag ?? "",
+      firstReading: previous === null,
+    });
   });
 
   /** Owner approves a reading (staff readings arrive pending) and adds its bill to the rent when there is one. */
@@ -479,34 +619,58 @@ export function registerToolRoutes(api: Hono<Env>) {
       .select()
       .from(meterReadings)
       .where(eq(meterReadings.id, Number(c.req.param("id"))));
-    if (!r || !ws.unitRows.some((u) => u.id === r.unitId)) return c.json({ error: "Reading not found." }, 404);
+    if (!r || !ws.unitRows.some((u) => u.id === r.unitId))
+      return c.json({ error: "Reading not found." }, 404);
     const tn = activeTenancyByUnit(ws).get(r.unitId!);
     if (r.status !== "pending" && !(r.amount > 0 && !r.chargeId))
-      return c.json({ error: "Nothing to add. It may already be on the rent." }, 409);
-    if (r.status !== "pending" && !tn) return c.json({ error: "This unit has no tenant to bill." }, 400);
-    if (r.amount > 0 && !r.chargeId && tn) await ensureCharges(a.ownerId, ws, true);
+      return c.json(
+        { error: "Nothing to add. It may already be on the rent." },
+        409,
+      );
+    if (r.status !== "pending" && !tn)
+      return c.json({ error: "This unit has no tenant to bill." }, 400);
+    if (r.amount > 0 && !r.chargeId && tn)
+      await ensureCharges(a.ownerId, ws, true);
     // Both are decided again on a fresh read, because a second tap (or a delete) may have changed the reading.
     // Applying the bill is itself a single guarded statement (see applyBillToRent), so it can't happen twice.
     const res = await (async (): Promise<
-      { error: string; status: 400 | 404 | 409 } | { applied: boolean; approved: boolean }
+      | { error: string; status: 400 | 404 | 409 }
+      | { applied: boolean; approved: boolean }
     > => {
-      const [live] = await db.select().from(meterReadings).where(eq(meterReadings.id, r.id));
+      const [live] = await db
+        .select()
+        .from(meterReadings)
+        .where(eq(meterReadings.id, r.id));
       if (!live) return { error: "Reading not found.", status: 404 };
       const wasPending = live.status === "pending";
       const billable = live.amount > 0 && !live.chargeId;
-      if (!wasPending && !billable) return { error: "Nothing to add. It may already be on the rent.", status: 409 };
-      if (!wasPending && !tn) return { error: "This unit has no tenant to bill.", status: 400 };
+      if (!wasPending && !billable)
+        return {
+          error: "Nothing to add. It may already be on the rent.",
+          status: 409,
+        };
+      if (!wasPending && !tn)
+        return { error: "This unit has no tenant to bill.", status: 400 };
       let applied = false;
       if (billable && tn) {
         if (await applyBillToRent(live.id, tn.id)) applied = true;
-        else if (!wasPending) return { error: "Nothing to add. It may already be on the rent.", status: 409 };
+        else if (!wasPending)
+          return {
+            error: "Nothing to add. It may already be on the rent.",
+            status: 409,
+          };
       }
       let approved = false;
       if (wasPending) {
         const done = await db
           .update(meterReadings)
           .set({ status: "approved", approvedBy: a.id, approvedAt: new Date() })
-          .where(and(eq(meterReadings.id, live.id), eq(meterReadings.status, "pending")))
+          .where(
+            and(
+              eq(meterReadings.id, live.id),
+              eq(meterReadings.status, "pending"),
+            ),
+          )
           .returning({ id: meterReadings.id });
         approved = done.length > 0;
       }
@@ -524,10 +688,14 @@ export function registerToolRoutes(api: Hono<Env>) {
       .select()
       .from(meterReadings)
       .where(eq(meterReadings.id, Number(c.req.param("id"))));
-    if (!r || !ws.unitRows.some((u) => u.id === r.unitId)) return c.json({ error: "Reading not found." }, 404);
+    if (!r || !ws.unitRows.some((u) => u.id === r.unitId))
+      return c.json({ error: "Reading not found." }, 404);
     // The bill comes off the rent first (refused when that would leave the rent overpaid). The delete only removes
     // a reading with no bill still linked, so a bill added in between is never deleted with its reading.
-    const refused = await (async (): Promise<{ error: string; status: 404 | 409 } | null> => {
+    const refused = await (async (): Promise<{
+      error: string;
+      status: 404 | 409;
+    } | null> => {
       if ((await removeBillFromRent(r.id)) === "overpaid") {
         return {
           error:
@@ -551,29 +719,47 @@ export function registerToolRoutes(api: Hono<Env>) {
     const b = await body(c);
     const toPaise = (v: unknown) => {
       const n = typeof v === "number" ? v : Number(String(v ?? "").trim());
-      return Number.isFinite(n) && n >= 0 && n <= 1000 ? Math.round(n * 100) : null;
+      return Number.isFinite(n) && n >= 0 && n <= 1000
+        ? Math.round(n * 100)
+        : null;
     };
     // With a propertyId, `null` (or a missing value) means "use the default rate" for that utility.
     if (b.propertyId !== undefined && b.propertyId !== null) {
       const ws = await loadWorkspace(a.ownerId);
       const prop = ws.props.find((p) => p.id === Number(b.propertyId));
       if (!prop) return c.json({ error: "Property not found." }, 404);
-      const e = b.electricity == null || b.electricity === "" ? null : toPaise(b.electricity);
+      const e =
+        b.electricity == null || b.electricity === ""
+          ? null
+          : toPaise(b.electricity);
       const w = b.water == null || b.water === "" ? null : toPaise(b.water);
       if (
         (b.electricity != null && b.electricity !== "" && e === null) ||
         (b.water != null && b.water !== "" && w === null)
       ) {
-        return c.json({ error: "Enter rates in rupees per unit, like 8 or 7.5." }, 400);
+        return c.json(
+          { error: "Enter rates in rupees per unit, like 8 or 7.5." },
+          400,
+        );
       }
-      await db.update(properties).set({ electricityRate: e, waterRate: w }).where(eq(properties.id, prop.id));
+      await db
+        .update(properties)
+        .set({ electricityRate: e, waterRate: w })
+        .where(eq(properties.id, prop.id));
       await logActivity(a.id, "update", "property_rates", prop.id);
       return c.json({ ok: true });
     }
     const e = toPaise(b.electricity),
       w = toPaise(b.water);
-    if (e === null || w === null) return c.json({ error: "Enter rates in rupees per unit, like 8 or 7.5." }, 400);
-    await db.update(profiles).set({ electricityRate: e, waterRate: w }).where(eq(profiles.id, a.ownerId));
+    if (e === null || w === null)
+      return c.json(
+        { error: "Enter rates in rupees per unit, like 8 or 7.5." },
+        400,
+      );
+    await db
+      .update(profiles)
+      .set({ electricityRate: e, waterRate: w })
+      .where(eq(profiles.id, a.ownerId));
     return c.json({ ok: true });
   });
 
@@ -599,10 +785,18 @@ export function registerToolRoutes(api: Hono<Env>) {
     const { win, pid } = reportArgs(c);
     const [r, [owner]] = await Promise.all([
       buildReport(a.ownerId, win, pid),
-      db.select({ fullName: profiles.fullName }).from(profiles).where(eq(profiles.id, a.ownerId)),
+      db
+        .select({ fullName: profiles.fullName })
+        .from(profiles)
+        .where(eq(profiles.id, a.ownerId)),
     ]);
-    const scope = pid ? (r.properties.find((p) => p.id === pid)?.name ?? "One property") : "All properties";
-    const slug = r.fy !== null ? r.label.replace(/\W+/g, "-").replace(/-+$/, "") : `${r.from}-to-${r.to}`;
+    const scope = pid
+      ? (r.properties.find((p) => p.id === pid)?.name ?? "One property")
+      : "All properties";
+    const slug =
+      r.fy !== null
+        ? r.label.replace(/\W+/g, "-").replace(/-+$/, "")
+        : `${r.from}-to-${r.to}`;
     const model: ReportModel = {
       kind: "report",
       filename: `pOS-report-${slug}.pdf`,
@@ -638,17 +832,28 @@ export function registerToolRoutes(api: Hono<Env>) {
   api.patch("/automations/:key", roles("owner"), async (c) => {
     const a = actorOf(c);
     const key = c.req.param("key") as FlowKey;
-    if (!Object.hasOwn(FLOWS, key)) return c.json({ error: "Unknown automation." }, 404);
+    if (!Object.hasOwn(FLOWS, key))
+      return c.json({ error: "Unknown automation." }, 404);
     const b = await body(c);
     const cur = await flow(a.ownerId, key);
     const config: Record<string, number> = { ...cur.config };
     if (key === "rent_reminders") {
-      const before = cleanInt((b.config as Record<string, unknown> | undefined)?.daysBefore, 0, 10);
-      const every = cleanInt((b.config as Record<string, unknown> | undefined)?.repeatEvery, 1, 14);
+      const before = cleanInt(
+        (b.config as Record<string, unknown> | undefined)?.daysBefore,
+        0,
+        10,
+      );
+      const every = cleanInt(
+        (b.config as Record<string, unknown> | undefined)?.repeatEvery,
+        1,
+        14,
+      );
       if (before !== null) config.daysBefore = before;
       if (every !== null) config.repeatEvery = every;
     }
-    const given = (b.config && typeof b.config === "object" ? b.config : {}) as Record<string, unknown>;
+    const given = (
+      b.config && typeof b.config === "object" ? b.config : {}
+    ) as Record<string, unknown>;
     if (key === "advance_rent") {
       const ahead = cleanInt(given.maxMonthsAhead, 1, 24);
       if (ahead !== null) config.maxMonthsAhead = ahead;
@@ -668,7 +873,11 @@ export function registerToolRoutes(api: Hono<Env>) {
       if (mode !== null) config.mode = mode;
       const grace = cleanInt(given.graceDays, 0, 60);
       if (grace !== null) config.graceDays = grace;
-      const amount = cleanInt(given.amount, 0, config.mode === 1 ? 100 : 100_000);
+      const amount = cleanInt(
+        given.amount,
+        0,
+        config.mode === 1 ? 100 : 100_000,
+      );
       if (amount !== null) config.amount = amount;
       else if (config.mode === 1 && config.amount > 100) config.amount = 2; // switched to percent from a big flat fee
       const cap = cleanInt(given.cap, 0, 1_000_000);
@@ -694,7 +903,8 @@ export function registerToolRoutes(api: Hono<Env>) {
       .innerJoin(tenancies, eq(charges.tenancyId, tenancies.id))
       .where(eq(charges.id, id));
     const ws = await loadWorkspace(a.ownerId);
-    if (!row || !ws.tenancyRows.some((t) => t.id === row.tenancyId)) return c.json({ error: "Charge not found." }, 404);
+    if (!row || !ws.tenancyRows.some((t) => t.id === row.tenancyId))
+      return c.json({ error: "Charge not found." }, 404);
     await logActivity(a.id, "remind", "charge", id);
     return c.json({ ok: true });
   });

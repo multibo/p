@@ -43,7 +43,13 @@ export function periodRange(
   if (!/^\d{4}$/.test(value)) return null;
   const y = Number(value);
   if (y < 2000 || y > 2100) return null;
-  if (period === "year") return { from: `${y}-01`, to: `${y}-12`, label: String(y), slug: String(y) };
+  if (period === "year")
+    return {
+      from: `${y}-01`,
+      to: `${y}-12`,
+      label: String(y),
+      slug: String(y),
+    };
   return {
     from: `${y}-04`,
     to: `${y + 1}-03`,
@@ -53,11 +59,15 @@ export function periodRange(
 }
 
 /** Financial years (by starting year) that have a month in `months`, newest first. */
-export const fysOf = (months: string[]) => [...new Set(months.map(fyOf))].sort((a, b) => b - a);
+export const fysOf = (months: string[]) =>
+  [...new Set(months.map(fyOf))].sort((a, b) => b - a);
 
 /** Pure: the month lines and totals of a statement from ledger rows. */
 function statementLines(
-  rows: Pick<LedgerRow, "month" | "amount" | "extra" | "fees" | "rentPart" | "paid" | "balance">[],
+  rows: Pick<
+    LedgerRow,
+    "month" | "amount" | "extra" | "fees" | "rentPart" | "paid" | "balance"
+  >[],
   from: string,
   to: string,
 ) {
@@ -65,7 +75,10 @@ function statementLines(
     .filter((r) => r.month >= from && r.month <= to)
     .sort((a, b) => a.month.localeCompare(b.month))
     .map((r) => {
-      const rent = Math.max(0, r.rentPart ?? r.amount - r.extra - (r.fees ?? 0));
+      const rent = Math.max(
+        0,
+        r.rentPart ?? r.amount - r.extra - (r.fees ?? 0),
+      );
       return {
         month: r.month,
         rent,
@@ -102,20 +115,36 @@ export async function buildStatement(
   const p = u ? ws.props.find((x) => x.id === u.propertyId) : undefined;
   const t = ws.tenantRows.find((x) => x.id === tn.tenantId);
   const lines = statementLines(rows, range.from, range.to);
-  const inPeriod = rows.filter((r) => r.month >= range.from && r.month <= range.to);
+  const inPeriod = rows.filter(
+    (r) => r.month >= range.from && r.month <= range.to,
+  );
   const pays = inPeriod.flatMap((r) =>
-    r.payments.filter((x) => x.status === "confirmed").map((x) => ({ ...x, month: r.month })),
+    r.payments
+      .filter((x) => x.status === "confirmed")
+      .map((x) => ({ ...x, month: r.month })),
   );
   const paymentIds = pays.map((x) => x.id);
-  const batchIds = [...new Set(pays.map((x) => x.batchId).filter((x): x is number => x != null))];
+  const batchIds = [
+    ...new Set(
+      pays.map((x) => x.batchId).filter((x): x is number => x != null),
+    ),
+  ];
   const docs = paymentIds.length
     ? await db
         .select({ number: documents.number, paymentId: documents.paymentId })
         .from(documents)
-        .where(and(eq(documents.kind, "receipt"), inArray(documents.paymentId, paymentIds)))
+        .where(
+          and(
+            eq(documents.kind, "receipt"),
+            inArray(documents.paymentId, paymentIds),
+          ),
+        )
     : [];
   const batches = batchIds.length
-    ? await db.select().from(paymentBatches).where(inArray(paymentBatches.id, batchIds))
+    ? await db
+        .select()
+        .from(paymentBatches)
+        .where(inArray(paymentBatches.id, batchIds))
     : [];
   // Receipts of multi-month payments hang off the batch's first month, which may be outside this period.
   const batchDocs = batchIds.length
@@ -126,7 +155,10 @@ export async function buildStatement(
     : [];
   const out: StatementModel["payments"] = [];
   const seenBatch = new Set<number>();
-  for (const x of pays.sort((a, b) => a.paidOn.localeCompare(b.paidOn) || a.month.localeCompare(b.month))) {
+  for (const x of pays.sort(
+    (a, b) =>
+      a.paidOn.localeCompare(b.paidOn) || a.month.localeCompare(b.month),
+  )) {
     if (x.batchId != null) {
       if (seenBatch.has(x.batchId)) continue;
       seenBatch.add(x.batchId);

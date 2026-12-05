@@ -1,7 +1,7 @@
 /*
  * Smart insights: what pOS notices in the rent ledger that the owner would otherwise have to work out. Pure functions
  * over ledger rows, shared by the app (src/lib/smart/insights.ts: owner Home, offline from the cached ledger) and the
- * Worker (worker/server/domain/insights.ts: the daily cycle's cache and push alerts, GET /api/insights). No DOM, no
+ * server (worker/server/domain/insights.ts: the daily cycle's cache and push alerts, GET /api/insights). No DOM, no
  * storage, no imports from src/ or worker/, so both bundles can use it and it is unit-tested on its own.
  *
  *   forecast   How much of this month's rent is likely to come in, from how each tenant paid in earlier months.
@@ -14,7 +14,7 @@
  * Titles and texts are English dictionary keys with `{placeholders}` (src/lib/i18n.ts), filled by the screen.
  */
 
-/** The ledger fields insights read. The app's `LedgerRow` and the Worker's `loadLedger` rows both fit. */
+/** The ledger fields insights read. The app's `LedgerRow` and the server's `loadLedger` rows both fit. */
 export interface InsightPayment {
   amount: number;
   status: string;
@@ -37,7 +37,8 @@ export interface InsightRow {
   payments: InsightPayment[];
 }
 
-export type InsightKind = "forecast" | "allPaid" | "dueSoon" | "late" | "pace" | "partial";
+export type InsightKind =
+  "forecast" | "allPaid" | "dueSoon" | "late" | "pace" | "partial";
 export type Vars = Record<string, string | number>;
 
 export interface Insight<R extends InsightRow = InsightRow> {
@@ -62,7 +63,8 @@ export const rupees = (n: number) => `₹${inr.format(n ?? 0)}`;
 export const firstName = (n: string) => (n || "").split(/[\s&]/)[0];
 
 const DAY = 86_400_000;
-export const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY);
+export const daysBetween = (from: string, to: string) =>
+  Math.round((Date.parse(to) - Date.parse(from)) / DAY);
 
 /** YYYY-MM of the month before `m`. */
 export function prevMonth(m: string) {
@@ -70,7 +72,8 @@ export function prevMonth(m: string) {
   return mm === 1 ? `${y - 1}-12` : `${y}-${String(mm - 1).padStart(2, "0")}`;
 }
 
-const confirmed = (r: InsightRow) => r.payments.filter((p) => p.status === "confirmed");
+const confirmed = (r: InsightRow) =>
+  r.payments.filter((p) => p.status === "confirmed");
 
 /** Days after the due date the month was fully paid (negative = early), or how late it is now if still open. */
 export function daysLate(r: InsightRow, today: string): number | null {
@@ -96,7 +99,12 @@ export interface History {
 }
 
 /** How a tenant paid over the (up to) six months before `month`. */
-export function tenantHistory(rows: InsightRow[], tenancyId: number, month: string, today: string): History {
+export function tenantHistory(
+  rows: InsightRow[],
+  tenancyId: number,
+  month: string,
+  today: string,
+): History {
   const past = rows
     .filter((r) => r.tenancyId === tenancyId && r.month < month && r.amount > 0)
     .sort((a, b) => b.month.localeCompare(a.month))
@@ -112,7 +120,8 @@ export function tenantHistory(rows: InsightRow[], tenancyId: number, month: stri
       late++;
       lateDays += d;
     }
-    for (const p of confirmed(r)) if (p.paidOn) days.push(Number(p.paidOn.slice(8, 10)));
+    for (const p of confirmed(r))
+      if (p.paidOn) days.push(Number(p.paidOn.slice(8, 10)));
   }
   days.sort((a, b) => a - b);
   return {
@@ -133,11 +142,19 @@ function likelihood(h: History) {
 
 /** "5th", "22nd", for the usual pay day. */
 export function ordinal(n: number) {
-  const s = n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
+  const s =
+    n % 100 >= 11 && n % 100 <= 13
+      ? "th"
+      : (["th", "st", "nd", "rd"][n % 10] ?? "th");
   return `${n}${s}`;
 }
 
-export function buildInsights<R extends InsightRow>(rows: R[], month: string, today: string, limit = 4): Insight<R>[] {
+export function buildInsights<R extends InsightRow>(
+  rows: R[],
+  month: string,
+  today: string,
+  limit = 4,
+): Insight<R>[] {
   const now = rows.filter((r) => r.month === month && r.amount > 0);
   if (!now.length) return [];
   const out: Insight<R>[] = [];
@@ -146,7 +163,11 @@ export function buildInsights<R extends InsightRow>(rows: R[], month: string, to
   const histories = new Map<number, History>();
   const hist = (r: R) => {
     let h = histories.get(r.tenancyId);
-    if (!h) histories.set(r.tenancyId, (h = tenantHistory(rows, r.tenancyId, month, today)));
+    if (!h)
+      histories.set(
+        r.tenancyId,
+        (h = tenantHistory(rows, r.tenancyId, month, today)),
+      );
     return h;
   };
 
@@ -169,7 +190,9 @@ export function buildInsights<R extends InsightRow>(rows: R[], month: string, to
             ? "{name}'s rent is due tomorrow"
             : "{name}'s rent is due in {n} days"
         : "{n} rents due in the next 3 days",
-      titleVars: one ? { name: firstName(one.r.tenantName), n: one.d } : { n: soon.length },
+      titleVars: one
+        ? { name: firstName(one.r.tenantName), n: one.d }
+        : { n: soon.length },
       text: usual
         ? "{amount} due. They usually pay around the {day}. A friendly heads-up now means fewer late payments."
         : "{amount} due. A friendly heads-up before the due date means fewer late payments.",
@@ -244,7 +267,10 @@ export function buildInsights<R extends InsightRow>(rows: R[], month: string, to
     out.push({
       id: `partial:${month}`,
       kind: "partial",
-      title: partial.length === 1 ? "{name} paid only part of the rent" : "{n} tenants paid only part of the rent",
+      title:
+        partial.length === 1
+          ? "{name} paid only part of the rent"
+          : "{n} tenants paid only part of the rent",
       titleVars: { name: firstName(partial[0].tenantName), n: partial.length },
       text: "{amount} is still open on part-paid rent this month.",
       textVars: { amount: rupees(partial.reduce((s, r) => s + r.balance, 0)) },
@@ -277,7 +303,10 @@ export function buildInsights<R extends InsightRow>(rows: R[], month: string, to
       out.push({
         id: `pace:${month}`,
         kind: "pace",
-        title: diff > 0 ? "Collections are ahead of last month" : "Collections are behind last month",
+        title:
+          diff > 0
+            ? "Collections are ahead of last month"
+            : "Collections are behind last month",
         text:
           diff > 0
             ? "{pts}% more of the rent is in than at this point last month."
@@ -307,9 +336,16 @@ export interface InsightAlert<R extends InsightRow = InsightRow> {
   body: string;
 }
 
-export function insightAlerts<R extends InsightRow>(rows: R[], month: string, today: string): InsightAlert<R>[] {
+export function insightAlerts<R extends InsightRow>(
+  rows: R[],
+  month: string,
+  today: string,
+): InsightAlert<R>[] {
   const out: InsightAlert<R>[] = [];
-  const now = rows.filter((r) => r.month === month && r.amount > 0 && r.balance > 0 && r.pending === 0);
+  const now = rows.filter(
+    (r) =>
+      r.month === month && r.amount > 0 && r.balance > 0 && r.pending === 0,
+  );
   for (const r of now) {
     const d = daysBetween(today, r.dueDate);
     const name = firstName(r.tenantName) || "A tenant";

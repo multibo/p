@@ -1,9 +1,24 @@
 import { useState } from "react";
 import { api, ApiError, invalidate, useApi } from "../../lib/api";
 import { dateLabel, ordinal, rupees } from "../../lib/format";
-import { LEASE_STATE, TERM_REASON, leaseStatusText, termLine } from "../../lib/lease";
+import {
+  LEASE_STATE,
+  TERM_REASON,
+  leaseStatusText,
+  termLine,
+} from "../../lib/lease";
 import type { LeaseResponse } from "../../lib/types";
-import { Field, FormError, Row, Section, Segmented, Sheet, Skeleton, Spinner, useToast } from "../../components/kit";
+import {
+  Field,
+  FormError,
+  Row,
+  Section,
+  Segmented,
+  Sheet,
+  Skeleton,
+  Spinner,
+  useToast,
+} from "../../components/kit";
 import { I } from "../../components/icons";
 import { refreshRent } from "./ChargeSheet";
 import { useT } from "../../lib/i18n";
@@ -60,12 +75,17 @@ export function LeaseSection({
     if (!cancelling) return setCancelling(true);
     setBusy(true);
     try {
-      await api(`/api/tenancies/${tenancyId}/move-out/cancel`, { method: "POST" });
+      await api(`/api/tenancies/${tenancyId}/move-out/cancel`, {
+        method: "POST",
+      });
       refreshRent();
       invalidate(`/api/tenants/${tenantId}`, key, "/api/workspace");
       toast(`${first} is staying on`);
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : "Couldn't cancel the move-out.", "alert");
+      toast(
+        e instanceof ApiError ? e.message : "Couldn't cancel the move-out.",
+        "alert",
+      );
     } finally {
       setBusy(false);
       setCancelling(false);
@@ -75,9 +95,15 @@ export function LeaseSection({
   return (
     <Section
       title="Lease"
-      action={tn.status === "active" ? <button onClick={() => setRenewing(true)}>{tx("Renew")}</button> : undefined}
+      action={
+        tn.status === "active" ? (
+          <button onClick={() => setRenewing(true)}>{tx("Renew")}</button>
+        ) : undefined
+      }
     >
-      <div className={`banner ${tn.state === "holdover" ? "" : tn.state === "ending" ? "orange" : "blue"}`}>
+      <div
+        className={`banner ${tn.state === "holdover" ? "" : tn.state === "ending" ? "orange" : "blue"}`}
+      >
         {tn.state === "holdover" ? <I.alert /> : <I.key />}
         <div className="grow">
           <b>
@@ -96,8 +122,18 @@ export function LeaseSection({
             <I.calendar /> {tx("Renew or revise rent")}
           </button>
           {tn.moveOutDate ? (
-            <button className="btn gray md" onClick={cancelMoveOut} disabled={busy}>
-              {busy ? <Spinner /> : cancelling ? tx("Tap again to confirm") : tx("Cancel move-out")}
+            <button
+              className="btn gray md"
+              onClick={cancelMoveOut}
+              disabled={busy}
+            >
+              {busy ? (
+                <Spinner />
+              ) : cancelling ? (
+                tx("Tap again to confirm")
+              ) : (
+                tx("Cancel move-out")
+              )}
             </button>
           ) : null}
         </div>
@@ -113,7 +149,9 @@ export function LeaseSection({
               settlement
                 ? settlement.status === "final"
                   ? `${settlement.number} · ${settlement.refundAmount < 0 ? `${rupees(-settlement.refundAmount)} owed by tenant` : `refund ${rupees(settlement.refundAmount)}${settlement.refundStatus === "paid" ? " · paid" : " · pending"}`}`
-                  : tx("Draft · refund {amount}", { amount: rupees(settlement.refundAmount) })
+                  : tx("Draft · refund {amount}", {
+                      amount: rupees(settlement.refundAmount),
+                    })
                 : tx("Work out the deposit refund")
             }
             chevron
@@ -130,7 +168,9 @@ export function LeaseSection({
             title={
               <span className="hstack" style={{ gap: 8 }}>
                 {TERM_REASON[t.reason]}
-                {i === 0 && !showAll && <span className="pill blue">{tx("Current")}</span>}
+                {i === 0 && !showAll && (
+                  <span className="pill blue">{tx("Current")}</span>
+                )}
               </span>
             }
             sub={`${termLine(t)}${t.note ? ` · ${t.note}` : ""}`}
@@ -139,8 +179,13 @@ export function LeaseSection({
         ))}
       </div>
       {history.length > 3 && (
-        <button className="btn plain sm mt8" onClick={() => setShowAll((v) => !v)}>
-          {showAll ? tx("Show less") : tx("Show all {n}", { n: history.length })}
+        <button
+          className="btn plain sm mt8"
+          onClick={() => setShowAll((v) => !v)}
+        >
+          {showAll
+            ? tx("Show less")
+            : tx("Show all {n}", { n: history.length })}
         </button>
       )}
 
@@ -186,12 +231,22 @@ function RenewSheet({
   );
 }
 
-function RenewForm({ lease, onClose, onDone }: { lease: LeaseResponse; onClose: () => void; onDone: () => void }) {
+function RenewForm({
+  lease,
+  onClose,
+  onDone,
+}: {
+  lease: LeaseResponse;
+  onClose: () => void;
+  onDone: () => void;
+}) {
   const tx = useT();
   const toast = useToast();
   const tn = lease.tenancy;
   const [kind, setKind] = useState<"renewal" | "revision">("renewal");
-  const [from, setFrom] = useState(lease.renewal?.effectiveFrom ?? tn.startDate);
+  const [from, setFrom] = useState(
+    lease.renewal?.effectiveFrom ?? tn.startDate,
+  );
   const [end, setEnd] = useState(lease.renewal?.endDate ?? "");
   const [rent, setRent] = useState(String(tn.rent));
   const [note, setNote] = useState("");
@@ -203,19 +258,23 @@ function RenewForm({ lease, onClose, onDone }: { lease: LeaseResponse; onClose: 
   async function save() {
     if (!rentN || rentN < 1) return setErr("Enter the monthly rent.");
     if (!from) return setErr("Enter the date the new terms start.");
-    if (kind === "renewal" && !end) return setErr("Choose when the renewed lease ends.");
+    if (kind === "renewal" && !end)
+      return setErr("Choose when the renewed lease ends.");
     setBusy(true);
     setErr("");
     try {
-      const r = await api<{ repriced: number }>(`/api/tenancies/${tn.id}/renew`, {
-        body: {
-          kind,
-          effectiveFrom: from,
-          rent: rentN,
-          ...(kind === "renewal" ? { endDate: end } : {}),
-          note: note.trim(),
+      const r = await api<{ repriced: number }>(
+        `/api/tenancies/${tn.id}/renew`,
+        {
+          body: {
+            kind,
+            effectiveFrom: from,
+            rent: rentN,
+            ...(kind === "renewal" ? { endDate: end } : {}),
+            note: note.trim(),
+          },
         },
-      });
+      );
       onDone();
       toast(
         kind === "renewal"
@@ -224,7 +283,9 @@ function RenewForm({ lease, onClose, onDone }: { lease: LeaseResponse; onClose: 
       );
       onClose();
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "Couldn't save the new terms.");
+      setErr(
+        e instanceof ApiError ? e.message : "Couldn't save the new terms.",
+      );
     } finally {
       setBusy(false);
     }
@@ -250,7 +311,9 @@ function RenewForm({ lease, onClose, onDone }: { lease: LeaseResponse; onClose: 
         title={`${tn.unitLabel} · ${tn.tenantName}`}
         footer={
           kind === "renewal"
-            ? tx("A renewal adds a new term to the lease history. Months already paid or claimed keep their amount.")
+            ? tx(
+                "A renewal adds a new term to the lease history. Months already paid or claimed keep their amount.",
+              )
             : tx(
                 "A revision changes the rent from a date without changing when the lease ends. Paid months are never changed.",
               )
@@ -258,17 +321,41 @@ function RenewForm({ lease, onClose, onDone }: { lease: LeaseResponse; onClose: 
       >
         <div className="list">
           <Field
-            label={kind === "renewal" ? tx("New term starts") : tx("New rent from")}
+            label={
+              kind === "renewal" ? tx("New term starts") : tx("New rent from")
+            }
             type="date"
             value={from}
             onChange={setFrom}
           />
-          {kind === "renewal" && <Field label="Lease ends" type="date" value={end} onChange={setEnd} />}
-          <Field label="Monthly rent" value={rent} onChange={setRent} inputMode="numeric" prefix="₹" />
-          <Field label="Note" value={note} onChange={setNote} placeholder="Optional" maxLength={200} />
+          {kind === "renewal" && (
+            <Field
+              label="Lease ends"
+              type="date"
+              value={end}
+              onChange={setEnd}
+            />
+          )}
+          <Field
+            label="Monthly rent"
+            value={rent}
+            onChange={setRent}
+            inputMode="numeric"
+            prefix="₹"
+          />
+          <Field
+            label="Note"
+            value={note}
+            onChange={setNote}
+            placeholder="Optional"
+            maxLength={200}
+          />
         </div>
         {kind === "renewal" && from && (
-          <div className="chips mt8" style={{ margin: "8px 0 0", padding: "2px 0 4px" }}>
+          <div
+            className="chips mt8"
+            style={{ margin: "8px 0 0", padding: "2px 0 4px" }}
+          >
             {[11, 12, 24].map((m) => (
               <button
                 key={m}
@@ -282,11 +369,20 @@ function RenewForm({ lease, onClose, onDone }: { lease: LeaseResponse; onClose: 
             ))}
           </div>
         )}
-        <div className="chips" style={{ margin: "4px 0 0", padding: "2px 0 4px" }}>
+        <div
+          className="chips"
+          style={{ margin: "4px 0 0", padding: "2px 0 4px" }}
+        >
           {[5, 8, 10].map((p) => {
             const v = String(Math.round((tn.rent * (100 + p)) / 100 / 50) * 50);
             return (
-              <button key={p} type="button" className="chip" aria-pressed={rent === v} onClick={() => setRent(v)}>
+              <button
+                key={p}
+                type="button"
+                className="chip"
+                aria-pressed={rent === v}
+                onClick={() => setRent(v)}
+              >
                 +{p}% · {rupees(Number(v))}
               </button>
             );
@@ -303,7 +399,13 @@ function RenewForm({ lease, onClose, onDone }: { lease: LeaseResponse; onClose: 
         )}
         <FormError text={err} />
         <button className="btn mt12" onClick={save} disabled={busy}>
-          {busy ? <Spinner /> : kind === "renewal" ? tx("Renew lease") : tx("Save new rent")}
+          {busy ? (
+            <Spinner />
+          ) : kind === "renewal" ? (
+            tx("Renew lease")
+          ) : (
+            tx("Save new rent")
+          )}
         </button>
       </Section>
     </>

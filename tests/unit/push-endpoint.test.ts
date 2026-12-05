@@ -1,4 +1,4 @@
-/** Push subscription endpoints are URLs the Worker later POSTs to, so only real push services are accepted. */
+/** Push subscription endpoints are URLs the server later POSTs to, so only real push services are accepted. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isPushEndpoint } from "../../worker/server/core/webpush.ts";

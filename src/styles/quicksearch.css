@@ -241,7 +241,8 @@
     animation: qs-up 0.32s var(--spring);
   }
   .qs-bar {
-    padding: calc(var(--safe-t) + 8px) calc(var(--safe-r) + 12px) 10px calc(var(--safe-l) + 12px);
+    padding: calc(var(--safe-t) + 8px) calc(var(--safe-r) + 12px) 10px
+      calc(var(--safe-l) + 12px);
     background: var(--bg-sheet);
   }
   .qs-field {
@@ -250,7 +251,8 @@
   }
   .qs-list {
     flex: 1;
-    padding: 6px calc(var(--safe-r) + 10px) calc(var(--safe-b) + 16px) calc(var(--safe-l) + 10px);
+    padding: 6px calc(var(--safe-r) + 10px) calc(var(--safe-b) + 16px)
+      calc(var(--safe-l) + 10px);
     -webkit-overflow-scrolling: touch;
   }
   .qs-item {
@@ -265,7 +267,9 @@
     border-top-left-radius: 16px;
     border-top-right-radius: 16px;
   }
-  .qs-list > [role="presentation"]:has(+ [role="presentation"] > .qs-group) > .qs-item,
+  .qs-list
+    > [role="presentation"]:has(+ [role="presentation"] > .qs-group)
+    > .qs-item,
   .qs-list > [role="presentation"]:last-of-type > .qs-item {
     border-bottom-left-radius: 16px;
     border-bottom-right-radius: 16px;

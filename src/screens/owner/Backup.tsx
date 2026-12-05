@@ -1,10 +1,23 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, ApiError, invalidate, useApi } from "../../lib/api";
-import { buildCsv, EXPORTS, saveText, type BackupDoc, type ExportKind } from "../../lib/share/export";
+import {
+  buildCsv,
+  EXPORTS,
+  saveText,
+  type BackupDoc,
+  type ExportKind,
+} from "../../lib/share/export";
 import type { BackupStatus } from "../../lib/backupStatus";
 import { dateLabel, relTime } from "../../lib/format";
-import { Page, Row, Section, Sheet, Spinner, useToast } from "../../components/kit";
+import {
+  Page,
+  Row,
+  Section,
+  Sheet,
+  Spinner,
+  useToast,
+} from "../../components/kit";
 import { I } from "../../components/icons";
 import { useT } from "../../lib/i18n";
 
@@ -18,8 +31,11 @@ import { useT } from "../../lib/i18n";
  */
 
 /** Reads a file the owner picked. Returns the backup, or a message saying why it can't be used. */
-async function readBackupFile(file: File): Promise<{ doc: BackupDoc } | { error: string }> {
-  if (file.size > 15 * 1024 * 1024) return { error: "This file is too large to be a pOS backup." };
+async function readBackupFile(
+  file: File,
+): Promise<{ doc: BackupDoc } | { error: string }> {
+  if (file.size > 15 * 1024 * 1024)
+    return { error: "This file is too large to be a pOS backup." };
   let doc: unknown;
   try {
     doc = JSON.parse(await file.text());
@@ -27,8 +43,13 @@ async function readBackupFile(file: File): Promise<{ doc: BackupDoc } | { error:
     return { error: "This file isn't a pOS backup." };
   }
   const d = doc as Partial<BackupDoc> | null;
-  if (!d || d.app !== "pOS" || !Array.isArray(d.properties)) return { error: "This file isn't a pOS backup." };
-  if (d.version !== 1) return { error: "This backup was made by a newer version of pOS. Update the app first." };
+  if (!d || d.app !== "pOS" || !Array.isArray(d.properties))
+    return { error: "This file isn't a pOS backup." };
+  if (d.version !== 1)
+    return {
+      error:
+        "This backup was made by a newer version of pOS. Update the app first.",
+    };
   return { doc: d as BackupDoc };
 }
 
@@ -39,7 +60,9 @@ export default function Backup() {
   const status = useApi<BackupStatus>("/api/backup/status");
   const [doc, setDoc] = useState<BackupDoc | null>(null);
   const [busy, setBusy] = useState<"" | "backup" | "restore" | ExportKind>("");
-  const [picked, setPicked] = useState<{ name: string; doc: BackupDoc } | null>(null);
+  const [picked, setPicked] = useState<{ name: string; doc: BackupDoc } | null>(
+    null,
+  );
   const file = useRef<HTMLInputElement>(null);
 
   async function load(): Promise<BackupDoc> {
@@ -54,7 +77,11 @@ export default function Backup() {
     try {
       const d = await load();
       if (what === "backup") {
-        await saveText(JSON.stringify(d, null, 1), `pOS-backup-${d.exportedOn}.json`, "application/json");
+        await saveText(
+          JSON.stringify(d, null, 1),
+          `pOS-backup-${d.exportedOn}.json`,
+          "application/json",
+        );
         invalidate("/api/backup/status");
         toast("Backup downloaded");
       } else {
@@ -63,7 +90,12 @@ export default function Backup() {
         if (r === "downloaded") toast("CSV downloaded");
       }
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : "Couldn't prepare the file. Try again.", "alert");
+      toast(
+        e instanceof ApiError
+          ? e.message
+          : "Couldn't prepare the file. Try again.",
+        "alert",
+      );
     } finally {
       setBusy("");
     }
@@ -88,7 +120,12 @@ export default function Backup() {
       toast("Backup restored");
       nav("/", { replace: true });
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : "Couldn't restore the backup. Try again.", "alert");
+      toast(
+        e instanceof ApiError
+          ? e.message
+          : "Couldn't restore the backup. Try again.",
+        "alert",
+      );
     } finally {
       setBusy("");
     }
@@ -114,13 +151,16 @@ export default function Backup() {
         title="Backup"
         footer={
           doc
-            ? t("Last read {date}: {n} properties, {n2} tenants, {n3} payments, {n4} expenses.", {
-                date: dateLabel(doc.exportedOn, true),
-                n: doc.properties.length,
-                n2: doc.tenants.length,
-                n3: doc.payments.length,
-                n4: doc.expenses.length,
-              })
+            ? t(
+                "Last read {date}: {n} properties, {n2} tenants, {n3} payments, {n4} expenses.",
+                {
+                  date: dateLabel(doc.exportedOn, true),
+                  n: doc.properties.length,
+                  n2: doc.tenants.length,
+                  n3: doc.payments.length,
+                  n4: doc.expenses.length,
+                },
+              )
             : t(
                 "One file with everything in your account: properties, tenants, leases, rent, payments, receipts, expenses, requests, meter readings and settlements. It doesn't include passwords or photos.",
               )
@@ -133,11 +173,19 @@ export default function Backup() {
             title="Download full backup"
             sub={
               s?.lastBackupAt
-                ? t("Last downloaded {when}", { when: t(relTime(s.lastBackupAt)) })
+                ? t("Last downloaded {when}", {
+                    when: t(relTime(s.lastBackupAt)),
+                  })
                 : t("JSON file · keep it somewhere private")
             }
             onClick={() => !busy && run("backup")}
-            end={busy === "backup" ? <Spinner size={18} /> : <I.chevR className="chev" />}
+            end={
+              busy === "backup" ? (
+                <Spinner size={18} />
+              ) : (
+                <I.chevR className="chev" />
+              )
+            }
           />
         </div>
       </Section>
@@ -159,9 +207,21 @@ export default function Backup() {
             icon="restore"
             iconBg={s?.canRestore ? "var(--orange)" : "var(--label-3)"}
             title="Restore from a backup file"
-            sub={s?.canRestore ? "Choose a pOS backup (.json)" : "Available in an empty account"}
-            onClick={s?.canRestore && !busy ? () => file.current?.click() : undefined}
-            end={busy === "restore" ? <Spinner size={18} /> : s?.canRestore ? <I.chevR className="chev" /> : undefined}
+            sub={
+              s?.canRestore
+                ? "Choose a pOS backup (.json)"
+                : "Available in an empty account"
+            }
+            onClick={
+              s?.canRestore && !busy ? () => file.current?.click() : undefined
+            }
+            end={
+              busy === "restore" ? (
+                <Spinner size={18} />
+              ) : s?.canRestore ? (
+                <I.chevR className="chev" />
+              ) : undefined
+            }
           />
         </div>
         <input
@@ -186,9 +246,19 @@ export default function Backup() {
               icon="share"
               iconBg="var(--green)"
               title={x.title}
-              sub={doc ? t("{n} rows · {sub}", { n: x.count(doc), sub: x.sub }) : x.sub}
+              sub={
+                doc
+                  ? t("{n} rows · {sub}", { n: x.count(doc), sub: x.sub })
+                  : x.sub
+              }
               onClick={() => !busy && run(x.kind)}
-              end={busy === x.kind ? <Spinner size={18} /> : <I.chevR className="chev" />}
+              end={
+                busy === x.kind ? (
+                  <Spinner size={18} />
+                ) : (
+                  <I.chevR className="chev" />
+                )
+              }
             />
           ))}
         </div>
@@ -219,11 +289,15 @@ export default function Backup() {
         {p && (
           <>
             <Section
-              title={t("Backup from {date}", { date: dateLabel(p.exportedOn, true) })}
+              title={t("Backup from {date}", {
+                date: dateLabel(p.exportedOn, true),
+              })}
               footer={t("File: {name}", { name: picked.name })}
             >
               <div className="list">
-                {p.owner?.fullName && <Row title="Owner" value={p.owner.fullName} />}
+                {p.owner?.fullName && (
+                  <Row title="Owner" value={p.owner.fullName} />
+                )}
                 {summary.map(([label, n]) => (
                   <Row key={label} title={label} value={String(n)} />
                 ))}

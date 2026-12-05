@@ -1,8 +1,9 @@
 /* Devanagari: Inter has no Hindi glyphs, so name the system fonts that do before the generic fallback. */
 html:lang(hi) {
   --font:
-    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", Inter, "Noto Sans Devanagari",
-    "Kohinoor Devanagari", "Nirmala UI", system-ui, sans-serif;
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", Inter,
+    "Noto Sans Devanagari", "Kohinoor Devanagari", "Nirmala UI", system-ui,
+    sans-serif;
 }
 
 /* ---------- Display & accessibility (Settings → Display; src/lib/ui/display.ts) ---------- */

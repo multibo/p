@@ -1,21 +1,21 @@
 {
-  // One project for the PWA (src/), the Worker (worker/), shared code, tests and tool configs.
-  // `npm run check` type-checks everything; Vite, Wrangler (esbuild) and Node's type stripping do the compiling.
   "compilerOptions": {
-    "target": "ES2022",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable", "WebWorker.ImportScripts"],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
+    "verbatimModuleSyntax": false,
     "moduleDetection": "force",
     "jsx": "react-jsx",
-    "types": ["node"],
     "strict": true,
-    "noFallthroughCasesInSwitch": true,
+    "noEmit": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noFallthroughCasesInSwitch": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": ["node", "vite/client", "vite-plugin-pwa/client"]
   },
-  "include": ["src", "worker", "functions", "shared", "tests", "vite.config.ts", "drizzle.d1.config.ts"]
+  "include": ["src", "worker", "shared", "tests", "vite.config.ts", "drizzle/drizzle.config.ts"]
 }

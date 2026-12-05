@@ -34,7 +34,10 @@ export interface ChargeLine {
   /** For GST lines: the rate in percent. */
   rate?: number;
 }
-const createdAt = () => timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().$defaultFn(now);
+const createdAt = () =>
+  timestamp("created_at", { withTimezone: true, mode: "date" })
+    .notNull()
+    .$defaultFn(now);
 
 /* ---------- accounts (built-in email + password auth) ---------- */
 
@@ -50,9 +53,17 @@ export const users = pgTable(
     passwordHash: text("password_hash").notNull(),
     createdAt: createdAt(),
     /** Bumped on password change: every session issued before it is refused. */
-    passwordChangedAt: timestamp("password_changed_at", { withTimezone: true, mode: "date" }).notNull().$defaultFn(now),
+    passwordChangedAt: timestamp("password_changed_at", {
+      withTimezone: true,
+      mode: "date",
+    })
+      .notNull()
+      .$defaultFn(now),
     /** Set whenever a session starts (sign up, sign in, password change or reset). */
-    lastSignInAt: timestamp("last_sign_in_at", { withTimezone: true, mode: "date" }),
+    lastSignInAt: timestamp("last_sign_in_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
   },
   (t) => [uniqueIndex("users_email_uq").on(t.email)],
 );
@@ -66,17 +77,25 @@ export const sessions = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     createdAt: createdAt(),
-    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    expiresAt: timestamp("expires_at", {
+      withTimezone: true,
+      mode: "date",
+    }).notNull(),
     /** Updated at most once an hour, to slide the expiry without writing on every request. */
-    seenAt: timestamp("seen_at", { withTimezone: true, mode: "date" }).notNull().$defaultFn(now),
+    seenAt: timestamp("seen_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .$defaultFn(now),
     userAgent: text("user_agent").notNull().default(""),
-    /** Rough place the session started, from Cloudflare's IP geolocation ("Pune, India"). Empty when unknown. */
+    /** Rough place the session started, from Vercel's IP geolocation headers ("Pune, India"). Empty when unknown. */
     location: text().notNull().default(""),
   },
-  (t) => [index("sessions_user_idx").on(t.userId), index("sessions_expires_idx").on(t.expiresAt)],
+  (t) => [
+    index("sessions_user_idx").on(t.userId),
+    index("sessions_expires_idx").on(t.expiresAt),
+  ],
 );
 
-/** One-time password reset links (owner-issued, emailed, or made with `npm run cf:reset-link`). */
+/** One-time password reset links (owner-issued, emailed, or made with `npm run reset-link`). */
 export const passwordResets = pgTable(
   "password_resets",
   {
@@ -84,7 +103,10 @@ export const passwordResets = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    expiresAt: timestamp("expires_at", {
+      withTimezone: true,
+      mode: "date",
+    }).notNull(),
     usedAt: timestamp("used_at", { withTimezone: true, mode: "date" }),
     createdAt: createdAt(),
   },
@@ -116,7 +138,10 @@ export const profiles = pgTable(
   },
   (t) => [
     index("profiles_owner_idx").on(t.ownerId),
-    check("profiles_role_check", sql`${t.role} in ('owner', 'staff', 'tenant')`),
+    check(
+      "profiles_role_check",
+      sql`${t.role} in ('owner', 'staff', 'tenant')`,
+    ),
   ],
 );
 
@@ -149,7 +174,10 @@ export const units = pgTable(
     /** Suggested rent for a new tenancy. Optional, so 0 is allowed (the default); the tenancy's own rent must be > 0. */
     baseRent: integer("base_rent").notNull().default(0),
   },
-  (t) => [index("units_property_idx").on(t.propertyId), check("units_base_rent_check", sql`${t.baseRent} >= 0`)],
+  (t) => [
+    index("units_property_idx").on(t.propertyId),
+    check("units_base_rent_check", sql`${t.baseRent} >= 0`),
+  ],
 );
 
 /** Tenant records. `userId` is set once the tenant claims an invite and signs in. */
@@ -210,7 +238,9 @@ export const tenancies = pgTable(
      */
     escalationType: text("escalation_type").notNull().default("none"), // none | percent | fixed
     escalationValue: integer("escalation_value").notNull().default(0),
-    escalationEveryMonths: integer("escalation_every_months").notNull().default(12),
+    escalationEveryMonths: integer("escalation_every_months")
+      .notNull()
+      .default(12),
     escalationRound: integer("escalation_round").notNull().default(1),
     nextEscalationDate: text("next_escalation_date"),
     /** Lock-in: the tenant agreed not to leave before this many months (0 = none). */
@@ -229,10 +259,22 @@ export const tenancies = pgTable(
     check("tenancies_rent_check", sql`${t.rent} > 0`),
     // The API accepts due days 1 to 28 (cleanInt(dueDay, 1, 28)), so every month has the day.
     check("tenancies_due_day_check", sql`${t.dueDay} between 1 and 28`),
-    check("tenancies_escalation_type_check", sql`${t.escalationType} in ('none', 'percent', 'fixed')`),
-    check("tenancies_escalation_value_check", sql`${t.escalationValue} between 0 and 1000000`),
-    check("tenancies_escalation_every_check", sql`${t.escalationEveryMonths} between 1 and 60`),
-    check("tenancies_escalation_round_check", sql`${t.escalationRound} in (1, 10, 50, 100)`),
+    check(
+      "tenancies_escalation_type_check",
+      sql`${t.escalationType} in ('none', 'percent', 'fixed')`,
+    ),
+    check(
+      "tenancies_escalation_value_check",
+      sql`${t.escalationValue} between 0 and 1000000`,
+    ),
+    check(
+      "tenancies_escalation_every_check",
+      sql`${t.escalationEveryMonths} between 1 and 60`,
+    ),
+    check(
+      "tenancies_escalation_round_check",
+      sql`${t.escalationRound} in (1, 10, 50, 100)`,
+    ),
     check("tenancies_lock_in_check", sql`${t.lockInMonths} between 0 and 120`),
     check("tenancies_notice_check", sql`${t.noticeDays} between 0 and 365`),
     check("tenancies_gst_check", sql`${t.rentGstRate} between 0 and 28`),
@@ -247,18 +289,28 @@ export const invites = pgTable(
       .notNull()
       .references(() => profiles.id),
     role: text().notNull(), // staff | tenant
-    unitId: integer("unit_id").references(() => units.id, { onDelete: "set null" }),
-    tenantId: integer("tenant_id").references(() => tenants.id, { onDelete: "cascade" }),
+    unitId: integer("unit_id").references(() => units.id, {
+      onDelete: "set null",
+    }),
+    tenantId: integer("tenant_id").references(() => tenants.id, {
+      onDelete: "cascade",
+    }),
     name: text().notNull().default(""),
     token: text().notNull(),
     pinHash: text("pin_hash").notNull(),
     attempts: integer().notNull().default(0),
-    expiresAt: timestamp("expires_at", { withTimezone: true, mode: "date" }).notNull(),
+    expiresAt: timestamp("expires_at", {
+      withTimezone: true,
+      mode: "date",
+    }).notNull(),
     claimedBy: text("claimed_by").references(() => profiles.id),
     claimedAt: timestamp("claimed_at", { withTimezone: true, mode: "date" }),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("invites_token_uq").on(t.token), index("invites_owner_idx").on(t.ownerId)],
+  (t) => [
+    uniqueIndex("invites_token_uq").on(t.token),
+    index("invites_owner_idx").on(t.ownerId),
+  ],
 );
 
 /** One charge per tenancy per month (month = 'YYYY-MM'). */
@@ -333,8 +385,14 @@ export const paymentBatches = pgTable(
   (t) => [
     uniqueIndex("payment_batches_owner_key_uq").on(t.ownerId, t.clientKey),
     index("payment_batches_tenancy_idx").on(t.tenancyId),
-    check("payment_batches_status_check", sql`${t.status} in ('pending', 'confirmed', 'rejected', 'void')`),
-    check("payment_batches_method_check", sql`${t.method} in ('upi', 'cash', 'bank', 'cheque')`),
+    check(
+      "payment_batches_status_check",
+      sql`${t.status} in ('pending', 'confirmed', 'rejected', 'void')`,
+    ),
+    check(
+      "payment_batches_method_check",
+      sql`${t.method} in ('upi', 'cash', 'bank', 'cheque')`,
+    ),
     check("payment_batches_amount_check", sql`${t.amount} > 0`),
     check("payment_batches_months_check", sql`${t.months} >= 1`),
   ],
@@ -365,8 +423,14 @@ export const payments = pgTable(
   (t) => [
     index("payments_charge_idx").on(t.chargeId),
     index("payments_batch_idx").on(t.batchId),
-    check("payments_status_check", sql`${t.status} in ('pending', 'confirmed', 'rejected', 'void')`),
-    check("payments_method_check", sql`${t.method} in ('upi', 'cash', 'bank', 'cheque', 'credit')`),
+    check(
+      "payments_status_check",
+      sql`${t.status} in ('pending', 'confirmed', 'rejected', 'void')`,
+    ),
+    check(
+      "payments_method_check",
+      sql`${t.method} in ('upi', 'cash', 'bank', 'cheque', 'credit')`,
+    ),
     check("payments_amount_check", sql`${t.amount} > 0`),
   ],
 );
@@ -387,14 +451,19 @@ export const maintenanceRequests = pgTable(
     assignedTo: text("assigned_to").references(() => profiles.id),
     photoKeys: jsonb("photo_keys").$type<string[]>().notNull().default([]),
     createdAt: createdAt(),
-    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().$defaultFn(now),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .$defaultFn(now),
     /** Set by the offline outbox (idempotent retries). */
     clientKey: text("client_key"),
   },
   (t) => [
     uniqueIndex("maintenance_requests_client_key_uq").on(t.clientKey),
     index("maintenance_requests_unit_idx").on(t.unitId),
-    check("maintenance_requests_status_check", sql`${t.status} in ('open', 'in_progress', 'done')`),
+    check(
+      "maintenance_requests_status_check",
+      sql`${t.status} in ('open', 'in_progress', 'done')`,
+    ),
   ],
 );
 
@@ -436,7 +505,10 @@ export const expenses = pgTable(
     /** Set by the offline outbox (idempotent retries). */
     clientKey: text("client_key"),
     /** The recurring expense that generated this row, and the period it covers (YYYY-MM). */
-    recurringId: integer("recurring_id").references(() => recurringExpenses.id, { onDelete: "set null" }),
+    recurringId: integer("recurring_id").references(
+      () => recurringExpenses.id,
+      { onDelete: "set null" },
+    ),
     period: text(),
   },
   (t) => [
@@ -490,12 +562,14 @@ export const activityLog = pgTable(
   (t) => [index("activity_log_actor_idx").on(t.actorId, t.createdAt)],
 );
 
-/* Meter readings: photo + number (read by Workers AI, confirmed by a person), usage and bill. */
+/* Meter readings: photo + number (read by the AI, confirmed by a person), usage and bill. */
 export const meterReadings = pgTable(
   "meter_readings",
   {
     id: integer().primaryKey().generatedByDefaultAsIdentity(),
-    unitId: integer("unit_id").references(() => units.id, { onDelete: "cascade" }),
+    unitId: integer("unit_id").references(() => units.id, {
+      onDelete: "cascade",
+    }),
     kind: text().notNull().default("electricity"), // electricity | water
     reading: doublePrecision(),
     previous: doublePrecision(),
@@ -510,7 +584,9 @@ export const meterReadings = pgTable(
      * end of the initial migration) add or remove `amount` on the charge in the same statement, so the link
      * and the money can never disagree.
      */
-    chargeId: integer("charge_id").references(() => charges.id, { onDelete: "set null" }),
+    chargeId: integer("charge_id").references(() => charges.id, {
+      onDelete: "set null",
+    }),
     recordedBy: text("recorded_by").references(() => profiles.id),
     recordedByName: text("recorded_by_name").notNull().default(""),
     /** "pending": a staff reading waiting for the owner (never changes a charge); "approved": saved or approved by the owner. */
@@ -526,7 +602,10 @@ export const meterReadings = pgTable(
   (t) => [
     uniqueIndex("meter_readings_client_key_uq").on(t.clientKey),
     index("meter_readings_unit_idx").on(t.unitId, t.kind),
-    check("meter_readings_status_check", sql`${t.status} in ('pending', 'approved')`),
+    check(
+      "meter_readings_status_check",
+      sql`${t.status} in ('pending', 'approved')`,
+    ),
     // Usage is null until a reading has one; a NULL passes a CHECK, so only negative values are refused.
     check("meter_readings_usage_check", sql`${t.usage} >= 0`),
     check("meter_readings_amount_check", sql`${t.amount} >= 0`),
@@ -539,8 +618,12 @@ export const documents = pgTable(
   {
     id: integer().primaryKey().generatedByDefaultAsIdentity(),
     ownerId: text("owner_id").references(() => profiles.id),
-    tenancyId: integer("tenancy_id").references(() => tenancies.id, { onDelete: "cascade" }),
-    paymentId: integer("payment_id").references(() => payments.id, { onDelete: "cascade" }),
+    tenancyId: integer("tenancy_id").references(() => tenancies.id, {
+      onDelete: "cascade",
+    }),
+    paymentId: integer("payment_id").references(() => payments.id, {
+      onDelete: "cascade",
+    }),
     kind: text().notNull(), // receipt | agreement
     number: text().notNull().default(""),
     path: text(),
@@ -603,7 +686,9 @@ export const rateLimits = pgTable(
     key: text().notNull(),
     bucket: text().notNull(),
     count: integer().notNull().default(0),
-    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().$defaultFn(now),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
+      .notNull()
+      .$defaultFn(now),
   },
   (t) => [
     uniqueIndex("rate_limits_key_bucket_uq").on(t.key, t.bucket),
@@ -648,7 +733,10 @@ export const leaseTerms = pgTable(
   (t) => [
     index("lease_terms_tenancy_idx").on(t.tenancyId, t.startDate),
     index("lease_terms_owner_idx").on(t.ownerId),
-    check("lease_terms_reason_check", sql`${t.reason} in ('initial', 'renewal', 'revision')`),
+    check(
+      "lease_terms_reason_check",
+      sql`${t.reason} in ('initial', 'renewal', 'revision')`,
+    ),
     check("lease_terms_rent_check", sql`${t.rent} > 0`),
   ],
 );
@@ -678,7 +766,10 @@ export const settlements = pgTable(
     status: text().notNull().default("draft"), // draft | final
     note: text().notNull().default(""),
     number: text().notNull().default(""),
-    finalizedAt: timestamp("finalized_at", { withTimezone: true, mode: "date" }),
+    finalizedAt: timestamp("finalized_at", {
+      withTimezone: true,
+      mode: "date",
+    }),
     finalizedBy: text("finalized_by").references(() => profiles.id),
     createdAt: createdAt(),
   },
@@ -686,7 +777,10 @@ export const settlements = pgTable(
     uniqueIndex("settlements_tenancy_uq").on(t.tenancyId),
     index("settlements_owner_idx").on(t.ownerId),
     check("settlements_status_check", sql`${t.status} in ('draft', 'final')`),
-    check("settlements_refund_status_check", sql`${t.refundStatus} in ('pending', 'paid')`),
+    check(
+      "settlements_refund_status_check",
+      sql`${t.refundStatus} in ('pending', 'paid')`,
+    ),
   ],
 );
 
@@ -704,7 +798,10 @@ export const settlementDeductions = pgTable(
   },
   (t) => [
     index("settlement_deductions_settlement_idx").on(t.settlementId),
-    check("settlement_deductions_kind_check", sql`${t.kind} in ('damage', 'rent', 'utility', 'notice', 'other')`),
+    check(
+      "settlement_deductions_kind_check",
+      sql`${t.kind} in ('damage', 'rent', 'utility', 'notice', 'other')`,
+    ),
     check("settlement_deductions_amount_check", sql`${t.amount} > 0`),
   ],
 );
@@ -734,9 +831,16 @@ export const chargeAdjustments = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    uniqueIndex("charge_adjustments_charge_kind_period_uq").on(t.chargeId, t.kind, t.period),
+    uniqueIndex("charge_adjustments_charge_kind_period_uq").on(
+      t.chargeId,
+      t.kind,
+      t.period,
+    ),
     index("charge_adjustments_owner_idx").on(t.ownerId),
-    check("charge_adjustments_kind_check", sql`${t.kind} in ('late_fee', 'charge', 'discount')`),
+    check(
+      "charge_adjustments_kind_check",
+      sql`${t.kind} in ('late_fee', 'charge', 'discount')`,
+    ),
     check("charge_adjustments_amount_check", sql`${t.amount} > 0`),
   ],
 );
@@ -816,7 +920,10 @@ export const paymentProofs = pgTable(
     details: jsonb().$type<Record<string, unknown>>().notNull().default({}),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("payment_proofs_payment_uq").on(t.paymentId), index("payment_proofs_owner_idx").on(t.ownerId)],
+  (t) => [
+    uniqueIndex("payment_proofs_payment_uq").on(t.paymentId),
+    index("payment_proofs_owner_idx").on(t.ownerId),
+  ],
 );
 
 /**
@@ -829,7 +936,9 @@ export const syncStamps = pgTable("sync_stamps", {
     .primaryKey()
     .references(() => profiles.id, { onDelete: "cascade" }),
   version: integer().notNull().default(0),
-  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().$defaultFn(now),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
+    .notNull()
+    .$defaultFn(now),
 });
 
 /**
@@ -845,7 +954,9 @@ export const insightCache = pgTable("insight_cache", {
   day: text().notNull(),
   version: integer().notNull().default(0),
   data: jsonb().$type<unknown[]>().notNull().default([]),
-  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().$defaultFn(now),
+  updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" })
+    .notNull()
+    .$defaultFn(now),
 });
 
 /* ---------- real-world rent: add-ons and advance balance ---------- */
@@ -910,7 +1021,9 @@ export const tenancyCredits = pgTable(
     amount: integer().notNull(),
     kind: text().notNull(), // advance | applied | reversal | refund | adjustment
     /** For "applied" and "reversal": the payment the credit paid. */
-    paymentId: integer("payment_id").references(() => payments.id, { onDelete: "set null" }),
+    paymentId: integer("payment_id").references(() => payments.id, {
+      onDelete: "set null",
+    }),
     /** How an advance came in (upi | cash | bank | cheque) and its reference. */
     method: text().notNull().default(""),
     ref: text().notNull().default(""),
@@ -926,7 +1039,10 @@ export const tenancyCredits = pgTable(
     index("tenancy_credits_tenancy_idx").on(t.tenancyId),
     index("tenancy_credits_owner_idx").on(t.ownerId),
     uniqueIndex("tenancy_credits_client_key_uq").on(t.clientKey),
-    check("tenancy_credits_kind_check", sql`${t.kind} in ('advance', 'applied', 'reversal', 'refund', 'adjustment')`),
+    check(
+      "tenancy_credits_kind_check",
+      sql`${t.kind} in ('advance', 'applied', 'reversal', 'refund', 'adjustment')`,
+    ),
     check("tenancy_credits_amount_check", sql`${t.amount} <> 0`),
   ],
 );
@@ -960,8 +1076,17 @@ export const collectionNotes = pgTable(
   (t) => [
     index("collection_notes_charge_idx").on(t.chargeId),
     index("collection_notes_owner_idx").on(t.ownerId, t.createdAt),
-    check("collection_notes_kind_check", sql`${t.kind} in ('promise', 'call', 'no_answer', 'visit', 'note', 'snooze')`),
-    check("collection_notes_promise_check", sql`${t.kind} <> 'promise' or ${t.promiseOn} is not null`),
-    check("collection_notes_amount_check", sql`${t.promiseAmount} is null or ${t.promiseAmount} > 0`),
+    check(
+      "collection_notes_kind_check",
+      sql`${t.kind} in ('promise', 'call', 'no_answer', 'visit', 'note', 'snooze')`,
+    ),
+    check(
+      "collection_notes_promise_check",
+      sql`${t.kind} <> 'promise' or ${t.promiseOn} is not null`,
+    ),
+    check(
+      "collection_notes_amount_check",
+      sql`${t.promiseAmount} is null or ${t.promiseAmount} > 0`,
+    ),
   ],
 );

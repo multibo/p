@@ -23,18 +23,10 @@ let channel: BroadcastChannel | null = null;
 /** When this device last saved something. Its own bump comes back on the next poll and needs no second refetch. */
 let ownWriteAt = 0;
 const OWN_ECHO_MS = 6_000;
-const listeners = new Set<() => void>();
-
-/** Called when another device changed something (screens may show a subtle "updated" hint). */
-export function onLiveChange(cb: () => void) {
-  listeners.add(cb);
-  return () => listeners.delete(cb);
-}
 
 function changed(fromHere: boolean) {
   lastChange = Date.now();
   invalidateAll();
-  listeners.forEach((l) => l());
   if (fromHere) channel?.postMessage({ v: version });
 }
 
@@ -45,7 +37,8 @@ async function tick() {
     try {
       const r = await api<{ v: number }>("/api/sync");
       if (version !== null && r.v !== version) {
-        const echo = Date.now() - ownWriteAt < OWN_ECHO_MS && r.v - version === 1;
+        const echo =
+          Date.now() - ownWriteAt < OWN_ECHO_MS && r.v - version === 1;
         version = r.v;
         if (echo) {
           lastChange = Date.now();

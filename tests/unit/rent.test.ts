@@ -13,10 +13,22 @@ import {
 } from "../../worker/server/core/util.ts";
 
 test("photo MIME types come from magic bytes", () => {
-  assert.equal(detectImageMime(new Uint8Array([0xff, 0xd8, 0xff, 0xe0])), "image/jpeg");
-  assert.equal(detectImageMime(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), "image/png");
   assert.equal(
-    detectImageMime(new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50])),
+    detectImageMime(new Uint8Array([0xff, 0xd8, 0xff, 0xe0])),
+    "image/jpeg",
+  );
+  assert.equal(
+    detectImageMime(
+      new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    ),
+    "image/png",
+  );
+  assert.equal(
+    detectImageMime(
+      new Uint8Array([
+        0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50,
+      ]),
+    ),
     "image/webp",
   );
   assert.equal(detectImageMime(new Uint8Array([0, 1, 2, 3])), null);
@@ -28,8 +40,16 @@ test("charge status follows payments and the due date", () => {
   assert.equal(computeStatus(charge, [], "2026-10-20").status, "upcoming");
   assert.equal(computeStatus(charge, [], "2026-11-01").status, "due");
   assert.equal(computeStatus(charge, [], "2026-11-06").status, "overdue");
-  assert.equal(computeStatus(charge, [{ amount: 5000, status: "confirmed" }], "2026-11-06").status, "partial");
-  assert.equal(computeStatus(charge, [{ amount: 15000, status: "pending" }], "2026-11-06").status, "awaiting");
+  assert.equal(
+    computeStatus(charge, [{ amount: 5000, status: "confirmed" }], "2026-11-06")
+      .status,
+    "partial",
+  );
+  assert.equal(
+    computeStatus(charge, [{ amount: 15000, status: "pending" }], "2026-11-06")
+      .status,
+    "awaiting",
+  );
   assert.equal(
     computeStatus(
       charge,
@@ -41,11 +61,19 @@ test("charge status follows payments and the due date", () => {
     ).status,
     "paid",
   );
-  assert.equal(computeStatus(charge, [{ amount: 15000, status: "rejected" }], "2026-11-06").status, "overdue");
+  assert.equal(
+    computeStatus(charge, [{ amount: 15000, status: "rejected" }], "2026-11-06")
+      .status,
+    "overdue",
+  );
 });
 
 test("partial payments leave the right balance", () => {
-  const s = computeStatus(charge, [{ amount: 4000, status: "confirmed" }], "2026-11-02");
+  const s = computeStatus(
+    charge,
+    [{ amount: 4000, status: "confirmed" }],
+    "2026-11-02",
+  );
   assert.equal(s.paid, 4000);
   assert.equal(s.balance, 11000);
 });

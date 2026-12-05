@@ -50,12 +50,18 @@ function numbered(query: string): string {
 export async function startApp() {
   const pg = await startLocalPg();
   setClient(pg.sql);
-  setBindings({ CRON_SECRET: "test-cron-secret", SIGNING_SECRET: "test-signing-secret" });
+  setBindings({
+    CRON_SECRET: "test-cron-secret",
+    SIGNING_SECRET: "test-signing-secret",
+  });
 
   const { default: api } = await import("../../worker/server/routes.ts");
 
   /** Runs SQL straight against the database and returns the rows (`?` placeholders). */
-  async function sql<T = Record<string, unknown>>(query: string, ...params: unknown[]): Promise<T[]> {
+  async function sql<T = Record<string, unknown>>(
+    query: string,
+    ...params: unknown[]
+  ): Promise<T[]> {
     const rows = await pg.sql.unsafe(numbered(query), params as never[]);
     return [...rows] as unknown as T[];
   }
@@ -140,7 +146,9 @@ export async function startApp() {
 
   /** The raw session token from a response's Set-Cookie (sign up, sign in, password change, reset). */
   function sessionToken(res: Res): string {
-    const m = /(?:^|[\s,])(?:__Host-)?pos_session=([^;]+)/.exec(res.headers.get("set-cookie") ?? "");
+    const m = /(?:^|[\s,])(?:__Host-)?pos_session=([^;]+)/.exec(
+      res.headers.get("set-cookie") ?? "",
+    );
     if (!m) throw new Error("no session cookie in the response");
     return decodeURIComponent(m[1]);
   }

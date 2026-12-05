@@ -5,7 +5,16 @@
  */
 import { motionReduced } from "./perf";
 
-const COLORS = ["#34c759", "#30d158", "#0a84ff", "#ffcc00", "#ff9500", "#bf5af2", "#ff2d55", "#64d2ff"];
+const COLORS = [
+  "#34c759",
+  "#30d158",
+  "#0a84ff",
+  "#ffcc00",
+  "#ff9500",
+  "#bf5af2",
+  "#ff2d55",
+  "#64d2ff",
+];
 
 interface Bit {
   x: number;
@@ -70,7 +79,8 @@ export function burst(at?: { x: number; y: number }) {
     const k = Math.min(2.5, (now - last) / 16.7);
     last = now;
     g.clearRect(0, 0, W, H);
-    const fade = t > LIFE * 0.65 ? Math.max(0, 1 - (t - LIFE * 0.65) / (LIFE * 0.35)) : 1;
+    const fade =
+      t > LIFE * 0.65 ? Math.max(0, 1 - (t - LIFE * 0.65) / (LIFE * 0.35)) : 1;
     g.globalAlpha = fade;
     for (const b of bits) {
       b.vy += 0.32 * k;

@@ -17,7 +17,11 @@ export function deviceInfo(ua: string | null | undefined): DeviceInfo {
   let mobile = false;
   if (/iPhone/.test(s)) [device, mobile] = ["iPhone", true];
   else if (/iPad/.test(s)) [device, mobile] = ["iPad", true];
-  else if (/Android/.test(s)) [device, mobile] = [/Mobile/.test(s) ? "Android phone" : "Android tablet", true];
+  else if (/Android/.test(s))
+    [device, mobile] = [
+      /Mobile/.test(s) ? "Android phone" : "Android tablet",
+      true,
+    ];
   else if (/CrOS/.test(s)) device = "Chromebook";
   else if (/Macintosh|Mac OS X/.test(s)) device = "Mac";
   else if (/Windows/.test(s)) device = "Windows PC";

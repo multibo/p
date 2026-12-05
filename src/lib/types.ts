@@ -1,6 +1,7 @@
 /** Shapes returned by the pOS API (`server/routes.ts`). Keep in sync when an endpoint changes. */
 
-export type ChargeStatus = "upcoming" | "due" | "partial" | "awaiting" | "paid" | "overdue";
+export type ChargeStatus =
+  "upcoming" | "due" | "partial" | "awaiting" | "paid" | "overdue";
 
 export interface Payment {
   id: number;
@@ -70,7 +71,12 @@ export interface RecordPaymentResult {
   months: number;
   status: string;
   duplicate: boolean;
-  lines?: { month: string; applied: number; balanceAfter: number; advance: boolean }[];
+  lines?: {
+    month: string;
+    applied: number;
+    balanceAfter: number;
+    advance: boolean;
+  }[];
 }
 
 export interface LedgerRow {
@@ -106,8 +112,10 @@ export interface LedgerRow {
 
 /* ---- Rent collection follow-ups (worker/server/domain/collections.ts) ---- */
 
-export type FollowKind = "promise" | "call" | "no_answer" | "visit" | "note" | "snooze";
-export type FollowState = "broken" | "promised" | "follow_up" | "waiting" | null;
+export type FollowKind =
+  "promise" | "call" | "no_answer" | "visit" | "note" | "snooze";
+export type FollowState =
+  "broken" | "promised" | "follow_up" | "waiting" | null;
 export interface FollowUp {
   state: FollowState;
   promiseOn: string | null;
@@ -135,7 +143,13 @@ export interface FollowUpsResponse {
   notes: FollowNote[];
   summary: FollowUp | null;
 }
-export type RoundReason = "broken" | "promise_today" | "follow_up" | "overdue" | "due_today" | "due_soon";
+export type RoundReason =
+  | "broken"
+  | "promise_today"
+  | "follow_up"
+  | "overdue"
+  | "due_today"
+  | "due_soon";
 export interface RoundResponse {
   today: string;
   queue: (LedgerRow & { reason: RoundReason; followUp: FollowUp | null })[];
@@ -167,11 +181,19 @@ export interface SlimCharge {
   tenantPhone: string;
   unitLabel: string;
   propertyName: string;
+  overdue?: boolean;
+  followUp?: FollowUp | null;
 }
 
 export interface Dashboard {
   /** Today's collection round (older servers leave it out). */
-  round?: { count: number; amount: number; broken: number; promisedToday: number; onHold: number };
+  round?: {
+    count: number;
+    amount: number;
+    broken: number;
+    promisedToday: number;
+    onHold: number;
+  };
   month: string;
   today: string;
   due: number;
@@ -183,7 +205,13 @@ export interface Dashboard {
   awaiting: SlimCharge[];
   /** Money already received for months after this one (rent paid ahead). */
   advance?: number;
-  openRequests: { id: number; title: string; status: string; priority: string; unitLabel: string }[];
+  openRequests: {
+    id: number;
+    title: string;
+    status: string;
+    priority: string;
+    unitLabel: string;
+  }[];
   openRequestCount: number;
   pendingExpenseCount: number;
   leasesEnding: {
@@ -274,7 +302,13 @@ export interface TenantDetailResponse {
     state?: LeaseState;
   }[];
   ledger: LedgerRow[] | null;
-  requests: { id: number; title: string; status: string; priority: string; createdAt: string }[];
+  requests: {
+    id: number;
+    title: string;
+    status: string;
+    priority: string;
+    createdAt: string;
+  }[];
   pendingInvite: { id: number; token: string; expiresAt: string } | null;
 }
 
@@ -338,7 +372,14 @@ export interface RequestDetailResponse {
     updatedAt: string;
     photos: string[];
   };
-  comments: { id: number; authorName: string; mine: boolean; body: string; createdAt: string; photo: string | null }[];
+  comments: {
+    id: number;
+    authorName: string;
+    mine: boolean;
+    body: string;
+    createdAt: string;
+    photo: string | null;
+  }[];
   assignees: { id: string; name: string; role: string }[];
   /** Tenants may comment only on requests they raised; owner and staff on any. */
   canComment: boolean;
@@ -448,7 +489,12 @@ export interface AgreementItem {
 }
 export interface TenantDocuments {
   receipts: ReceiptItem[];
-  agreements: { id: number; number: string; tenancyId: number; createdAt: string }[];
+  agreements: {
+    id: number;
+    number: string;
+    tenancyId: number;
+    createdAt: string;
+  }[];
 }
 
 /* ---- Meter readings ---- */
@@ -552,7 +598,12 @@ export interface ReportResponse {
     unpaid: number;
     avgDaysLate: number;
   }[];
-  vacancy: { unitId: number; unitLabel: string; propertyName: string; vacantMonths: number }[];
+  vacancy: {
+    unitId: number;
+    unitLabel: string;
+    propertyName: string;
+    vacantMonths: number;
+  }[];
   /** The financial year shown (April of `fy` to March), or null for a "last N months" window. */
   fy: number | null;
   /** "FY 2026–27" or "Last 6 months". */
@@ -562,7 +613,13 @@ export interface ReportResponse {
   /** False while the financial year is still running. */
   complete: boolean;
   /** Rent received per tenant in the window (for the owner's books and tenants' HRA claims). */
-  byTenant: { tenantId: number; tenantName: string; units: string; received: number; billed: number }[];
+  byTenant: {
+    tenantId: number;
+    tenantName: string;
+    units: string;
+    received: number;
+    billed: number;
+  }[];
   /** Income from house property, as a starting point for the owner's CA. */
   tax: {
     rentReceived: number;
@@ -612,7 +669,13 @@ export interface Flow {
 export interface AutomationsResponse {
   flows: Flow[];
   queued: number;
-  runs: { id: number; action: string; entity: string; entityId: string | null; createdAt: string }[];
+  runs: {
+    id: number;
+    action: string;
+    entity: string;
+    entityId: string | null;
+    createdAt: string;
+  }[];
 }
 export interface ReminderItem {
   id: number;
@@ -634,7 +697,8 @@ export interface RemindersResponse {
 /* ---- Leases and move-out settlement ---- */
 
 /** `leaseState` on the server: ended, a move-out is scheduled, past its end date (holdover), ending within 60 days. */
-export type LeaseState = "active" | "ending" | "holdover" | "moving_out" | "ended";
+export type LeaseState =
+  "active" | "ending" | "holdover" | "moving_out" | "ended";
 
 export interface LeaseTerm {
   id: number;
@@ -715,7 +779,12 @@ export interface SettlementResponse {
   suggestedMoveOut: string;
   settlement: SettlementInfo | null;
   /** The numbers as they stand, before a settlement is started. */
-  preview: { depositHeld: number; outstandingRent: number; pendingUtilities: number; advanceUnused: number } | null;
+  preview: {
+    depositHeld: number;
+    outstandingRent: number;
+    pendingUtilities: number;
+    advanceUnused: number;
+  } | null;
 }
 
 /* ---- Late fees, pro-rating and recurring expenses ---- */
@@ -813,13 +882,33 @@ export interface QrResponse {
 
 /** `GET /api/u/:code`: what scanning a unit's QR code opens, depending on who scanned it. */
 export interface ScanResponse {
-  unit: { id: number; label: string; type: string; propertyName: string; address: string };
+  unit: {
+    id: number;
+    label: string;
+    type: string;
+    propertyName: string;
+    address: string;
+  };
   /** owner/staff: the unit's tenancy summary; tenant: only for their own unit. */
-  tenancy: { id: number; tenantId: number; tenantName: string; endDate: string | null } | null;
+  tenancy: {
+    id: number;
+    tenantId: number;
+    tenantName: string;
+    endDate: string | null;
+  } | null;
   role: "owner" | "staff" | "tenant";
   mine: boolean;
-  openRequests: { id: number; title: string; status: string; priority: string }[];
-  lastReadings: { kind: string; reading: number | null; readOn: string | null }[];
+  openRequests: {
+    id: number;
+    title: string;
+    status: string;
+    priority: string;
+  }[];
+  lastReadings: {
+    kind: string;
+    reading: number | null;
+    readOn: string | null;
+  }[];
 }
 
 /** `GET /api/verify/:code` (no sign-in): what a receipt's QR code proves. */

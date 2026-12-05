@@ -18,7 +18,9 @@ interface ProrateRule {
   method: number;
 }
 
-export async function prorateRule(ownerId: string): Promise<ProrateRule | null> {
+export async function prorateRule(
+  ownerId: string,
+): Promise<ProrateRule | null> {
   const f = await flow(ownerId, "prorate");
   if (!f.enabled) return null;
   return { method: Number(f.config.method) === 1 ? 1 : 0 };
@@ -28,16 +30,29 @@ export async function prorateRule(ownerId: string): Promise<ProrateRule | null> 
  * Days lived in `month` for a stay from `startDate` to `moveOutDate` (inclusive), or null for a full month.
  * Exported for tests and for repricing a move-out month after the charge already exists.
  */
-function proratedDays(month: string, startDate: string, moveOutDate: string | null): number | null {
+function proratedDays(
+  month: string,
+  startDate: string,
+  moveOutDate: string | null,
+): number | null {
   const dim = daysInMonth(month);
-  const first = monthOf(startDate) === month ? Number(startDate.slice(8, 10)) : 1;
-  const last = moveOutDate && monthOf(moveOutDate) === month ? Number(moveOutDate.slice(8, 10)) : dim;
+  const first =
+    monthOf(startDate) === month ? Number(startDate.slice(8, 10)) : 1;
+  const last =
+    moveOutDate && monthOf(moveOutDate) === month
+      ? Number(moveOutDate.slice(8, 10))
+      : dim;
   if (first === 1 && last === dim) return null;
   return Math.max(0, last - first + 1);
 }
 
 /** Rent for `days` of `month` under `method`. A full month (or more) is full rent. */
-function proratedRent(rent: number, month: string, days: number, method: number): number {
+function proratedRent(
+  rent: number,
+  month: string,
+  days: number,
+  method: number,
+): number {
   const dim = daysInMonth(month);
   if (days >= dim) return rent;
   const base = method === 1 ? 30 : dim;
@@ -52,9 +67,11 @@ export function chargeRent(
 ): { amount: number; rentPart: number | null; proratedDays: number | null } {
   if (!rule) return { amount: t.rent, rentPart: null, proratedDays: null };
   const days = proratedDays(month, t.startDate, t.moveOutDate ?? null);
-  if (days === null) return { amount: t.rent, rentPart: null, proratedDays: null };
+  if (days === null)
+    return { amount: t.rent, rentPart: null, proratedDays: null };
   const rentPart = proratedRent(t.rent, month, days, rule.method);
-  if (rentPart === t.rent) return { amount: t.rent, rentPart: null, proratedDays: null };
+  if (rentPart === t.rent)
+    return { amount: t.rent, rentPart: null, proratedDays: null };
   return { amount: rentPart, rentPart, proratedDays: days };
 }
 

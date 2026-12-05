@@ -197,7 +197,11 @@
 .occ-strip span {
   height: 28px;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--series-1) calc(var(--p, 0) * 100%), var(--fill));
+  background: color-mix(
+    in srgb,
+    var(--series-1) calc(var(--p, 0) * 100%),
+    var(--fill)
+  );
 }
 .occ-strip-l {
   display: grid;

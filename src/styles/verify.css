@@ -8,9 +8,14 @@
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding: calc(var(--safe-t) + 10px) calc(var(--safe-r) + 16px) calc(var(--safe-b) + 20px) calc(var(--safe-l) + 16px);
+  padding: calc(var(--safe-t) + 10px) calc(var(--safe-r) + 16px)
+    calc(var(--safe-b) + 20px) calc(var(--safe-l) + 16px);
   background:
-    radial-gradient(120% 60% at 50% -10%, color-mix(in srgb, var(--v-brand) 16%, transparent), transparent 70%),
+    radial-gradient(
+      120% 60% at 50% -10%,
+      color-mix(in srgb, var(--v-brand) 16%, transparent),
+      transparent 70%
+    ),
     var(--v-sheet);
 }
 @media (prefers-color-scheme: dark) {
@@ -191,7 +196,8 @@
 
 /* ---------- The cut-edge slip ---------- */
 .slip-wrap {
-  filter: drop-shadow(0 8px 18px rgba(20, 8, 52, 0.12)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.06));
+  filter: drop-shadow(0 8px 18px rgba(20, 8, 52, 0.12))
+    drop-shadow(0 1px 2px rgba(0, 0, 0, 0.06));
   animation: verify-in 0.55s 0.05s var(--spring) both;
 }
 .slip {
@@ -201,11 +207,15 @@
   padding: calc(var(--tooth) / 2 + 18px) 22px calc(var(--tooth) / 2 + 14px);
   /* Zigzag (torn) top and bottom edges. */
   -webkit-mask:
-    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% 0 / var(--tooth) 51% repeat-x,
-    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% / var(--tooth) 51% repeat-x;
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50%
+      0 / var(--tooth) 51% repeat-x,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg)
+      50% 100% / var(--tooth) 51% repeat-x;
   mask:
-    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% 0 / var(--tooth) 51% repeat-x,
-    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% / var(--tooth) 51% repeat-x;
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50%
+      0 / var(--tooth) 51% repeat-x,
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg)
+      50% 100% / var(--tooth) 51% repeat-x;
 }
 .slip.is-void::before {
   content: "VOID";

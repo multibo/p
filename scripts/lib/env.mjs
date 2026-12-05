@@ -11,10 +11,12 @@ export function loadEnv() {
     const path = join(root, file);
     if (!existsSync(path)) continue;
     for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
-      const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/.exec(line);
+      const m =
+        /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/.exec(line);
       if (!m || line.trimStart().startsWith("#")) continue;
       let value = m[2];
-      if (/^(["']).*\1$/.test(value)) value = value.slice(1, -1).replace(/\\n/g, "\n");
+      if (/^(["']).*\1$/.test(value))
+        value = value.slice(1, -1).replace(/\\n/g, "\n");
       else value = value.replace(/\s+#.*$/, "");
       if (process.env[m[1]] === undefined) process.env[m[1]] = value;
     }
@@ -36,11 +38,23 @@ export function databaseUrl() {
 /** A postgres.js client for a script (one connection, no prepared statements, SSL unless local). */
 export async function connect(url = databaseUrl()) {
   if (!url) {
-    console.error("DATABASE_URL isn't set. Put the Supabase connection string in .env.local (see docs/deploy.md).");
+    console.error(
+      "DATABASE_URL isn't set. Put the Supabase connection string in .env.local (see .env.example and docs/deploy.md).",
+    );
     process.exit(1);
   }
+  // Same clean-up as the server (worker/db/index.ts cleanDatabaseUrl): drop parameters meant for other drivers.
+  try {
+    const u = new URL(url);
+    for (const p of ["supa", "pgbouncer", "connection_limit", "pool_timeout"])
+      u.searchParams.delete(p);
+    url = u.toString();
+  } catch {
+    /* not a URL postgres.js can parse either; let it report that */
+  }
   const { default: postgres } = await import("postgres");
-  const local = /@(localhost|127\.0\.0\.1)[:/]/.test(url) || /sslmode=disable/.test(url);
+  const local =
+    /@(localhost|127\.0\.0\.1)[:/]/.test(url) || /sslmode=disable/.test(url);
   return postgres(url, {
     max: 1,
     prepare: false,

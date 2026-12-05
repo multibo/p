@@ -1,6 +1,12 @@
 import { useState } from "react";
 import { Section, Segmented, Toggle } from "../../../components/kit";
-import { getSound, play, setSound, type SoundPrefs, type SoundVolume } from "../../../lib/ui/sound";
+import {
+  getSound,
+  play,
+  setSound,
+  type SoundPrefs,
+  type SoundVolume,
+} from "../../../lib/ui/sound";
 import { useT } from "../../../lib/i18n";
 
 /** UI sounds: on or off, how loud, and a sample. Saved on this device only (lib/ui/sound.ts). */
@@ -43,7 +49,12 @@ export default function SoundSection() {
               ]}
             />
           </div>
-          <button type="button" className="btn tinted md mt12" data-sound="off" onClick={() => play("money")}>
+          <button
+            type="button"
+            className="btn tinted md mt12"
+            data-sound="off"
+            onClick={() => play("money")}
+          >
             {t("Play a sample")}
           </button>
         </>

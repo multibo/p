@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { Section, Sheet, Toggle } from "../../../components/kit";
-import { getGestures, setGestures, useGestures, type GesturePrefs } from "../../../lib/ui/gestures";
+import {
+  getGestures,
+  setGestures,
+  useGestures,
+  type GesturePrefs,
+} from "../../../lib/ui/gestures";
 import { useT } from "../../../lib/i18n";
 
 /** Smart gestures on or off, one by one, and a guide that shows each one moving. Saved on this device only. */
@@ -8,9 +13,13 @@ export default function GestureSection() {
   const t = useT();
   const g = useGestures();
   const [guide, setGuide] = useState(false);
-  const set = (patch: Partial<GesturePrefs>) => setGestures({ ...getGestures(), ...patch });
+  const set = (patch: Partial<GesturePrefs>) =>
+    setGestures({ ...getGestures(), ...patch });
   return (
-    <Section title="Gestures" footer="Saved on this device. Every gesture also has a button, so nothing needs one.">
+    <Section
+      title="Gestures"
+      footer="Saved on this device. Every gesture also has a button, so nothing needs one."
+    >
       <div className="list">
         <Toggle
           label="Swipe from the edge to go back"
@@ -37,7 +46,11 @@ export default function GestureSection() {
           onChange={(longPress) => set({ longPress })}
         />
       </div>
-      <button type="button" className="btn tinted md mt12" onClick={() => setGuide(true)}>
+      <button
+        type="button"
+        className="btn tinted md mt12"
+        onClick={() => setGuide(true)}
+      >
         {t("See all gestures")}
       </button>
       <GestureGuide open={guide} onClose={() => setGuide(false)} />
@@ -46,8 +59,16 @@ export default function GestureSection() {
 }
 
 const DEMOS: { pad: string; title: string; text: string }[] = [
-  { pad: "edge", title: "Go back", text: "Drag from the left edge of any screen with a back button." },
-  { pad: "tabs", title: "Next tab", text: "Swipe sideways on a tab screen to move to the tab beside it." },
+  {
+    pad: "edge",
+    title: "Go back",
+    text: "Drag from the left edge of any screen with a back button.",
+  },
+  {
+    pad: "tabs",
+    title: "Next tab",
+    text: "Swipe sideways on a tab screen to move to the tab beside it.",
+  },
   {
     pad: "row",
     title: "Quick actions",
@@ -58,7 +79,11 @@ const DEMOS: { pad: string; title: string; text: string }[] = [
     title: "Hold for more",
     text: "Press and hold a row to see every action, like copying a phone number.",
   },
-  { pad: "pull", title: "Refresh", text: "Pull down at the top of a tab screen to check for the newest numbers." },
+  {
+    pad: "pull",
+    title: "Refresh",
+    text: "Pull down at the top of a tab screen to check for the newest numbers.",
+  },
   {
     pad: "pinch",
     title: "Zoom photos",
@@ -66,7 +91,13 @@ const DEMOS: { pad: string; title: string; text: string }[] = [
   },
 ];
 
-export function GestureGuide({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function GestureGuide({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
   const t = useT();
   return (
     <Sheet open={open} onClose={onClose} title="Gestures">

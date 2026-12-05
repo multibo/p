@@ -30,7 +30,8 @@ import { useT } from "../../lib/i18n";
 
 export default function Tenants() {
   const tx = useT();
-  const { data, error, loading, reload } = useApi<TenantListItem[]>("/api/tenants");
+  const { data, error, loading, reload } =
+    useApi<TenantListItem[]>("/api/tenants");
   const [params, setParams] = useSearchParams();
   const [adding, setAdding] = useState(params.get("new") === "1");
   const [q, setQ] = useState("");
@@ -39,9 +40,16 @@ export default function Tenants() {
   const { active, past } = useMemo(() => {
     const s = q.trim().toLowerCase();
     const list = (data ?? []).filter(
-      (t) => !s || [t.fullName, t.unitLabel, t.propertyName, t.phone].some((x) => x.toLowerCase().includes(s)),
+      (t) =>
+        !s ||
+        [t.fullName, t.unitLabel, t.propertyName, t.phone].some((x) =>
+          x.toLowerCase().includes(s),
+        ),
     );
-    return { active: list.filter((t) => t.active), past: list.filter((t) => !t.active) };
+    return {
+      active: list.filter((t) => t.active),
+      past: list.filter((t) => !t.active),
+    };
   }, [data, q]);
 
   const owed = (data ?? []).reduce((s, t) => s + (t.balance ?? 0), 0);
@@ -61,7 +69,14 @@ export default function Tenants() {
             })
           : undefined
       }
-      right={<NavButton icon="plus" label="Add tenant" accent onClick={() => setAdding(true)} />}
+      right={
+        <NavButton
+          icon="plus"
+          label="Add tenant"
+          accent
+          onClick={() => setAdding(true)}
+        />
+      }
     >
       {(data?.length ?? 0) > 4 && (
         <div className="pad mb16">
@@ -82,7 +97,10 @@ export default function Tenants() {
           <Skeleton rows={6} />
         </Section>
       ) : error || !data ? (
-        <ErrorState error={error ?? { message: "Couldn't load tenants." }} retry={reload} />
+        <ErrorState
+          error={error ?? { message: "Couldn't load tenants." }}
+          retry={reload}
+        />
       ) : !data.length ? (
         <Empty
           icon="people"
@@ -95,14 +113,22 @@ export default function Tenants() {
           }
         />
       ) : !active.length && !past.length ? (
-        <Empty icon="search" title="No matches" text={tx("No tenant matches “{q}”.", { q })} />
+        <Empty
+          icon="search"
+          title="No matches"
+          text={tx("No tenant matches “{q}”.", { q })}
+        />
       ) : (
         <>
           {active.length > 0 && (
             <Section title={past.length ? tx("Current") : undefined}>
               <div className="list dense">
                 {active.map((t) => (
-                  <TenantLine key={t.id} t={t} onOpen={() => nav(`/tenants/${t.id}`)} />
+                  <TenantLine
+                    key={t.id}
+                    t={t}
+                    onOpen={() => nav(`/tenants/${t.id}`)}
+                  />
                 ))}
               </div>
             </Section>
@@ -111,7 +137,11 @@ export default function Tenants() {
             <Section title="Past tenants">
               <div className="list dense">
                 {past.map((t) => (
-                  <TenantLine key={t.id} t={t} onOpen={() => nav(`/tenants/${t.id}`)} />
+                  <TenantLine
+                    key={t.id}
+                    t={t}
+                    onOpen={() => nav(`/tenants/${t.id}`)}
+                  />
                 ))}
               </div>
             </Section>
@@ -147,10 +177,30 @@ function TenantLine({ t, onOpen }: { t: TenantListItem; onOpen: () => void }) {
       run: () => nav(`/rent?tenant=${t.id}&record=1`),
     });
   if (t.phone) {
-    end.push({ key: "wa", label: "WhatsApp", icon: "chat", tone: "#1c9d4f", href: whatsappLink(t.phone, "") });
-    end.push({ key: "call", label: "Call", icon: "phone", tone: "var(--accent-fill)", href: telLink(t.phone) });
+    end.push({
+      key: "wa",
+      label: "WhatsApp",
+      icon: "chat",
+      tone: "#1c9d4f",
+      href: whatsappLink(t.phone, ""),
+    });
+    end.push({
+      key: "call",
+      label: "Call",
+      icon: "phone",
+      tone: "var(--accent-fill)",
+      href: telLink(t.phone),
+    });
   }
-  const menu: RowAction[] = [{ key: "open", label: "Open tenant", icon: "person", tone: "var(--indigo)", run: onOpen }];
+  const menu: RowAction[] = [
+    {
+      key: "open",
+      label: "Open tenant",
+      icon: "person",
+      tone: "var(--indigo)",
+      run: onOpen,
+    },
+  ];
   if (t.phone)
     menu.push({
       key: "copy",
@@ -158,7 +208,12 @@ function TenantLine({ t, onOpen }: { t: TenantListItem; onOpen: () => void }) {
       icon: "copy",
       tone: "var(--gray-text)",
       run: () =>
-        void copyText(t.phone).then((ok) => toast(ok ? "Phone number copied" : "Couldn't copy", ok ? "copy" : "alert")),
+        void copyText(t.phone).then((ok) =>
+          toast(
+            ok ? "Phone number copied" : "Couldn't copy",
+            ok ? "copy" : "alert",
+          ),
+        ),
     });
   return (
     <Swipeable title={t.fullName} start={start} end={end} menu={menu}>
@@ -167,7 +222,13 @@ function TenantLine({ t, onOpen }: { t: TenantListItem; onOpen: () => void }) {
   );
 }
 
-function TenantButton({ t, onOpen }: { t: TenantListItem; onOpen: () => void }) {
+function TenantButton({
+  t,
+  onOpen,
+}: {
+  t: TenantListItem;
+  onOpen: () => void;
+}) {
   const tx = useT();
   let end;
   if (!t.active) end = <span className="pill gray">{tx("Moved out")}</span>;
@@ -201,7 +262,8 @@ function TenantButton({ t, onOpen }: { t: TenantListItem; onOpen: () => void }) 
           {t.fullName}
         </span>
         <span className="sub" style={{ display: "block" }}>
-          {[t.unitLabel, t.propertyName].filter(Boolean).join(" · ") || tx("No unit")}
+          {[t.unitLabel, t.propertyName].filter(Boolean).join(" · ") ||
+            tx("No unit")}
           {t.active && !t.linked && tx(" · not on app")}
         </span>
       </span>
@@ -245,16 +307,24 @@ export function AddTenantSheet({
   const [unit, setUnit] = useState<number>(unitId ?? 0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const set = (k: keyof typeof blank) => (v: string) => setF((x) => ({ ...x, [k]: v }));
+  const set = (k: keyof typeof blank) => (v: string) =>
+    setF((x) => ({ ...x, [k]: v }));
 
   const vacant = (ws.data?.properties ?? []).flatMap((p) =>
-    p.units.filter((u) => !u.tenancy).map((u) => ({ ...u, propertyName: p.name })),
+    p.units
+      .filter((u) => !u.tenancy)
+      .map((u) => ({ ...u, propertyName: p.name })),
   );
 
   function chooseUnit(id: number) {
     setUnit(id);
     const u = vacant.find((x) => x.id === id);
-    if (u?.baseRent) setF((x) => ({ ...x, rent: String(u.baseRent), deposit: x.deposit || String(u.baseRent * 2) }));
+    if (u?.baseRent)
+      setF((x) => ({
+        ...x,
+        rent: String(u.baseRent),
+        deposit: x.deposit || String(u.baseRent * 2),
+      }));
   }
 
   async function save() {
@@ -265,7 +335,8 @@ export function AddTenantSheet({
     if (rent === null) return setErr("Enter a valid monthly rent.");
     if (deposit === null) return setErr("Enter a valid deposit.");
     const due = Number(f.dueDay);
-    if (!Number.isInteger(due) || due < 1 || due > 28) return setErr("The due day must be between 1 and 28.");
+    if (!Number.isInteger(due) || due < 1 || due > 28)
+      return setErr("The due day must be between 1 and 28.");
     if (f.phone && f.phone.replace(/\D/g, "").length < 10)
       return setErr("Enter a 10-digit mobile number, or leave it blank.");
     setBusy(true);
@@ -283,9 +354,15 @@ export function AddTenantSheet({
           endDate: f.endDate || null,
         },
         title: f.fullName.trim(),
-        detail: [u?.propertyName, u?.label, `${rupees(rent)}/month`].filter(Boolean).join(" · "),
+        detail: [u?.propertyName, u?.label, `${rupees(rent)}/month`]
+          .filter(Boolean)
+          .join(" · "),
       });
-      if (r.queued) toast(tx("Saved on this phone. It's sent when you're back online."), "cloudUp");
+      if (r.queued)
+        toast(
+          tx("Saved on this phone. It's sent when you're back online."),
+          "cloudUp",
+        );
       else {
         refreshRent();
         ws.reload();
@@ -302,7 +379,14 @@ export function AddTenantSheet({
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title="New tenant" onDone={save} doneLabel="Add tenant" busy={busy}>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="New tenant"
+      onDone={save}
+      doneLabel="Add tenant"
+      busy={busy}
+    >
       {ws.loading ? (
         <Section>
           <Skeleton rows={3} avatar={false} />
@@ -356,7 +440,10 @@ export function AddTenantSheet({
                 onChange={chooseUnit}
                 options={[
                   { value: 0, label: "Choose…" },
-                  ...vacant.map((u) => ({ value: u.id, label: `${u.label} · ${u.propertyName}` })),
+                  ...vacant.map((u) => ({
+                    value: u.id,
+                    label: `${u.label} · ${u.propertyName}`,
+                  })),
                 ]}
               />
               <Field
@@ -383,8 +470,18 @@ export function AddTenantSheet({
                 prefix="₹"
                 placeholder="0"
               />
-              <Field label="Start date" type="date" value={f.startDate} onChange={set("startDate")} />
-              <Field label="End date" type="date" value={f.endDate} onChange={set("endDate")} />
+              <Field
+                label="Start date"
+                type="date"
+                value={f.startDate}
+                onChange={set("startDate")}
+              />
+              <Field
+                label="End date"
+                type="date"
+                value={f.endDate}
+                onChange={set("endDate")}
+              />
             </div>
           </Section>
           <Section title="Records">

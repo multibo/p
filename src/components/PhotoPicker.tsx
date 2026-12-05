@@ -20,7 +20,10 @@ interface PickedPhoto {
  * that can save to the offline outbox), a photo picked with no connection is kept instead and listed in `offline`,
  * for the outbox to upload when the connection is back.
  */
-export function usePhotos(max = 6, { keepOffline = false }: { keepOffline?: boolean } = {}) {
+export function usePhotos(
+  max = 6,
+  { keepOffline = false }: { keepOffline?: boolean } = {},
+) {
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
   const toast = useToast();
   const alive = useRef(true);
@@ -36,9 +39,12 @@ export function usePhotos(max = 6, { keepOffline = false }: { keepOffline?: bool
 
   const add = useCallback(
     (files: FileList | File[] | null) => {
-      const list = Array.from(files ?? []).filter((f) => f.type.startsWith("image/"));
+      const list = Array.from(files ?? []).filter((f) =>
+        f.type.startsWith("image/"),
+      );
       const room = Math.max(0, max - count.current);
-      if (list.length > room) toast(tr("You can add up to {n} photos", { n: max }), "alert");
+      if (list.length > room)
+        toast(tr("You can add up to {n} photos", { n: max }), "alert");
       const offline = keepOffline && navigator.onLine === false;
       const picked = list.slice(0, room).map((file) => ({
         id: Math.random().toString(36).slice(2),
@@ -55,16 +61,36 @@ export function usePhotos(max = 6, { keepOffline = false }: { keepOffline?: bool
           .then(
             (u) =>
               alive.current &&
-              setPhotos((xs) => xs.map((x) => (x.id === p.id ? { ...x, key: u.key, state: "done" as const } : x))),
+              setPhotos((xs) =>
+                xs.map((x) =>
+                  x.id === p.id
+                    ? { ...x, key: u.key, state: "done" as const }
+                    : x,
+                ),
+              ),
           )
           .catch((e) => {
             if (!alive.current) return;
             // The connection dropped: keep the photo for the outbox rather than losing it.
-            const lost = keepOffline && (!(e instanceof ApiError) || e.status === 0);
+            const lost =
+              keepOffline && (!(e instanceof ApiError) || e.status === 0);
             setPhotos((xs) =>
-              xs.map((x) => (x.id === p.id ? { ...x, state: lost ? ("offline" as const) : ("error" as const) } : x)),
+              xs.map((x) =>
+                x.id === p.id
+                  ? {
+                      ...x,
+                      state: lost ? ("offline" as const) : ("error" as const),
+                    }
+                  : x,
+              ),
             );
-            if (!lost) toast(e instanceof ApiError ? e.message : "A photo couldn't be uploaded", "alert");
+            if (!lost)
+              toast(
+                e instanceof ApiError
+                  ? e.message
+                  : "A photo couldn't be uploaded",
+                "alert",
+              );
           });
       }
     },
@@ -92,29 +118,60 @@ export function usePhotos(max = 6, { keepOffline = false }: { keepOffline?: bool
     reset,
     keys: photos.filter((p) => p.state === "done" && p.key).map((p) => p.key!),
     /** Photos kept on the phone, to be uploaded by the outbox. */
-    offline: photos.filter((p) => p.state === "offline" && p.file).map((p) => p.file!),
+    offline: photos
+      .filter((p) => p.state === "offline" && p.file)
+      .map((p) => p.file!),
     uploading: photos.some((p) => p.state === "uploading"),
     full: photos.length >= max,
   };
 }
 
-export function Thumb({ p, onRemove, size }: { p: PickedPhoto; onRemove: () => void; size?: number }) {
+export function Thumb({
+  p,
+  onRemove,
+  size,
+}: {
+  p: PickedPhoto;
+  onRemove: () => void;
+  size?: number;
+}) {
   return (
     <div className="thumb" style={size ? { width: size } : undefined}>
       <img
         src={p.preview}
         alt=""
-        style={{ width: "100%", aspectRatio: "1", objectFit: "cover", borderRadius: 14, display: "block" }}
+        style={{
+          width: "100%",
+          aspectRatio: "1",
+          objectFit: "cover",
+          borderRadius: 14,
+          display: "block",
+        }}
       />
       {p.state !== "done" && (
         <div
           className={`thumb-state ${p.state === "error" ? "err" : ""}`}
-          title={p.state === "offline" ? tr("Uploaded when you're back online") : undefined}
+          title={
+            p.state === "offline"
+              ? tr("Uploaded when you're back online")
+              : undefined
+          }
         >
-          {p.state === "error" ? <I.alert /> : p.state === "offline" ? <I.cloudUp /> : <Spinner size={22} />}
+          {p.state === "error" ? (
+            <I.alert />
+          ) : p.state === "offline" ? (
+            <I.cloudUp />
+          ) : (
+            <Spinner size={22} />
+          )}
         </div>
       )}
-      <button type="button" className="thumb-x" aria-label={tr("Remove photo")} onClick={onRemove}>
+      <button
+        type="button"
+        className="thumb-x"
+        aria-label={tr("Remove photo")}
+        onClick={onRemove}
+      >
         <I.x />
       </button>
     </div>

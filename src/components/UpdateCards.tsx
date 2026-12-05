@@ -1,21 +1,37 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { InfoCard, type CardArt, type CardAction } from "./InfoCard";
-import { checkForUpdate, installUpdate, useAppUpdate, type UpdateStatus } from "../lib/sync/appUpdate";
+import {
+  checkForUpdate,
+  installUpdate,
+  useAppUpdate,
+  type UpdateStatus,
+} from "../lib/sync/appUpdate";
 import { launchRelease, markReleaseSeen } from "../lib/releases";
 import { dateLabel, relTime } from "../lib/format";
 import { useT } from "../lib/i18n";
 
 /* App update cards: the status card (Settings, What's new), and the two Home shows only when there's news. */
 
-const COPY: Record<UpdateStatus, { art: CardArt; title: string; text: string }> = {
+const COPY: Record<
+  UpdateStatus,
+  { art: CardArt; title: string; text: string }
+> = {
   unsupported: {
     art: "info",
     title: "Always the latest version",
     text: "This browser loads the newest pOS every time you open it, so there's nothing to install.",
   },
-  idle: { art: "downloading", title: "Checking for updates…", text: "This takes a moment." },
-  checking: { art: "downloading", title: "Checking for updates…", text: "This takes a moment." },
+  idle: {
+    art: "downloading",
+    title: "Checking for updates…",
+    text: "This takes a moment.",
+  },
+  checking: {
+    art: "downloading",
+    title: "Checking for updates…",
+    text: "This takes a moment.",
+  },
   downloading: {
     art: "downloading",
     title: "Downloading the new version",
@@ -26,7 +42,11 @@ const COPY: Record<UpdateStatus, { art: CardArt; title: string; text: string }> 
     title: "A new version is ready",
     text: "Update now, it takes a second. Otherwise it installs the next time you leave the app.",
   },
-  installing: { art: "update", title: "Installing the update…", text: "pOS restarts in a moment." },
+  installing: {
+    art: "update",
+    title: "Installing the update…",
+    text: "pOS restarts in a moment.",
+  },
   current: {
     art: "updated",
     title: "pOS is up to date",
@@ -37,11 +57,19 @@ const COPY: Record<UpdateStatus, { art: CardArt; title: string; text: string }> 
     title: "You're offline",
     text: "pOS checks for updates as soon as you're back online.",
   },
-  error: { art: "error", title: "Couldn't check for updates", text: "Check your connection and try again." },
+  error: {
+    art: "error",
+    title: "Couldn't check for updates",
+    text: "Check your connection and try again.",
+  },
 };
 
 /** Version, status and the Check / Update now buttons. */
-export function UpdateStatusCard({ layout = "hero" }: { layout?: "hero" | "compact" }) {
+export function UpdateStatusCard({
+  layout = "hero",
+}: {
+  layout?: "hero" | "compact";
+}) {
   const t = useT();
   const { status, checkedAt } = useAppUpdate();
   const [, tick] = useState(0);
@@ -51,10 +79,16 @@ export function UpdateStatusCard({ layout = "hero" }: { layout?: "hero" | "compa
     return () => clearInterval(id);
   }, []);
   const c = COPY[status];
-  const busy = status === "checking" || status === "idle" || status === "installing";
+  const busy =
+    status === "checking" || status === "idle" || status === "installing";
   const primary: CardAction | undefined =
     status === "ready" || status === "installing"
-      ? { label: "Update now", icon: "download", run: installUpdate, busy: status === "installing" }
+      ? {
+          label: "Update now",
+          icon: "download",
+          run: installUpdate,
+          busy: status === "installing",
+        }
       : status === "unsupported"
         ? undefined
         : {
@@ -65,7 +99,9 @@ export function UpdateStatusCard({ layout = "hero" }: { layout?: "hero" | "compa
           };
   const meta = [
     t("Version {v}", { v: __APP_VERSION__ }),
-    checkedAt && status !== "unsupported" ? t("checked {when}", { when: t(relTime(new Date(checkedAt))) }) : "",
+    checkedAt && status !== "unsupported"
+      ? t("checked {when}", { when: t(relTime(new Date(checkedAt))) })
+      : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -96,7 +132,12 @@ export function UpdateReadyCard() {
         eyebrow="App update"
         title="A new version of pOS is ready"
         text="It takes a second, and nothing you've saved is lost."
-        primary={{ label: "Update now", icon: "download", run: installUpdate, busy: status === "installing" }}
+        primary={{
+          label: "Update now",
+          icon: "download",
+          run: installUpdate,
+          busy: status === "installing",
+        }}
         secondary={{
           label: "Later",
           run: () => {

@@ -1,7 +1,11 @@
 /** TDS on rent under section 194-IB (worker/server/domain/billing.ts `tds194IB`). */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tds194IB, TDS_194IB_RATE, TDS_194IB_RATE_NO_PAN } from "../../worker/server/domain/billing.ts";
+import {
+  tds194IB,
+  TDS_194IB_RATE,
+  TDS_194IB_RATE_NO_PAN,
+} from "../../worker/server/domain/billing.ts";
 
 /** Rent of `rent` for each month from `from` to `to` (YYYY-MM). */
 function months(from: string, to: string, rent: number) {
@@ -26,7 +30,11 @@ test("rates", () => {
 });
 
 test("rent over ₹50,000 a month: 2% of the year's rent, deducted in March, Form 26QC 30 days later", () => {
-  const r = tds194IB({ months: months("2026-04", "2027-03", 60_000), fy: 2026, landlordHasPan: true });
+  const r = tds194IB({
+    months: months("2026-04", "2027-03", 60_000),
+    fy: 2026,
+    landlordHasPan: true,
+  });
   assert.deepEqual(r, {
     applies: true,
     rentForYear: 7_20_000,
@@ -38,7 +46,11 @@ test("rent over ₹50,000 a month: 2% of the year's rent, deducted in March, For
 });
 
 test("rent of ₹50,000 or less never needs TDS", () => {
-  const r = tds194IB({ months: months("2026-04", "2027-03", 50_000), fy: 2026, landlordHasPan: true });
+  const r = tds194IB({
+    months: months("2026-04", "2027-03", 50_000),
+    fy: 2026,
+    landlordHasPan: true,
+  });
   assert.equal(r.applies, false);
   assert.equal(r.tds, 0);
   assert.equal(r.rentForYear, 6_00_000);
@@ -53,7 +65,11 @@ test("one month over the threshold is enough", () => {
 });
 
 test("no PAN: 20%, but never more than the last month's rent", () => {
-  const r = tds194IB({ months: months("2026-04", "2027-03", 60_000), fy: 2026, landlordHasPan: false });
+  const r = tds194IB({
+    months: months("2026-04", "2027-03", 60_000),
+    fy: 2026,
+    landlordHasPan: false,
+  });
   assert.equal(r.rate, 0.2);
   assert.equal(r.tds, 60_000);
 });
@@ -73,7 +89,10 @@ test("a tenancy ending mid-year deducts in its last month", () => {
 
 test("months outside the financial year and unbilled months are ignored", () => {
   const r = tds194IB({
-    months: [...months("2026-01", "2026-03", 90_000), ...months("2026-04", "2026-06", 0)],
+    months: [
+      ...months("2026-01", "2026-03", 90_000),
+      ...months("2026-04", "2026-06", 0),
+    ],
     fy: 2026,
     landlordHasPan: true,
   });

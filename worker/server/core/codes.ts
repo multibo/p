@@ -20,7 +20,11 @@ async function mac(kind: CodeKind, id: number): Promise<string> {
     false,
     ["sign"],
   );
-  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(`pos-code:${kind}:${id}`));
+  const sig = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    enc.encode(`pos-code:${kind}:${id}`),
+  );
   return base64url(new Uint8Array(sig)).slice(0, 12);
 }
 
@@ -29,7 +33,10 @@ export async function signedCode(kind: CodeKind, id: number): Promise<string> {
 }
 
 /** The id inside a valid code, or null for anything malformed or forged. */
-export async function readCode(kind: CodeKind, code: string): Promise<number | null> {
+export async function readCode(
+  kind: CodeKind,
+  code: string,
+): Promise<number | null> {
   const m = /^([0-9a-z]{1,10})-([\w-]{12})$/.exec(code ?? "");
   if (!m) return null;
   const id = parseInt(m[1], 36);

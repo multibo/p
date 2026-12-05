@@ -9,11 +9,18 @@ import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import postgres from "postgres";
 
-export const migrationsDir = join(import.meta.dirname, "../../supabase/migrations");
+export const migrationsDir = join(
+  import.meta.dirname,
+  "../../supabase/migrations",
+);
 
 /** Applies every migration file in order (each file is one multi-statement script). */
-export async function applyMigrations(run: (sqlText: string) => Promise<unknown>) {
-  for (const name of (await readdir(migrationsDir)).filter((n) => n.endsWith(".sql")).sort()) {
+export async function applyMigrations(
+  run: (sqlText: string) => Promise<unknown>,
+) {
+  for (const name of (await readdir(migrationsDir))
+    .filter((n) => n.endsWith(".sql"))
+    .sort()) {
     await run(await readFile(join(migrationsDir, name), "utf8"));
   }
 }
@@ -31,13 +38,21 @@ export async function startLocalPg(
   const pg = await PGlite.create(opts.dataDir ? { dataDir: opts.dataDir } : {});
   if (opts.migrate !== false) {
     const done = await pg
-      .query<{ n: number }>("select count(*)::int as n from pg_tables where tablename = 'charges'")
+      .query<{ n: number }>(
+        "select count(*)::int as n from pg_tables where tablename = 'charges'",
+      )
       .then((r) => r.rows[0]?.n ?? 0);
     if (!done) await applyMigrations((text) => pg.exec(text));
   }
-  const server = new PGLiteSocketServer({ db: pg, port: opts.port ?? 0, host: "127.0.0.1" });
+  const server = new PGLiteSocketServer({
+    db: pg,
+    port: opts.port ?? 0,
+    host: "127.0.0.1",
+  });
   await server.start();
-  const addr = (server as unknown as { server?: { address(): { port: number } } }).server?.address();
+  const addr = (
+    server as unknown as { server?: { address(): { port: number } } }
+  ).server?.address();
   const port = addr?.port ?? opts.port ?? 5432;
   const url = `postgres://postgres:postgres@127.0.0.1:${port}/postgres?sslmode=disable`;
   // PGlite runs one query at a time, so one connection.
@@ -46,8 +61,18 @@ export async function startLocalPg(
     prepare: false,
     onnotice: () => {},
     types: {
-      int8: { to: 20, from: [20], serialize: (v: unknown) => String(v), parse: (v: string) => Number(v) },
-      numeric: { to: 1700, from: [1700], serialize: (v: unknown) => String(v), parse: (v: string) => Number(v) },
+      int8: {
+        to: 20,
+        from: [20],
+        serialize: (v: unknown) => String(v),
+        parse: (v: string) => Number(v),
+      },
+      numeric: {
+        to: 1700,
+        from: [1700],
+        serialize: (v: unknown) => String(v),
+        parse: (v: string) => Number(v),
+      },
     },
   });
   return {

@@ -33,11 +33,13 @@ export interface Preview {
 export const PAGE_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
-  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
   "Referrer-Policy": "strict-origin-when-cross-origin",
-  "Permissions-Policy": "camera=(self), geolocation=()",
+  "Permissions-Policy":
+    "camera=(self), geolocation=(), microphone=(), payment=(), usb=()",
+  "Cross-Origin-Opener-Policy": "same-origin",
   "Content-Security-Policy":
-    "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; img-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; worker-src 'self' blob:",
+    "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self' blob:",
 };
 
 /** Share images (1200×630 JPEG, well under WhatsApp's ~300 KB preview limit). */
@@ -52,7 +54,8 @@ export const APP_PREVIEW: Preview = {
   description:
     "Track rent, confirm UPI payments, handle repairs and share receipts. For landlords, staff and tenants in India.",
   image: SHARE_IMAGES.app,
-  imageAlt: "pOS app icon beside an apartment building and a phone showing rent paid",
+  imageAlt:
+    "pOS app icon beside an apartment building and a phone showing rent paid",
 };
 
 const UNIT_PREVIEW: Preview = {
@@ -63,7 +66,7 @@ const UNIT_PREVIEW: Preview = {
   imageAlt: APP_PREVIEW.imageAlt,
 };
 
-/** True for the paths whose page gets a link-specific preview (the Pages Functions routes in public/_routes.json). */
+/** True for the paths whose page gets a link-specific preview (FUNCTION_ROUTES in scripts/vercel-output.mjs). */
 export function isPreviewPath(pathname: string): boolean {
   return pathname === "/" || /^\/(join|verify|u)\/[^/]+\/?$/.test(pathname);
 }
@@ -84,7 +87,8 @@ const MONTHS = [
   "November",
   "December",
 ];
-const monthName = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1] ?? ""} ${m.slice(0, 4)}`.trim();
+const monthName = (m: string) =>
+  `${MONTHS[Number(m.slice(5, 7)) - 1] ?? ""} ${m.slice(0, 4)}`.trim();
 const rupees = (n: number) => `₹${new Intl.NumberFormat("en-IN").format(n)}`;
 const shortDate = (d: Date | string) =>
   new Date(d).toLocaleDateString("en-IN", {
@@ -94,7 +98,11 @@ const shortDate = (d: Date | string) =>
     timeZone: "Asia/Kolkata",
   });
 const firstName = (s: string) => (s || "").trim().split(/[\s&]/)[0] ?? "";
-const METHODS: Record<string, string> = { upi: "UPI", cash: "cash", bank: "bank transfer" };
+const METHODS: Record<string, string> = {
+  upi: "UPI",
+  cash: "cash",
+  bank: "bank transfer",
+};
 
 /* ---------- per-link previews ---------- */
 
@@ -103,13 +111,23 @@ const PIN_LIMIT = 5;
 async function invitePreview(token: string): Promise<Preview> {
   const generic: Preview = {
     title: "You're invited to pOS",
-    description: "Open the link and enter the 6-digit PIN your landlord gives you to join their workspace on pOS.",
+    description:
+      "Open the link and enter the 6-digit PIN your landlord gives you to join their workspace on pOS.",
     image: SHARE_IMAGES.invite,
     imageAlt: "A pOS invite card with a QR code and a PIN",
   };
   if (!/^[\w-]{8,128}$/.test(token)) return generic;
-  const [inv] = await db.select().from(invites).where(eq(invites.token, token)).limit(1);
-  if (!inv) return { ...generic, title: "This pOS invite link isn't valid", description: "Ask for a new invite link." };
+  const [inv] = await db
+    .select()
+    .from(invites)
+    .where(eq(invites.token, token))
+    .limit(1);
+  if (!inv)
+    return {
+      ...generic,
+      title: "This pOS invite link isn't valid",
+      description: "Ask for a new invite link.",
+    };
   const owner = await ownerProfile(inv.ownerId);
   const ownerName = (owner?.fullName ?? "").trim();
   let unitLabel = "";
@@ -118,7 +136,10 @@ async function invitePreview(token: string): Promise<Preview> {
     const [u] = await db.select().from(units).where(eq(units.id, inv.unitId));
     if (u) {
       unitLabel = u.label;
-      const [p] = await db.select().from(properties).where(eq(properties.id, u.propertyId));
+      const [p] = await db
+        .select()
+        .from(properties)
+        .where(eq(properties.id, u.propertyId));
       propertyName = p?.name ?? "";
     }
   }
@@ -129,9 +150,18 @@ async function invitePreview(token: string): Promise<Preview> {
       title: "This pOS invite has already been used",
       description: `If that was you, just sign in. If not, ${askOwner.charAt(0).toLowerCase()}${askOwner.slice(1)}`,
     };
-  if (inv.expiresAt < new Date()) return { ...generic, title: "This pOS invite has expired", description: askOwner };
+  if (inv.expiresAt < new Date())
+    return {
+      ...generic,
+      title: "This pOS invite has expired",
+      description: askOwner,
+    };
   if (inv.attempts >= PIN_LIMIT)
-    return { ...generic, title: "This pOS invite is locked", description: `Too many wrong PINs. ${askOwner}` };
+    return {
+      ...generic,
+      title: "This pOS invite is locked",
+      description: `Too many wrong PINs. ${askOwner}`,
+    };
 
   const who = ownerName || "Your landlord";
   const place = [unitLabel, propertyName].filter(Boolean).join(", ");
@@ -149,7 +179,8 @@ async function invitePreview(token: string): Promise<Preview> {
 async function receiptPreview(code: string): Promise<Preview> {
   const generic: Preview = {
     title: "Check a pOS rent receipt",
-    description: "Open the link to check a rent receipt against the landlord's ledger.",
+    description:
+      "Open the link to check a rent receipt against the landlord's ledger.",
     image: SHARE_IMAGES.receipt,
     imageAlt: "A rent receipt with a green verified stamp and a QR code",
   };
@@ -160,7 +191,9 @@ async function receiptPreview(code: string): Promise<Preview> {
   const r = await receiptData(d.ownerId, d.paymentId);
   if (!r) return generic;
   const span =
-    r.monthTo && r.monthTo !== r.month ? `${monthName(r.month)} – ${monthName(r.monthTo)}` : monthName(r.month);
+    r.monthTo && r.monthTo !== r.month
+      ? `${monthName(r.month)} – ${monthName(r.monthTo)}`
+      : monthName(r.month);
   const place = [r.unitLabel, r.propertyName].filter(Boolean).join(", ");
   const parts = [
     `Receipt ${r.number} for ${span}`,
@@ -170,7 +203,9 @@ async function receiptPreview(code: string): Promise<Preview> {
   ].filter(Boolean);
   return {
     ...generic,
-    title: r.voided ? `Voided rent receipt · ${rupees(r.amount)}` : `Genuine rent receipt · ${rupees(r.amount)}`,
+    title: r.voided
+      ? `Voided rent receipt · ${rupees(r.amount)}`
+      : `Genuine rent receipt · ${rupees(r.amount)}`,
     description: r.voided
       ? `${parts.join(" · ")}. This receipt was voided${r.voidedOn ? ` on ${shortDate(r.voidedOn)}` : ""}.`
       : `${parts.join(" · ")}. Tap to check it against the landlord's ledger.`,
@@ -194,9 +229,17 @@ export async function previewFor(pathname: string): Promise<Preview> {
   } catch (e) {
     console.error("link preview lookup failed", e);
     return m[1] === "join"
-      ? { ...APP_PREVIEW, title: "You're invited to pOS", image: SHARE_IMAGES.invite }
+      ? {
+          ...APP_PREVIEW,
+          title: "You're invited to pOS",
+          image: SHARE_IMAGES.invite,
+        }
       : m[1] === "verify"
-        ? { ...APP_PREVIEW, title: "Check a pOS rent receipt", image: SHARE_IMAGES.receipt }
+        ? {
+            ...APP_PREVIEW,
+            title: "Check a pOS rent receipt",
+            image: SHARE_IMAGES.receipt,
+          }
         : UNIT_PREVIEW;
   }
 }
@@ -204,14 +247,24 @@ export async function previewFor(pathname: string): Promise<Preview> {
 /* ---------- writing the tags ---------- */
 
 const escapeAttr = (s: string) =>
-  s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+  s
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+const clip = (s: string, n: number) =>
+  s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s;
 
 /**
  * Replaces the page title, description, Open Graph and Twitter tags in `html` with ones for `p`. Image and page URLs
  * are made absolute with `origin`, because WhatsApp drops previews whose image URL is relative.
  */
-export function applyPreview(html: string, p: Preview, origin: string, pageUrl: string): string {
+export function applyPreview(
+  html: string,
+  p: Preview,
+  origin: string,
+  pageUrl: string,
+): string {
   const title = clip(p.title, 90);
   const description = clip(p.description, 240);
   const image = new URL(p.image, origin).toString();
@@ -225,7 +278,11 @@ export function applyPreview(html: string, p: Preview, origin: string, pageUrl: 
     `<meta property="og:title" content="${escapeAttr(title)}" />`,
     `<meta property="og:description" content="${escapeAttr(description)}" />`,
     `<meta property="og:image" content="${escapeAttr(image)}" />`,
-    ...(image.startsWith("https:") ? [`<meta property="og:image:secure_url" content="${escapeAttr(image)}" />`] : []),
+    ...(image.startsWith("https:")
+      ? [
+          `<meta property="og:image:secure_url" content="${escapeAttr(image)}" />`,
+        ]
+      : []),
     `<meta property="og:image:type" content="image/jpeg" />`,
     `<meta property="og:image:width" content="1200" />`,
     `<meta property="og:image:height" content="630" />`,
@@ -237,7 +294,10 @@ export function applyPreview(html: string, p: Preview, origin: string, pageUrl: 
   ].join("\n    ");
   const stripped = html
     .replace(/<title>[^<]*<\/title>\s*/i, "")
-    .replace(/<meta\s+(?:property|name)="(?:og:[^"]*|twitter:[^"]*|description)"[^>]*>\s*/gi, "");
+    .replace(
+      /<meta\s+(?:property|name)="(?:og:[^"]*|twitter:[^"]*|description)"[^>]*>\s*/gi,
+      "",
+    );
   return stripped.replace(/<head>/i, `<head>\n    ${tags}`);
 }
 
@@ -259,16 +319,25 @@ function publicOrigin(requestUrl: URL): string {
  * preview tags and the page security headers. Used by the Vercel function for `/`, `/join/*`, `/verify/*` and `/u/*`
  * (worker/vercel.ts), and by the local server (scripts/dev-api.mjs).
  */
-export async function servePreview(request: Request, shellHtml: string | null): Promise<Response> {
+export async function servePreview(
+  request: Request,
+  shellHtml: string | null,
+): Promise<Response> {
   if (!shellHtml) return new Response("Not found", { status: 404 });
-  if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
+  if (request.method !== "GET" && request.method !== "HEAD")
+    return new Response("Method not allowed", { status: 405 });
 
   const url = new URL(request.url);
   let html = shellHtml;
   try {
     const origin = publicOrigin(url);
     const preview = await previewFor(url.pathname);
-    html = applyPreview(html, preview, origin, new URL(url.pathname, origin).toString());
+    html = applyPreview(
+      html,
+      preview,
+      origin,
+      new URL(url.pathname, origin).toString(),
+    );
   } catch (e) {
     console.error("link preview failed; serving the plain app shell", e);
   }
@@ -278,5 +347,8 @@ export async function servePreview(request: Request, shellHtml: string | null): 
   // Invite and receipt states change; the shell's scripts are content-hashed, so revalidating costs little.
   headers.set("cache-control", "no-cache");
   for (const [k, v] of Object.entries(PAGE_HEADERS)) headers.set(k, v);
-  return new Response(request.method === "HEAD" ? null : html, { status: 200, headers });
+  return new Response(request.method === "HEAD" ? null : html, {
+    status: 200,
+    headers,
+  });
 }

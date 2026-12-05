@@ -1,0 +1,226 @@
+/* Rent calendar (screens/owner/RentCalendar.tsx). Uses the status colours from base.css. */
+
+.cal-card {
+  padding: 14px 12px 12px;
+  background:
+    radial-gradient(
+      120% 70% at 0% 0%,
+      color-mix(in srgb, var(--accent) 9%, transparent),
+      transparent 60%
+    ),
+    var(--bg-elevated);
+}
+.cal-head {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 0 2px 10px;
+}
+.cal-nav {
+  width: 36px;
+  height: 36px;
+}
+.cal-nav svg {
+  width: 18px;
+  height: 18px;
+}
+.cal-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  text-align: center;
+}
+.cal-title strong {
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+.cal-progress {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--fill-3);
+  overflow: hidden;
+  margin: 0 4px 12px;
+}
+.cal-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--green), var(--mint));
+  transform-origin: left;
+  transition: transform 0.6s var(--spring);
+}
+
+.cal-grid {
+  display: grid;
+  /* minmax(0, 1fr): an aspect-ratio cell's automatic minimum size would otherwise widen the columns past the card */
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.cal-wd {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--label-2);
+  padding: 2px 0 6px;
+}
+.cal-day {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 1 / 1.08;
+  min-height: 42px;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--label);
+  font-variant-numeric: tabular-nums;
+  transition:
+    transform 0.25s var(--spring),
+    background-color 0.2s;
+}
+.cal-day.blank {
+  pointer-events: none;
+}
+.cal-day .num {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+}
+.cal-day.past:not(.busy) .num {
+  color: var(--label-2);
+}
+.cal-day.busy {
+  background: var(--fill-3);
+}
+.cal-day.busy .num {
+  font-weight: 650;
+}
+.cal-day:active {
+  transform: scale(0.92);
+}
+.cal-day.today .num {
+  color: var(--accent);
+  font-weight: 750;
+}
+.cal-day.today::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 11px;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent);
+  pointer-events: none;
+}
+.cal-day.on {
+  background: var(--accent-fill);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.cal-day.on .num {
+  color: var(--on-accent);
+}
+.cal-day.on::after {
+  display: none;
+}
+.cal-day.on .dot {
+  box-shadow: 0 0 0 1.5px var(--accent-fill);
+}
+.cal-day:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.cal-dots {
+  display: flex;
+  gap: 3px;
+  height: 6px;
+  align-items: center;
+}
+.dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--label-3);
+  flex: none;
+}
+.dot.s-overdue {
+  background: var(--red);
+}
+.dot.s-due,
+.dot.s-partial {
+  background: var(--orange);
+}
+.dot.s-awaiting {
+  background: var(--purple);
+}
+.dot.s-paid {
+  background: var(--green);
+}
+.dot.s-upcoming {
+  background: var(--label-3);
+}
+.dot.promise {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.6px var(--accent);
+}
+.cal-day.on .dot.promise {
+  box-shadow: inset 0 0 0 1.6px #fff;
+}
+
+.cal-legend {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 10px 4px 0;
+  border-top: 0.5px solid var(--separator);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12px;
+  color: var(--label-2);
+}
+.cal-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cal-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 0 var(--gap) 22px;
+}
+.cal-stats .k {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+.cal-stats .v {
+  font-size: 17px;
+  margin-top: 2px;
+}
+
+@media (max-width: 360px) {
+  .cal-day {
+    min-height: 36px;
+    border-radius: 11px;
+  }
+  .cal-stats .v {
+    font-size: 15px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cal-progress span,
+  .cal-day {
+    transition: none;
+  }
+}
+.cal-stats .k.c-green {
+  color: var(--green-text);
+}
+.cal-stats .k.c-orange {
+  color: var(--orange-text);
+}

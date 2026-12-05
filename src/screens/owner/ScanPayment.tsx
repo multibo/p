@@ -5,15 +5,33 @@ import { useAuth } from "../../lib/auth";
 import { dateLabel, monthLabel, rupees, todayISO } from "../../lib/format";
 import { haptic } from "../../lib/ui/perf";
 import { useT } from "../../lib/i18n";
-import { proofDetails, scanProof, takeSharedImage, type ProofMatch, type ScannedProof } from "../../lib/proof";
+import {
+  proofDetails,
+  scanProof,
+  takeSharedImage,
+  type ProofMatch,
+  type ProofRead,
+  type ScannedProof,
+} from "../../lib/proof";
 import { proofWarningText } from "../../lib/proofText";
 import { api } from "../../lib/api";
 import type { RecordPaymentResult } from "../../lib/types";
 import { useWhatsAppReceipt } from "../../lib/share/useWhatsAppReceipt";
 import { warmReceipt } from "../../lib/share/whatsappReceipt";
 import { features } from "../../lib/features";
-import { Avatar, Field, FormError, Lightbox, Page, Section, Segmented, Spinner, useToast } from "../../components/kit";
+import {
+  Avatar,
+  Field,
+  FormError,
+  Lightbox,
+  Page,
+  Section,
+  Segmented,
+  Spinner,
+  useToast,
+} from "../../components/kit";
 import { I } from "../../components/icons";
+import { ScanLive } from "../../components/ScanLive";
 import "../../styles/tenant.css";
 import "../../styles/scan.css";
 
@@ -57,6 +75,8 @@ export default function ScanPayment() {
 
   const [step, setStep] = useState<Step>("pick");
   const [stage, setStage] = useState<"upload" | "read">("upload");
+  /** What the AI has finished reading so far (streamed), shown while it reads the rest. */
+  const [live, setLive] = useState<Partial<ProofRead>>({});
   const [proof, setProof] = useState<ScannedProof | null>(null);
   const [tenancyId, setTenancyId] = useState<number | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -69,33 +89,54 @@ export default function ScanPayment() {
   const [busy, setBusy] = useState(false);
   const [zoom, setZoom] = useState<string | null>(null);
   const [clientKey, setClientKey] = useState(newKey);
-  const [saved, setSaved] = useState<{ r: RecordPaymentResult; match: ProofMatch } | null>(null);
+  const [saved, setSaved] = useState<{
+    r: RecordPaymentResult;
+    match: ProofMatch;
+  } | null>(null);
   const wa = useWhatsAppReceipt();
 
   async function start(file: File | null | undefined) {
     if (!file) return;
-    if (!file.type.startsWith("image/")) return toast(t("Choose a picture (screenshot or photo)"), "alert");
+    if (!file.type.startsWith("image/"))
+      return toast(t("Choose a picture (screenshot or photo)"), "alert");
     setErr("");
+    setLive({});
+    setStage("upload");
     setStep("reading");
     try {
-      const p = await scanProof(file, setStage);
+      const p = await scanProof(file, setStage, (part) =>
+        setLive((was) => ({ ...was, ...part })),
+      );
       const r = p.scan.read;
       setProof(p);
       setClientKey(newKey());
       const best = p.scan.matches[0];
-      setTenancyId(best && (p.scan.confident || isTenant || p.scan.matches.length === 1) ? best.tenancyId : null);
-      setAmount(r.amount ? String(r.amount) : best?.due ? String(best.due) : "");
+      setTenancyId(
+        best && (p.scan.confident || isTenant || p.scan.matches.length === 1)
+          ? best.tenancyId
+          : null,
+      );
+      setAmount(
+        r.amount ? String(r.amount) : best?.due ? String(best.due) : "",
+      );
       setPaidOn(r.paidOn ?? todayISO());
       setMethod(r.method ?? "upi");
       setUtr(r.utr);
-      setNote(r.app ? `${r.app}${r.payerName ? ` · from ${r.payerName}` : ""}` : "");
+      setNote(
+        r.app ? `${r.app}${r.payerName ? ` · from ${r.payerName}` : ""}` : "",
+      );
       setShowAll(false);
       setStep("review");
       haptic(p.scan.ai && r.amount ? "success" : "tap");
     } catch (e) {
       setStep("pick");
       haptic("warn");
-      toast(e instanceof ApiError ? e.message : t("Couldn't read that picture. Try again."), "alert");
+      toast(
+        e instanceof ApiError
+          ? e.message
+          : t("Couldn't read that picture. Try again."),
+        "alert",
+      );
     }
   }
 
@@ -118,13 +159,17 @@ export default function ScanPayment() {
 
   async function save() {
     if (!proof) return;
-    if (!chosen) return setErr(isTenant ? "Choose the unit this payment is for." : "Choose who paid.");
+    if (!chosen)
+      return setErr(
+        isTenant ? "Choose the unit this payment is for." : "Choose who paid.",
+      );
     const n = Math.round(Number(amount.replace(/[,\s₹]/g, "")));
     if (!n || n < 1) return setErr("Enter the amount.");
     const clean = utr.replace(/\s/g, "");
     if (clean && !/^[A-Za-z0-9]{6,40}$/.test(clean))
       return setErr("Check the UTR / reference. Letters and digits only.");
-    if (paidOn > todayISO()) return setErr("The payment date can't be in the future.");
+    if (paidOn > todayISO())
+      return setErr("The payment date can't be in the future.");
     setErr("");
     setBusy(true);
     try {
@@ -135,9 +180,13 @@ export default function ScanPayment() {
         proofKey: proof.key,
         proofDetails: proofDetails(proof.scan.read),
       };
-      if (isTenant) body.note = note.trim() || "Reported with a payment screenshot";
+      if (isTenant)
+        body.note = note.trim() || "Reported with a payment screenshot";
       else Object.assign(body, { method, paidOn, note: note.trim() });
-      const r = await api<RecordPaymentResult>(`/api/tenancies/${chosen.tenancyId}/payments`, { body });
+      const r = await api<RecordPaymentResult>(
+        `/api/tenancies/${chosen.tenancyId}/payments`,
+        { body },
+      );
       haptic("money");
       invalidate("/api/");
       setSaved({ r, match: chosen });
@@ -150,7 +199,11 @@ export default function ScanPayment() {
       }
     } catch (e) {
       haptic("warn");
-      setErr(e instanceof ApiError ? e.message : "Couldn't save that. Please try again.");
+      setErr(
+        e instanceof ApiError
+          ? e.message
+          : "Couldn't save that. Please try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -167,7 +220,11 @@ export default function ScanPayment() {
   const read = proof?.scan.read;
 
   return (
-    <Page title={isTenant ? "Add payment proof" : "Scan payment"} back="/" tabs={false}>
+    <Page
+      title={isTenant ? "Add payment proof" : "Scan payment"}
+      back="/"
+      tabs={false}
+    >
       <input
         ref={fileRef}
         type="file"
@@ -198,7 +255,9 @@ export default function ScanPayment() {
               role="button"
               tabIndex={0}
               onClick={() => fileRef.current?.click()}
-              onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && fileRef.current?.click()}
+              onKeyDown={(e) =>
+                (e.key === "Enter" || e.key === " ") && fileRef.current?.click()
+              }
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 e.preventDefault();
@@ -208,19 +267,32 @@ export default function ScanPayment() {
               <div className="scan-orb" aria-hidden="true">
                 <I.sparkle />
               </div>
-              <div className="t-title3">{t("Drop in a payment screenshot")}</div>
+              <div className="t-title3">
+                {t("Drop in a payment screenshot")}
+              </div>
               <div className="t-sub c2 mt8">
                 {isTenant
-                  ? t("AI reads the amount, date and UTR from your UPI app's screenshot and sends it to your owner.")
+                  ? t(
+                      "AI reads the amount, date and UTR from your UPI app's screenshot and sends it to your owner.",
+                    )
                   : t(
                       "GPay, PhonePe, Paytm or bank screenshots, SMS or WhatsApp chats. AI reads the amount, date, payer and UTR, and finds the tenant.",
                     )}
               </div>
-              <div className="btn-row mt16" onClick={(e) => e.stopPropagation()}>
-                <button className="btn" onClick={() => fileRef.current?.click()}>
+              <div
+                className="btn-row mt16"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <button
+                  className="btn"
+                  onClick={() => fileRef.current?.click()}
+                >
                   <I.inbox /> {t("Choose picture")}
                 </button>
-                <button className="btn tinted" onClick={() => camRef.current?.click()}>
+                <button
+                  className="btn tinted"
+                  onClick={() => camRef.current?.click()}
+                >
                   <I.camera /> {t("Take photo")}
                 </button>
               </div>
@@ -230,33 +302,51 @@ export default function ScanPayment() {
             <ol className="scan-steps">
               <li>
                 <b>{t("Read")}</b>
-                <span>{t("Amount, date, payer, UPI ID and transaction ID are read from the picture.")}</span>
+                <span>
+                  {t(
+                    "Amount, date, payer, UPI ID and transaction ID are read from the picture.",
+                  )}
+                </span>
               </li>
               <li>
                 <b>{t("Match")}</b>
                 <span>
                   {isTenant
                     ? t("It's linked to your rent, oldest month first.")
-                    : t("The tenant is found from their phone number, name, WhatsApp chat or the amount due.")}
+                    : t(
+                        "The tenant is found from their phone number, name, WhatsApp chat or the amount due.",
+                      )}
                 </span>
               </li>
               <li>
                 <b>{t(isTenant ? "Send" : "Confirm")}</b>
                 <span>
                   {isTenant
-                    ? t("Your owner sees the screenshot with your payment and confirms it.")
-                    : t("One tap confirms it, makes the receipt and opens WhatsApp to send it to the tenant.")}
+                    ? t(
+                        "Your owner sees the screenshot with your payment and confirms it.",
+                      )
+                    : t(
+                        "One tap confirms it, makes the receipt and opens WhatsApp to send it to the tenant.",
+                      )}
                 </span>
               </li>
             </ol>
           </Section>
           {!isTenant && (
-            <Section footer={t("On Android, install pOS, then share a screenshot from WhatsApp or Gallery to pOS.")}>
+            <Section
+              footer={t(
+                "On Android, install pOS, then share a screenshot from WhatsApp or Gallery to pOS.",
+              )}
+            >
               <div className="banner blue">
                 <I.share />
                 <div className="grow">
                   <b>{t("Tip: share straight from WhatsApp")}</b>
-                  <span>{t("Long-press a payment screenshot in WhatsApp, tap Share, then choose pOS.")}</span>
+                  <span>
+                    {t(
+                      "Long-press a payment screenshot in WhatsApp, tap Share, then choose pOS.",
+                    )}
+                  </span>
                 </div>
               </div>
             </Section>
@@ -271,14 +361,28 @@ export default function ScanPayment() {
               <I.sparkle />
             </div>
             <div className="t-headline mt16">
-              {stage === "upload" ? t("Uploading picture…") : t("AI is reading it…")}
+              {stage === "upload"
+                ? t("Uploading picture…")
+                : t("AI is reading it…")}
             </div>
-            <div className="t-sub c2 mt8">{t("Amount, date, payer and transaction ID")}</div>
-            <div className="scan-shimmer mt16" aria-hidden="true">
-              <i />
-              <i />
-              <i />
+            <div className="t-sub c2 mt8">
+              {t("Amount, date, payer and transaction ID")}
             </div>
+            <ScanLive
+              fields={[
+                {
+                  label: "Amount",
+                  value: live.amount ? rupees(live.amount) : null,
+                  big: true,
+                },
+                {
+                  label: "Paid on",
+                  value: live.paidOn ? dateLabel(live.paidOn) : null,
+                },
+                { label: "From", value: live.payerName || null },
+                { label: "UTR", value: live.utr || null, mono: true },
+              ]}
+            />
           </div>
         </Section>
       )}
@@ -287,7 +391,11 @@ export default function ScanPayment() {
         <>
           <Section>
             <div className="scan-summary card">
-              <button className="scan-thumb" onClick={() => setZoom(proof.preview)} aria-label={t("View picture")}>
+              <button
+                className="scan-thumb"
+                onClick={() => setZoom(proof.preview)}
+                aria-label={t("View picture")}
+              >
                 <img src={proof.preview} alt="" />
               </button>
               <div className="grow">
@@ -297,15 +405,21 @@ export default function ScanPayment() {
                   ) : (
                     <span className="pill gray">{t("Manual")}</span>
                   )}
-                  {read.status === "success" && <span className="pill green">{t("Successful")}</span>}
+                  {read.status === "success" && (
+                    <span className="pill green">{t("Successful")}</span>
+                  )}
                   {read.app && <span className="pill gray">{read.app}</span>}
                 </div>
-                <div className="amount-lg mt8 money">{amount ? rupees(Number(amount) || 0) : "₹—"}</div>
+                <div className="amount-lg mt8 money">
+                  {amount ? rupees(Number(amount) || 0) : "₹—"}
+                </div>
                 <div className="t-sub c2">
                   {read.payerName || read.chatContact || t("Payer not shown")}
                   {read.paidOn ? ` · ${dateLabel(read.paidOn, true)}` : ""}
                 </div>
-                {read.note && <div className="t-foot c2 mt8">{t(read.note)}</div>}
+                {read.note && (
+                  <div className="t-foot c2 mt8">{t(read.note)}</div>
+                )}
               </div>
             </div>
           </Section>
@@ -326,9 +440,15 @@ export default function ScanPayment() {
 
           <Section title={isTenant ? "For" : "Who paid"}>
             {matches.length === 0 ? (
-              <div className="card t-sub c2">{t("There are no current tenancies to link this to.")}</div>
+              <div className="card t-sub c2">
+                {t("There are no current tenancies to link this to.")}
+              </div>
             ) : (
-              <div className="list match-list" role="radiogroup" aria-label={t("Who paid")}>
+              <div
+                className="list match-list"
+                role="radiogroup"
+                aria-label={t("Who paid")}
+              >
                 {visible.map((m, i) => (
                   <button
                     key={m.tenancyId}
@@ -345,12 +465,20 @@ export default function ScanPayment() {
                     <span className="grow">
                       <span className="title" style={{ display: "block" }}>
                         {m.tenantName}
-                        {i === 0 && m.score >= 40 && <span className="pill accent best">{t("Best match")}</span>}
+                        {i === 0 && m.score >= 40 && (
+                          <span className="pill accent best">
+                            {t("Best match")}
+                          </span>
+                        )}
                       </span>
                       <span className="sub" style={{ display: "block" }}>
                         {m.unitLabel}
-                        {m.due > 0 ? ` · ${t("{amount} due", { amount: rupees(m.due) })}` : ` · ${t("Nothing due")}`}
-                        {m.month ? ` · ${t("from {month}", { month: monthLabel(m.month) })}` : ""}
+                        {m.due > 0
+                          ? ` · ${t("{amount} due", { amount: rupees(m.due) })}`
+                          : ` · ${t("Nothing due")}`}
+                        {m.month
+                          ? ` · ${t("from {month}", { month: monthLabel(m.month) })}`
+                          : ""}
                       </span>
                       {m.reasons.length > 0 && (
                         <span className="match-why">
@@ -366,8 +494,13 @@ export default function ScanPayment() {
                   </button>
                 ))}
                 {!showAll && matches.length > visible.length && (
-                  <button className="row link-row" onClick={() => setShowAll(true)}>
-                    <span className="grow c-accent">{t("Show all {n} tenants", { n: matches.length })}</span>
+                  <button
+                    className="row link-row"
+                    onClick={() => setShowAll(true)}
+                  >
+                    <span className="grow c-accent">
+                      {t("Show all {n} tenants", { n: matches.length })}
+                    </span>
                     <I.chevR className="chev" />
                   </button>
                 )}
@@ -375,12 +508,27 @@ export default function ScanPayment() {
             )}
           </Section>
 
-          <Section title="Details" footer="Filled in from the picture. Change anything that's wrong.">
+          <Section
+            title="Details"
+            footer="Filled in from the picture. Change anything that's wrong."
+          >
             <div className="list">
-              <Field label="Amount" value={amount} onChange={setAmount} inputMode="numeric" prefix="₹" big />
+              <Field
+                label="Amount"
+                value={amount}
+                onChange={setAmount}
+                inputMode="numeric"
+                prefix="₹"
+                big
+              />
               {!isTenant && (
                 <>
-                  <Field label="Paid on" value={paidOn} onChange={setPaidOn} type="date" />
+                  <Field
+                    label="Paid on"
+                    value={paidOn}
+                    onChange={setPaidOn}
+                    type="date"
+                  />
                   <div className="row">
                     <span className="grow title">{t("Method")}</span>
                     <Segmented
@@ -403,13 +551,23 @@ export default function ScanPayment() {
                 placeholder="e.g. 533120984467"
                 maxLength={40}
               />
-              <Field label="Note" value={note} onChange={setNote} placeholder="Optional" maxLength={200} />
+              <Field
+                label="Note"
+                value={note}
+                onChange={setNote}
+                placeholder="Optional"
+                maxLength={200}
+              />
             </div>
             <FormError text={err} />
           </Section>
 
           <Section>
-            <button className="btn green lg" onClick={save} disabled={busy || !chosen}>
+            <button
+              className="btn green lg"
+              onClick={save}
+              disabled={busy || !chosen}
+            >
               {busy ? (
                 <Spinner />
               ) : (
@@ -417,7 +575,9 @@ export default function ScanPayment() {
                   <I.checkCircle />{" "}
                   {chosen
                     ? isTenant
-                      ? t("Send {amount} to the owner", { amount: rupees(Number(amount) || 0) })
+                      ? t("Send {amount} to the owner", {
+                          amount: rupees(Number(amount) || 0),
+                        })
                       : t("Confirm {amount} from {name}", {
                           amount: rupees(Number(amount) || 0),
                           name: chosen.tenantName.split(/[\s&]/)[0],
@@ -449,18 +609,25 @@ export default function ScanPayment() {
             </div>
             <div className="t-sub c2 mt8">
               {isTenant
-                ? t("They'll see your screenshot with the payment. It shows as paid as soon as they confirm.")
-                : t("{n} month(s) updated. The screenshot is saved with the payment for you and {name}.", {
-                    n: saved.r.months,
-                    name: saved.match.tenantName.split(/[\s&]/)[0],
-                  })}
+                ? t(
+                    "They'll see your screenshot with the payment. It shows as paid as soon as they confirm.",
+                  )
+                : t(
+                    "{n} month(s) updated. The screenshot is saved with the payment for you and {name}.",
+                    {
+                      n: saved.r.months,
+                      name: saved.match.tenantName.split(/[\s&]/)[0],
+                    },
+                  )}
             </div>
           </div>
           <div className="stack-8 mt24">
             {!isTenant && features.receipts && (
               <button
                 className="btn whatsapp"
-                onClick={() => void wa.send(saved.r.paymentId, saved.match.tenantPhone)}
+                onClick={() =>
+                  void wa.send(saved.r.paymentId, saved.match.tenantPhone)
+                }
                 disabled={wa.busy === saved.r.paymentId}
               >
                 {wa.busy === saved.r.paymentId ? (
@@ -468,7 +635,9 @@ export default function ScanPayment() {
                 ) : (
                   <>
                     <I.chat />{" "}
-                    {t("Send receipt to {name} on WhatsApp", { name: saved.match.tenantName.split(/[\s&]/)[0] })}
+                    {t("Send receipt to {name} on WhatsApp", {
+                      name: saved.match.tenantName.split(/[\s&]/)[0],
+                    })}
                   </>
                 )}
               </button>
@@ -476,7 +645,10 @@ export default function ScanPayment() {
             <button className="btn tinted" onClick={again}>
               <I.sparkle /> {t("Scan another")}
             </button>
-            <button className="btn gray" onClick={() => nav(isTenant ? "/" : "/rent")}>
+            <button
+              className="btn gray"
+              onClick={() => nav(isTenant ? "/" : "/rent")}
+            >
               {t("Done")}
             </button>
           </div>

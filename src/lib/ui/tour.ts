@@ -31,7 +31,12 @@ export function tourSeen(userId: string) {
 }
 export function markTourSeen(userId: string) {
   try {
-    localStorage.setItem(SEEN_KEY, JSON.stringify([userId, ...seenList().filter((x) => x !== userId)].slice(0, 20)));
+    localStorage.setItem(
+      SEEN_KEY,
+      JSON.stringify(
+        [userId, ...seenList().filter((x) => x !== userId)].slice(0, 20),
+      ),
+    );
   } catch {
     /* storage blocked: the tour may show again next visit */
   }
@@ -101,7 +106,13 @@ export function tourSteps(role: TourRole): TourStep[] {
         text: "The units you look after, with their tenants and open issues.",
       },
       ...(features.meterReadings
-        ? [{ target: "tab:/meters", title: "Meters", text: "Snap a meter photo and pOS reads the number." }]
+        ? [
+            {
+              target: "tab:/meters",
+              title: "Meters",
+              text: "Snap a meter photo and pOS reads the number.",
+            },
+          ]
         : []),
       {
         target: "tab:/expenses",

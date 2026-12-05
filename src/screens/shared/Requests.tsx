@@ -3,7 +3,12 @@ import { useNavigate, useSearchParams } from "react-router";
 import { api, ApiError, invalidate, useApi } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { relTime } from "../../lib/format";
-import type { Priority, RequestListItem, RequestStatus, WorkspaceResponse } from "../../lib/types";
+import type {
+  Priority,
+  RequestListItem,
+  RequestStatus,
+  WorkspaceResponse,
+} from "../../lib/types";
 import {
   Empty,
   ErrorState,
@@ -34,7 +39,8 @@ import "../../styles/ops.css";
 export default function Requests() {
   const { me } = useAuth();
   const role = me?.profile?.role ?? "owner";
-  const { data, error, loading, reload } = useApi<RequestListItem[]>("/api/requests");
+  const { data, error, loading, reload } =
+    useApi<RequestListItem[]>("/api/requests");
   const [params, setParams] = useSearchParams();
   const [tab, setTab] = useState<RequestStatus>("open");
   const [creating, setCreating] = useState(params.get("new") === "1");
@@ -50,7 +56,10 @@ export default function Requests() {
   }, [wantsNew, unitParam]);
 
   const counts = useMemo(() => {
-    const c = { open: 0, in_progress: 0, done: 0 } as Record<RequestStatus, number>;
+    const c = { open: 0, in_progress: 0, done: 0 } as Record<
+      RequestStatus,
+      number
+    >;
     for (const r of data ?? []) c[r.status]++;
     return c;
   }, [data]);
@@ -69,13 +78,18 @@ export default function Requests() {
   const rows = (data ?? []).filter((r) => r.status === tab);
   const mineAssigned =
     role === "staff"
-      ? (data ?? []).filter((r) => r.status !== "done" && r.assignedName && r.assignedName === me?.profile?.fullName)
-          .length
+      ? (data ?? []).filter(
+          (r) =>
+            r.status !== "done" &&
+            r.assignedName &&
+            r.assignedName === me?.profile?.fullName,
+        ).length
       : 0;
 
   const close = () => {
     setCreating(false);
-    if (params.get("new") || params.get("unit")) setParams({}, { replace: true });
+    if (params.get("new") || params.get("unit"))
+      setParams({}, { replace: true });
   };
 
   return (
@@ -88,8 +102,23 @@ export default function Requests() {
             : t("{n} open", { n: counts.open + counts.in_progress })
           : undefined
       }
-      left={role === "staff" ? <NavButton icon="gear" label="Settings" onClick={() => nav("/settings")} /> : undefined}
-      right={<NavButton icon="plus" label="New request" accent onClick={() => setCreating(true)} />}
+      left={
+        role === "staff" ? (
+          <NavButton
+            icon="gear"
+            label="Settings"
+            onClick={() => nav("/settings")}
+          />
+        ) : undefined
+      }
+      right={
+        <NavButton
+          icon="plus"
+          label="New request"
+          accent
+          onClick={() => setCreating(true)}
+        />
+      }
     >
       <OutboxNote kind="request" />
       <Section>
@@ -98,7 +127,10 @@ export default function Requests() {
           value={tab}
           onChange={pickTab}
           options={[
-            { value: "open", label: `${t("Open")}${counts.open ? ` · ${counts.open}` : ""}` },
+            {
+              value: "open",
+              label: `${t("Open")}${counts.open ? ` · ${counts.open}` : ""}`,
+            },
             {
               value: "in_progress",
               label: `${t("In progress")}${counts.in_progress ? ` · ${counts.in_progress}` : ""}`,
@@ -112,7 +144,10 @@ export default function Requests() {
           <Skeleton rows={4} avatar={false} />
         </Section>
       ) : error || !data ? (
-        <ErrorState error={error ?? { message: "Couldn't load requests." }} retry={reload} />
+        <ErrorState
+          error={error ?? { message: "Couldn't load requests." }}
+          retry={reload}
+        />
       ) : !rows.length ? (
         <Empty
           icon={tab === "done" ? "checkCircle" : "wrench"}
@@ -126,13 +161,18 @@ export default function Requests() {
           text={
             tab === "open"
               ? role === "tenant"
-                ? t("Something not working? Report it with a photo and track it here.")
+                ? t(
+                    "Something not working? Report it with a photo and track it here.",
+                  )
                 : t("New requests from tenants and staff land here.")
               : t("Requests move here as their status changes.")
           }
           action={
             tab === "open" ? (
-              <button className="btn md auto tinted" onClick={() => setCreating(true)}>
+              <button
+                className="btn md auto tinted"
+                onClick={() => setCreating(true)}
+              >
                 <I.plus /> {t("New request")}
               </button>
             ) : undefined
@@ -143,7 +183,12 @@ export default function Requests() {
           <div className="list">
             {rows.map((r) =>
               role === "tenant" ? (
-                <RequestButton key={r.id} r={r} role={role} onOpen={() => nav(`/requests/${r.id}`)} />
+                <RequestButton
+                  key={r.id}
+                  r={r}
+                  role={role}
+                  onOpen={() => nav(`/requests/${r.id}`)}
+                />
               ) : (
                 <RequestLine
                   key={r.id}
@@ -202,10 +247,18 @@ function RequestLine({
     try {
       await api(`/api/requests/${r.id}`, { method: "PATCH", body });
       haptic("success");
-      invalidate("/api/requests", "/api/dashboard", "/api/tenants", `/api/requests/${r.id}`);
+      invalidate(
+        "/api/requests",
+        "/api/dashboard",
+        "/api/tenants",
+        `/api/requests/${r.id}`,
+      );
       toast(done);
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : "Couldn't update the request", "alert");
+      toast(
+        e instanceof ApiError ? e.message : "Couldn't update the request",
+        "alert",
+      );
     } finally {
       busy.current = false;
     }
@@ -226,14 +279,26 @@ function RequestLine({
         detail: STATUS_DONE[status],
       });
       haptic("success");
-      if (res.queued) toast("Saved on this phone. It's sent when you're back online.", "cloudUp");
+      if (res.queued)
+        toast(
+          "Saved on this phone. It's sent when you're back online.",
+          "cloudUp",
+        );
       else {
-        invalidate("/api/requests", "/api/dashboard", "/api/tenants", `/api/requests/${r.id}`);
+        invalidate(
+          "/api/requests",
+          "/api/dashboard",
+          "/api/tenants",
+          `/api/requests/${r.id}`,
+        );
         toast(STATUS_DONE[status]);
       }
     } catch (e) {
       haptic("warn");
-      toast(e instanceof ApiError ? e.message : "Couldn't update the request", "alert");
+      toast(
+        e instanceof ApiError ? e.message : "Couldn't update the request",
+        "alert",
+      );
       // Someone else moved it on: show what it is now.
       if (e instanceof ApiError && e.code === "conflict")
         invalidate("/api/requests", "/api/dashboard", `/api/requests/${r.id}`);
@@ -288,7 +353,13 @@ function RequestLine({
       run: () => void patch({ assignedTo: meId }, "Assigned to you"),
     });
   const menu: RowAction[] = [
-    { key: "open", label: "Open request", icon: "chat", tone: "var(--gray-text)", run: onOpen },
+    {
+      key: "open",
+      label: "Open request",
+      icon: "chat",
+      tone: "var(--gray-text)",
+      run: onOpen,
+    },
   ];
   return (
     <Swipeable title={r.title} start={start} end={end} menu={menu}>
@@ -297,17 +368,31 @@ function RequestLine({
   );
 }
 
-function RequestButton({ r, role, onOpen }: { r: RequestListItem; role: string; onOpen: () => void }) {
+function RequestButton({
+  r,
+  role,
+  onOpen,
+}: {
+  r: RequestListItem;
+  role: string;
+  onOpen: () => void;
+}) {
   const t = useT();
   return (
     <button type="button" className="row req-row" onClick={onOpen}>
-      <span className="dot" style={{ background: PRIORITY_COLOR[r.priority] }} aria-hidden="true" />
+      <span
+        className="dot"
+        style={{ background: PRIORITY_COLOR[r.priority] }}
+        aria-hidden="true"
+      />
       <span className="grow">
         <span className="title" style={{ display: "block" }}>
           {r.title}
         </span>
         <span className="sub" style={{ display: "block" }}>
-          {role === "tenant" ? r.unitLabel : `${r.unitLabel} · ${r.propertyName}`}
+          {role === "tenant"
+            ? r.unitLabel
+            : `${r.unitLabel} · ${r.propertyName}`}
         </span>
         <span className="req-meta">
           <span>
@@ -328,7 +413,11 @@ function RequestButton({ r, role, onOpen }: { r: RequestListItem; role: string; 
         </span>
       </span>
       <span className="end">
-        {r.status === "done" ? <StatusPill status="done" /> : <PriorityPill priority={r.priority} />}
+        {r.status === "done" ? (
+          <StatusPill status="done" />
+        ) : (
+          <PriorityPill priority={r.priority} />
+        )}
         <I.chevR className="chev" />
       </span>
     </button>
@@ -349,7 +438,9 @@ function NewRequestSheet({
 }) {
   const { me } = useAuth();
   const isTenant = me?.profile?.role === "tenant";
-  const ws = useApi<WorkspaceResponse>(open && !isTenant ? "/api/workspace" : null);
+  const ws = useApi<WorkspaceResponse>(
+    open && !isTenant ? "/api/workspace" : null,
+  );
   const photos = usePhotos(6, { keepOffline: true });
   const toast = useToast();
   const t = useT();
@@ -372,7 +463,8 @@ function NewRequestSheet({
   async function submit() {
     if (!title.trim()) return setErr("Describe the problem in a few words.");
     if (!isTenant && !unit) return setErr("Choose the unit.");
-    if (photos.uploading) return setErr("Wait a moment for the photos to finish uploading.");
+    if (photos.uploading)
+      return setErr("Wait a moment for the photos to finish uploading.");
     setBusy(true);
     setErr("");
     try {
@@ -390,7 +482,13 @@ function NewRequestSheet({
         title: title.trim(),
         detail: [
           units.find((u) => u.value === unit)?.label,
-          t(priority === "high" ? "Urgent" : priority === "low" ? "Low" : "Medium"),
+          t(
+            priority === "high"
+              ? "Urgent"
+              : priority === "low"
+                ? "Low"
+                : "Medium",
+          ),
         ]
           .filter(Boolean)
           .join(" · "),
@@ -398,7 +496,11 @@ function NewRequestSheet({
       if (!r.queued) {
         invalidate("/api/requests", "/api/dashboard", "/api/tenants");
         toast("Request sent");
-      } else toast(t("Saved on this phone. It's sent when you're back online."), "cloudUp");
+      } else
+        toast(
+          t("Saved on this phone. It's sent when you're back online."),
+          "cloudUp",
+        );
       setTitle("");
       setDesc("");
       setPriority("medium");
@@ -414,7 +516,14 @@ function NewRequestSheet({
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title="New request" onDone={submit} doneLabel="Send request" busy={busy}>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="New request"
+      onDone={submit}
+      doneLabel="Send request"
+      busy={busy}
+    >
       <Section>
         <div className="list">
           {!isTenant &&

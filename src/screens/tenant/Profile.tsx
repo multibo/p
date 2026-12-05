@@ -3,7 +3,14 @@ import { useAuth } from "../../lib/auth";
 import { dateLabel, ordinal, phoneLabel, rupees } from "../../lib/format";
 import { telLink, whatsappLink } from "../../lib/links";
 import type { TenantHome } from "../../lib/types";
-import { Avatar, ErrorState, Page, Row, Section, SkeletonPage } from "../../components/kit";
+import {
+  Avatar,
+  ErrorState,
+  Page,
+  Row,
+  Section,
+  SkeletonPage,
+} from "../../components/kit";
 import { I } from "../../components/icons";
 import { TenantAgreements } from "../tools/TenantDocs";
 import { useT } from "../../lib/i18n";
@@ -11,7 +18,8 @@ import { useT } from "../../lib/i18n";
 export default function Profile() {
   const tx = useT();
   const { me } = useAuth();
-  const { data, error, loading, reload } = useApi<TenantHome>("/api/tenant/home");
+  const { data, error, loading, reload } =
+    useApi<TenantHome>("/api/tenant/home");
 
   if (loading)
     return (
@@ -22,7 +30,10 @@ export default function Profile() {
   if (error || !data)
     return (
       <Page title="Profile">
-        <ErrorState error={error ?? { message: "Couldn't load your profile." }} retry={reload} />
+        <ErrorState
+          error={error ?? { message: "Couldn't load your profile." }}
+          retry={reload}
+        />
       </Page>
     );
 
@@ -41,23 +52,41 @@ export default function Profile() {
           {name}
         </h1>
         <div className="t-sub c2" style={{ marginTop: 2 }}>
-          {[data.unit?.label, data.property?.name].filter(Boolean).join(" · ") || tx("Tenant")}
+          {[data.unit?.label, data.property?.name]
+            .filter(Boolean)
+            .join(" · ") || tx("Tenant")}
         </div>
       </div>
 
-      <Section title="Your details" footer="To change these, ask your owner. They keep your tenant record up to date.">
+      <Section
+        title="Your details"
+        footer="To change these, ask your owner. They keep your tenant record up to date."
+      >
         <div className="list">
           <Row title="Phone" value={t?.phone ? phoneLabel(t.phone) : "—"} />
           <Row
             title="Email"
             value={
-              <span className="ellipsis" style={{ maxWidth: 200, display: "inline-block", verticalAlign: "bottom" }}>
+              <span
+                className="ellipsis"
+                style={{
+                  maxWidth: 200,
+                  display: "inline-block",
+                  verticalAlign: "bottom",
+                }}
+              >
                 {t?.email || me?.user.email || "—"}
               </span>
             }
           />
-          <Row title="Emergency contact" sub={t?.emergencyContact || tx("Not added")} />
-          <Row title="Moved in" value={t?.moveInDate ? dateLabel(t.moveInDate, true) : "—"} />
+          <Row
+            title="Emergency contact"
+            sub={t?.emergencyContact || tx("Not added")}
+          />
+          <Row
+            title="Moved in"
+            value={t?.moveInDate ? dateLabel(t.moveInDate, true) : "—"}
+          />
         </div>
       </Section>
 
@@ -69,11 +98,23 @@ export default function Profile() {
               sub={data.property?.address || data.property?.name}
               value={data.unit?.type}
             />
-            <Row title="Monthly rent" value={<span className="num">{rupees(tn.rent)}</span>} />
-            <Row title="Due day" value={`${ordinal(tn.dueDay)} of each month`} />
-            <Row title="Deposit" value={<span className="num">{rupees(tn.deposit)}</span>} />
+            <Row
+              title="Monthly rent"
+              value={<span className="num">{rupees(tn.rent)}</span>}
+            />
+            <Row
+              title="Due day"
+              value={`${ordinal(tn.dueDay)} of each month`}
+            />
+            <Row
+              title="Deposit"
+              value={<span className="num">{rupees(tn.deposit)}</span>}
+            />
             <Row title="Started" value={dateLabel(tn.startDate, true)} />
-            <Row title="Ends" value={tn.endDate ? dateLabel(tn.endDate, true) : "Ongoing"} />
+            <Row
+              title="Ends"
+              value={tn.endDate ? dateLabel(tn.endDate, true) : "Ongoing"}
+            />
           </div>
         </Section>
       )}
@@ -85,13 +126,20 @@ export default function Profile() {
           <Row
             avatar={ownerName}
             title={ownerName}
-            sub={data.payee.upiId ? tx("UPI {upiId}", { upiId: data.payee.upiId }) : tx("Owner")}
+            sub={
+              data.payee.upiId
+                ? tx("UPI {upiId}", { upiId: data.payee.upiId })
+                : tx("Owner")
+            }
             end={
               data.payee.phone ? (
                 <span className="hstack">
                   <a
                     className="circle-btn plain"
-                    href={whatsappLink(data.payee.phone, `Hi ${ownerName.split(" ")[0]}, `)}
+                    href={whatsappLink(
+                      data.payee.phone,
+                      `Hi ${ownerName.split(" ")[0]}, `,
+                    )}
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={tx("WhatsApp {ownerName}", { ownerName })}
@@ -134,7 +182,13 @@ export default function Profile() {
             to="/statements"
             chevron
           />
-          <Row icon="gear" iconBg="var(--label-2)" title="Settings & sign out" to="/settings" chevron />
+          <Row
+            icon="gear"
+            iconBg="var(--label-2)"
+            title="Settings & sign out"
+            to="/settings"
+            chevron
+          />
         </div>
       </Section>
     </Page>

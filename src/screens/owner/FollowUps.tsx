@@ -15,7 +15,15 @@ import {
 import { useT } from "../../lib/i18n";
 import { haptic } from "../../lib/ui/perf";
 import type { FollowKind, FollowUp, FollowUpsResponse } from "../../lib/types";
-import { Field, FormError, Section, Sheet, Skeleton, Spinner, useToast } from "../../components/kit";
+import {
+  Field,
+  FormError,
+  Section,
+  Sheet,
+  Skeleton,
+  Spinner,
+  useToast,
+} from "../../components/kit";
 import { I, Icon } from "../../components/icons";
 import "../../styles/collect.css";
 
@@ -31,12 +39,23 @@ export function FollowBadge({ f }: { f: FollowUp | null | undefined }) {
   );
 }
 
-const KINDS: FollowKind[] = ["promise", "call", "no_answer", "visit", "snooze", "note"];
+const KINDS: FollowKind[] = [
+  "promise",
+  "call",
+  "no_answer",
+  "visit",
+  "snooze",
+  "note",
+];
 
 /** Where each outcome sends the month next, unless the owner picks another date. */
 function defaultFollowUp(kind: FollowKind, today: string): string {
-  if (kind === "no_answer") return new Date(Date.parse(today) + 86_400_000).toISOString().slice(0, 10);
-  if (kind === "snooze") return new Date(Date.parse(today) + 3 * 86_400_000).toISOString().slice(0, 10);
+  if (kind === "no_answer")
+    return new Date(Date.parse(today) + 86_400_000).toISOString().slice(0, 10);
+  if (kind === "snooze")
+    return new Date(Date.parse(today) + 3 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
   return "";
 }
 
@@ -66,9 +85,13 @@ export function LogFollowUpSheet({
   const toast = useToast();
   const today = todayISO();
   const [kind, setKind] = useState<FollowKind>(initialKind);
-  const [promiseOn, setPromiseOn] = useState(quickDates(today)[1]?.value ?? today);
+  const [promiseOn, setPromiseOn] = useState(
+    quickDates(today)[1]?.value ?? today,
+  );
   const [amount, setAmount] = useState("");
-  const [followUpOn, setFollowUpOn] = useState(defaultFollowUp(initialKind, today));
+  const [followUpOn, setFollowUpOn] = useState(
+    defaultFollowUp(initialKind, today),
+  );
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -98,10 +121,12 @@ export function LogFollowUpSheet({
     if (kind === "promise") {
       input.promiseOn = promiseOn;
       const n = Number(amount.replace(/[,\s]/g, ""));
-      if (amount.trim() && (!Number.isFinite(n) || n <= 0)) return setErr(t("Enter a valid amount."));
+      if (amount.trim() && (!Number.isFinite(n) || n <= 0))
+        return setErr(t("Enter a valid amount."));
       if (amount.trim() && !many) input.promiseAmount = Math.round(n);
     } else if (followUpOn) input.followUpOn = followUpOn;
-    if (kind === "snooze" && !followUpOn) return setErr(t("Pick when to follow up."));
+    if (kind === "snooze" && !followUpOn)
+      return setErr(t("Pick when to follow up."));
     if (kind === "note" && !note.trim()) return setErr(t("Write a note."));
     setBusy(true);
     setErr("");
@@ -113,23 +138,39 @@ export function LogFollowUpSheet({
         many
           ? t("Saved on {n} months", { n: target.ids.length })
           : kind === "promise"
-            ? t("Promise saved for {date}", { date: dayLabel(promiseOn, today) })
+            ? t("Promise saved for {date}", {
+                date: dayLabel(promiseOn, today),
+              })
             : t("Follow-up saved"),
         "check",
       );
       onSaved?.(kind);
       onClose();
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : t("Couldn't save. Check your connection and try again."));
+      setErr(
+        e instanceof ApiError
+          ? e.message
+          : t("Couldn't save. Check your connection and try again."),
+      );
     } finally {
       setBusy(false);
     }
   }
 
-  const dateChips = (value: string, set: (v: string) => void, withToday: boolean, allowNone: boolean) => (
+  const dateChips = (
+    value: string,
+    set: (v: string) => void,
+    withToday: boolean,
+    allowNone: boolean,
+  ) => (
     <div className="chips follow-dates" role="group">
       {allowNone && (
-        <button type="button" className="chip" aria-pressed={!value} onClick={() => set("")}>
+        <button
+          type="button"
+          className="chip"
+          aria-pressed={!value}
+          onClick={() => set("")}
+        >
           {t("No date")}
         </button>
       )}
@@ -151,7 +192,11 @@ export function LogFollowUpSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title={many ? t("Follow up on {n} months", { n: target?.ids.length ?? 0 }) : "Log follow-up"}
+      title={
+        many
+          ? t("Follow up on {n} months", { n: target?.ids.length ?? 0 })
+          : "Log follow-up"
+      }
       onDone={save}
       doneLabel="Save"
       busy={busy}
@@ -161,13 +206,19 @@ export function LogFollowUpSheet({
           <div className="follow-who">
             <b>{target.tenantName}</b>
             {target.balance ? (
-              <span className="num">{t("{amount} due", { amount: rupees(target.balance) })}</span>
+              <span className="num">
+                {t("{amount} due", { amount: rupees(target.balance) })}
+              </span>
             ) : null}
           </div>
         </Section>
       )}
       <Section title="What happened?">
-        <div className="follow-kinds" role="radiogroup" aria-label={t("What happened?")}>
+        <div
+          className="follow-kinds"
+          role="radiogroup"
+          aria-label={t("What happened?")}
+        >
           {KINDS.map((k) => (
             <button
               key={k}
@@ -193,7 +244,12 @@ export function LogFollowUpSheet({
         >
           {dateChips(promiseOn, setPromiseOn, true, false)}
           <div className="list mt8">
-            <Field label="Date" type="date" value={promiseOn} onChange={setPromiseOn} />
+            <Field
+              label="Date"
+              type="date"
+              value={promiseOn}
+              onChange={setPromiseOn}
+            />
             {!many && (
               <Field
                 label="Amount"
@@ -201,7 +257,11 @@ export function LogFollowUpSheet({
                 onChange={setAmount}
                 inputMode="numeric"
                 prefix="₹"
-                placeholder={target?.balance ? t("Full {amount}", { amount: rupees(target.balance) }) : "Full balance"}
+                placeholder={
+                  target?.balance
+                    ? t("Full {amount}", { amount: rupees(target.balance) })
+                    : "Full balance"
+                }
               />
             )}
           </div>
@@ -218,7 +278,12 @@ export function LogFollowUpSheet({
           {dateChips(followUpOn, setFollowUpOn, false, kind !== "snooze")}
           {(kind === "snooze" || followUpOn) && (
             <div className="list mt8">
-              <Field label="Date" type="date" value={followUpOn} onChange={setFollowUpOn} />
+              <Field
+                label="Date"
+                type="date"
+                value={followUpOn}
+                onChange={setFollowUpOn}
+              />
             </div>
           )}
         </Section>
@@ -231,7 +296,11 @@ export function LogFollowUpSheet({
             type="textarea"
             value={note}
             onChange={setNote}
-            placeholder={kind === "note" ? "What was said" : "Optional, e.g. salary comes on the 7th"}
+            placeholder={
+              kind === "note"
+                ? "What was said"
+                : "Optional, e.g. salary comes on the 7th"
+            }
             maxLength={500}
           />
         </div>
@@ -256,7 +325,9 @@ export function FollowUpSection({
 }) {
   const t = useT();
   const toast = useToast();
-  const { data, loading, reload } = useApi<FollowUpsResponse>(`/api/charges/${chargeId}/followups`);
+  const { data, loading, reload } = useApi<FollowUpsResponse>(
+    `/api/charges/${chargeId}/followups`,
+  );
   const [logging, setLogging] = useState<FollowKind | null>(null);
   const [removing, setRemoving] = useState<number | null>(null);
   const notes = data?.notes ?? [];
@@ -269,7 +340,10 @@ export function FollowUpSection({
       reload();
       toast(t("Follow-up removed"), "trash");
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : t("Couldn't remove it"), "alert");
+      toast(
+        e instanceof ApiError ? e.message : t("Couldn't remove it"),
+        "alert",
+      );
     } finally {
       setRemoving(null);
     }
@@ -294,13 +368,22 @@ export function FollowUpSection({
             </div>
           )}
           <div className="follow-quick">
-            <button className="btn tinted md" onClick={() => setLogging("promise")}>
+            <button
+              className="btn tinted md"
+              onClick={() => setLogging("promise")}
+            >
               <I.calendar /> {t("Promised to pay")}
             </button>
-            <button className="btn gray md" onClick={() => setLogging("no_answer")}>
+            <button
+              className="btn gray md"
+              onClick={() => setLogging("no_answer")}
+            >
               <I.phone /> {t("No answer")}
             </button>
-            <button className="btn gray md" onClick={() => setLogging("snooze")}>
+            <button
+              className="btn gray md"
+              onClick={() => setLogging("snooze")}
+            >
               <I.clock /> {t("Later")}
             </button>
           </div>
@@ -308,7 +391,10 @@ export function FollowUpSection({
             <ol className="follow-timeline mt12">
               {notes.map((n) => (
                 <li key={n.id}>
-                  <span className="f-dot" style={{ background: KIND[n.kind].tone }}>
+                  <span
+                    className="f-dot"
+                    style={{ background: KIND[n.kind].tone }}
+                  >
                     <Icon name={KIND[n.kind].icon} />
                   </span>
                   <div className="grow">
@@ -318,11 +404,17 @@ export function FollowUpSection({
                         <>
                           {" · "}
                           {dayLabel(n.promiseOn)}
-                          {n.promiseAmount ? ` · ${rupees(n.promiseAmount)}` : ""}
+                          {n.promiseAmount
+                            ? ` · ${rupees(n.promiseAmount)}`
+                            : ""}
                         </>
                       )}
                       {n.kind !== "promise" && n.followUpOn && (
-                        <> · {t("again {date}", { date: dateLabel(n.followUpOn) })}</>
+                        <>
+                          {" "}
+                          ·{" "}
+                          {t("again {date}", { date: dateLabel(n.followUpOn) })}
+                        </>
                       )}
                     </div>
                     {n.note && <div className="note">{n.note}</div>}
@@ -334,7 +426,9 @@ export function FollowUpSection({
                   <button
                     type="button"
                     className={`follow-del ${removing === n.id ? "armed" : ""}`}
-                    aria-label={removing === n.id ? t("Tap again to remove") : t("Remove")}
+                    aria-label={
+                      removing === n.id ? t("Tap again to remove") : t("Remove")
+                    }
                     onClick={() => void remove(n.id)}
                     onBlur={() => setRemoving((r) => (r === n.id ? null : r))}
                   >
@@ -346,10 +440,15 @@ export function FollowUpSection({
           ) : (
             <div className="t-sub c2 mt8">
               {data?.summary?.remindedAt
-                ? t("Reminded on WhatsApp {when}. Log a promise or call here so you know when to chase next.", {
-                    when: ago(data.summary.remindedAt),
-                  })
-                : t("Log promises and calls here so you know when to chase next.")}
+                ? t(
+                    "Reminded on WhatsApp {when}. Log a promise or call here so you know when to chase next.",
+                    {
+                      when: ago(data.summary.remindedAt),
+                    },
+                  )
+                : t(
+                    "Log promises and calls here so you know when to chase next.",
+                  )}
             </div>
           )}
         </>

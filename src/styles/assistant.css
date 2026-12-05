@@ -1,5 +1,5 @@
 /*
- * The pOS assistant (Workers AI): the reminder draft in ChargeSheet, "Summarize" in RequestDetail and "Ask pOS" in
+ * The pOS assistant (AI Gateway): the reminder draft in ChargeSheet, "Summarize" in RequestDetail and "Ask pOS" in
  * Reports. AI text always carries a visible "draft" tag; template text a quieter one.
  */
 .assist-card {

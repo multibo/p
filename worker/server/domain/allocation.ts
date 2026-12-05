@@ -34,7 +34,13 @@ export interface PlanLine extends OpenMonth {
 export type AllocationRequest = { amount: number } | { throughMonth: string };
 
 type AllocationResult =
-  | { ok: true; lines: PlanLine[]; total: number; max: number; maxMonth: string | null }
+  | {
+      ok: true;
+      lines: PlanLine[];
+      total: number;
+      max: number;
+      maxMonth: string | null;
+    }
   | {
       ok: false;
       code: "nothing_due" | "over_max" | "beyond_limit" | "bad_amount";
@@ -68,7 +74,8 @@ export function upcomingMonths(
   let last = addMonths(current, maxAhead);
   if (t.endDate && monthOf(t.endDate) < last) last = monthOf(t.endDate);
   // A scheduled move-out ends billing, so nothing can be paid ahead past it either.
-  if (t.moveOutDate && monthOf(t.moveOutDate) < last) last = monthOf(t.moveOutDate);
+  if (t.moveOutDate && monthOf(t.moveOutDate) < last)
+    last = monthOf(t.moveOutDate);
   const out: OpenMonth[] = [];
   for (; m <= last; m = addMonths(m, 1)) {
     if (billed.has(m)) continue;
@@ -90,20 +97,33 @@ export function upcomingMonths(
  * part) or `throughMonth` (everything still due up to and including that month). Never puts more on a month than
  * its balance, and refuses more money than all open months together can take.
  */
-export function allocate(open: OpenMonth[], req: AllocationRequest, current: string): AllocationResult {
-  const months = open.filter((o) => o.balance > 0).sort((a, b) => a.month.localeCompare(b.month));
+export function allocate(
+  open: OpenMonth[],
+  req: AllocationRequest,
+  current: string,
+): AllocationResult {
+  const months = open
+    .filter((o) => o.balance > 0)
+    .sort((a, b) => a.month.localeCompare(b.month));
   const max = months.reduce((s, o) => s + o.balance, 0);
   const maxMonth = months.length ? months[months.length - 1].month : null;
-  if (!months.length) return { ok: false, code: "nothing_due", max: 0, maxMonth: null };
+  if (!months.length)
+    return { ok: false, code: "nothing_due", max: 0, maxMonth: null };
 
   let remaining: number;
   if ("throughMonth" in req) {
-    if (!/^\d{4}-\d{2}$/.test(req.throughMonth)) return { ok: false, code: "beyond_limit", max, maxMonth };
-    if (maxMonth && req.throughMonth > maxMonth) return { ok: false, code: "beyond_limit", max, maxMonth };
-    remaining = months.filter((o) => o.month <= req.throughMonth).reduce((s, o) => s + o.balance, 0);
-    if (remaining <= 0) return { ok: false, code: "nothing_due", max, maxMonth };
+    if (!/^\d{4}-\d{2}$/.test(req.throughMonth))
+      return { ok: false, code: "beyond_limit", max, maxMonth };
+    if (maxMonth && req.throughMonth > maxMonth)
+      return { ok: false, code: "beyond_limit", max, maxMonth };
+    remaining = months
+      .filter((o) => o.month <= req.throughMonth)
+      .reduce((s, o) => s + o.balance, 0);
+    if (remaining <= 0)
+      return { ok: false, code: "nothing_due", max, maxMonth };
   } else {
-    if (!Number.isInteger(req.amount) || req.amount < 1) return { ok: false, code: "bad_amount", max, maxMonth };
+    if (!Number.isInteger(req.amount) || req.amount < 1)
+      return { ok: false, code: "bad_amount", max, maxMonth };
     if (req.amount > max) return { ok: false, code: "over_max", max, maxMonth };
     remaining = req.amount;
   }
@@ -113,13 +133,26 @@ export function allocate(open: OpenMonth[], req: AllocationRequest, current: str
     if (remaining <= 0) break;
     const applied = Math.min(o.balance, remaining);
     remaining -= applied;
-    lines.push({ ...o, applied, balanceAfter: o.balance - applied, advance: o.month > current });
+    lines.push({
+      ...o,
+      applied,
+      balanceAfter: o.balance - applied,
+      advance: o.month > current,
+    });
   }
-  return { ok: true, lines, total: lines.reduce((s, l) => s + l.applied, 0), max, maxMonth };
+  return {
+    ok: true,
+    lines,
+    total: lines.reduce((s, l) => s + l.applied, 0),
+    max,
+    maxMonth,
+  };
 }
 
 /** "Nov 2026" or "Nov 2026 – Feb 2027": the months a payment covers, for receipts and lists. */
-export function monthSpan(months: string[]): { from: string; to: string } | null {
+export function monthSpan(
+  months: string[],
+): { from: string; to: string } | null {
   if (!months.length) return null;
   const sorted = [...months].sort();
   return { from: sorted[0], to: sorted[sorted.length - 1] };

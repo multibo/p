@@ -1,17 +1,23 @@
-import { aiConfigured, DEFAULT_VISION_MODEL, runVision } from "../core/ai.ts";
+import {
+  aiConfigured,
+  DEFAULT_VISION_MODEL,
+  partialReader,
+  runVision,
+} from "../core/ai.ts";
 import { env } from "../core/bindings.ts";
 import { todayIST } from "../core/util.ts";
 import { cleanProofDate } from "./proofs.ts";
 
 /*
- * Expense bills: a photo of a shop bill, an invoice, a UPI payment to a plumber, an electricity bill. Workers AI
- * (binding AI, the same model as payments and meters) reads the total, the date, who was paid and what it was for, and
+ * Expense bills: a photo of a shop bill, an invoice, a UPI payment to a plumber, an electricity bill. The vision
+ * model (core/ai.ts, the same one as payments and meters) reads the total, the date, who was paid and what it was for, and
  * picks one of the expense categories. Staff and owners use it from the expense form; a person always checks the
  * filled-in fields before saving. The picture itself isn't stored (expenses have no photo).
  */
 
 export const billAiEnabled = () => aiConfigured() && env("BILL_AI") !== "off";
-const MODEL = () => env("BILL_AI_MODEL") ?? env("AI_MODEL") ?? DEFAULT_VISION_MODEL;
+const MODEL = () =>
+  env("BILL_AI_MODEL") ?? env("AI_MODEL") ?? DEFAULT_VISION_MODEL;
 
 /** Same names as CATEGORIES in src/screens/shared/Expenses.tsx. */
 export const BILL_CATEGORIES = [
@@ -35,9 +41,17 @@ export interface BillGuess {
   confidence: number;
 }
 
-export const EMPTY_BILL: BillGuess = { amount: null, date: null, vendor: "", category: null, note: "", confidence: 0 };
+export const EMPTY_BILL: BillGuess = {
+  amount: null,
+  date: null,
+  vendor: "",
+  category: null,
+  note: "",
+  confidence: 0,
+};
 
-const str = (v: unknown, max = 80) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const str = (v: unknown, max = 80) =>
+  typeof v === "string" ? v.trim().slice(0, max) : "";
 
 /** Turns a model reply (an object in JSON mode, or text with a JSON object in it) into a checked guess. */
 export function parseBill(raw: unknown): BillGuess {
@@ -52,11 +66,23 @@ export function parseBill(raw: unknown): BillGuess {
     }
   }
   if (!j) return { ...EMPTY_BILL };
-  const n = typeof j.amount === "string" ? Number(j.amount.replace(/[₹,\s]/g, "")) : j.amount;
-  const amount = typeof n === "number" && Number.isFinite(n) && n > 0 && n < 1e8 ? Math.round(n) : null;
-  const cat = BILL_CATEGORIES.find((c) => c.toLowerCase() === str(j.category, 30).toLowerCase()) ?? null;
+  const n =
+    typeof j.amount === "string"
+      ? Number(j.amount.replace(/[₹,\s]/g, ""))
+      : j.amount;
+  const amount =
+    typeof n === "number" && Number.isFinite(n) && n > 0 && n < 1e8
+      ? Math.round(n)
+      : null;
+  const cat =
+    BILL_CATEGORIES.find(
+      (c) => c.toLowerCase() === str(j.category, 30).toLowerCase(),
+    ) ?? null;
   const date = cleanProofDate(j.date);
-  const conf = typeof j.confidence === "number" ? Math.min(1, Math.max(0, j.confidence)) : 0;
+  const conf =
+    typeof j.confidence === "number"
+      ? Math.min(1, Math.max(0, j.confidence))
+      : 0;
   return {
     amount,
     date: date && date <= todayIST() ? date : null,
@@ -67,8 +93,15 @@ export function parseBill(raw: unknown): BillGuess {
   };
 }
 
-/** Reads an expense bill. Throws when the model can't be reached (the caller answers with an empty guess). */
-export async function readBillPhoto(bytes: ArrayBuffer, mimeType: string): Promise<BillGuess> {
+/**
+ * Reads an expense bill. Throws when the model can't be reached (the caller answers with an empty guess). `onPartial`
+ * gets each checked field as soon as the model has written it (streamed scans, core/stream.ts).
+ */
+export async function readBillPhoto(
+  bytes: ArrayBuffer,
+  mimeType: string,
+  onPartial?: (partial: Partial<BillGuess>) => void,
+): Promise<BillGuess> {
   const prompt = [
     "This picture is a bill, invoice, receipt or payment screenshot for a property expense in India.",
     "Extract: amount (the grand total paid in rupees, number only), date (YYYY-MM-DD), vendor (shop, company or person",
@@ -83,6 +116,15 @@ export async function readBillPhoto(bytes: ArrayBuffer, mimeType: string): Promi
     bytes,
     mimeType,
     maxTokens: 160,
+    onText: onPartial
+      ? partialReader<BillGuess>(onPartial, parseBill, [
+          "amount",
+          "date",
+          "vendor",
+          "category",
+          "note",
+        ])
+      : undefined,
     schema: {
       type: "object",
       properties: {

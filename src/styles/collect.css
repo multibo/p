@@ -192,8 +192,16 @@
   text-align: left;
   color: var(--on-accent, #fff);
   background:
-    radial-gradient(120% 120% at 100% 0%, color-mix(in srgb, #fff 18%, transparent), transparent 55%),
-    linear-gradient(135deg, var(--accent-fill), color-mix(in srgb, var(--accent-fill) 70%, var(--purple-fill)));
+    radial-gradient(
+      120% 120% at 100% 0%,
+      color-mix(in srgb, #fff 18%, transparent),
+      transparent 55%
+    ),
+    linear-gradient(
+      135deg,
+      var(--accent-fill),
+      color-mix(in srgb, var(--accent-fill) 70%, var(--purple-fill))
+    );
   box-shadow: var(--card-shadow);
   transition: transform 0.2s var(--spring);
 }
@@ -248,6 +256,10 @@
 }
 .row[aria-pressed="true"] {
   background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.list .row:disabled {
+  opacity: 0.45;
+  cursor: default;
 }
 .bulk-bar.multi {
   flex-wrap: wrap;
@@ -405,17 +417,52 @@
   font-weight: 600;
   color: var(--accent-press);
 }
+.round-after .btn-row {
+  flex-wrap: wrap;
+}
 .round-after .btn-row .btn {
   font-size: 14px;
-  padding: 0 6px;
+  padding: 0 10px;
 }
 .round-skip {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
   margin-top: 8px;
 }
 .round-skip .btn {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 72px;
+  padding: 0 8px;
+  font-size: 14px;
+}
+.round-filters {
+  margin-bottom: 10px;
+}
+.round-draft {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--fill-3);
+}
+.round-draft textarea {
+  width: 100%;
+  min-height: 76px;
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--bg-elevated);
+  color: var(--label);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  resize: vertical;
+}
+.round-draft-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 .round-done {
@@ -423,7 +470,11 @@
   padding: 24px 18px 20px;
   border-radius: var(--r-xl, 26px);
   background:
-    radial-gradient(110% 90% at 100% 0%, color-mix(in srgb, var(--green) 20%, transparent), transparent 58%),
+    radial-gradient(
+      110% 90% at 100% 0%,
+      color-mix(in srgb, var(--green) 20%, transparent),
+      transparent 58%
+    ),
     var(--bg-elevated);
   box-shadow: var(--card-shadow);
 }

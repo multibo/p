@@ -22,7 +22,9 @@ initChrome();
 warmApi();
 
 // Hindi is a separate chunk that only Hindi users download (lib/i18n.ts).
-setDictionaryLoader(() => import("./i18n/hi.json").then((m) => m.default as Record<string, string>));
+setDictionaryLoader(() =>
+  import("./i18n/hi.json").then((m) => m.default as Record<string, string>),
+);
 
 function render() {
   createRoot(document.getElementById("root")!).render(

@@ -31,26 +31,118 @@ export type CardArt =
   | "payment"
   | "reminder";
 
-type Tone = "blue" | "indigo" | "purple" | "green" | "orange" | "red" | "teal" | "gray" | "pink";
+type Tone =
+  | "blue"
+  | "indigo"
+  | "purple"
+  | "green"
+  | "orange"
+  | "red"
+  | "teal"
+  | "gray"
+  | "pink";
 
 /** Each scene: the colour family, the big icon in the middle and two small ones floating around it. */
-const SCENES: Record<CardArt, { tone: Tone; icon: IconName; chips: [IconName, IconName]; label: string }> = {
-  update: { tone: "blue", icon: "download", chips: ["sparkle", "check"], label: "An update is ready" },
-  downloading: { tone: "blue", icon: "refresh", chips: ["cloudUp", "sparkle"], label: "Downloading an update" },
-  updated: { tone: "green", icon: "checkCircle", chips: ["sparkle", "refresh"], label: "Updated" },
-  whatsNew: { tone: "purple", icon: "gift", chips: ["sparkle", "bolt"], label: "What's new" },
-  info: { tone: "teal", icon: "info", chips: ["chat", "help"], label: "Information" },
-  tip: { tone: "orange", icon: "bulb", chips: ["sparkle", "compass"], label: "Tip" },
-  success: { tone: "green", icon: "check", chips: ["sparkle", "receipt"], label: "Done" },
-  warning: { tone: "orange", icon: "alert", chips: ["clock", "bell"], label: "Needs attention" },
-  error: { tone: "red", icon: "x", chips: ["alert", "refresh"], label: "Something went wrong" },
-  offline: { tone: "gray", icon: "wifiOff", chips: ["cloudUp", "clock"], label: "Offline" },
-  security: { tone: "indigo", icon: "shield", chips: ["lock", "key"], label: "Security" },
-  sync: { tone: "teal", icon: "cloudUp", chips: ["refresh", "check"], label: "Syncing" },
-  install: { tone: "blue", icon: "install", chips: ["device", "sparkle"], label: "Install" },
-  celebrate: { tone: "pink", icon: "sparkle", chips: ["gift", "check"], label: "Celebrate" },
-  payment: { tone: "green", icon: "rupee", chips: ["receipt", "qr"], label: "Payment" },
-  reminder: { tone: "purple", icon: "bell", chips: ["calendar", "chat"], label: "Reminder" },
+const SCENES: Record<
+  CardArt,
+  { tone: Tone; icon: IconName; chips: [IconName, IconName]; label: string }
+> = {
+  update: {
+    tone: "blue",
+    icon: "download",
+    chips: ["sparkle", "check"],
+    label: "An update is ready",
+  },
+  downloading: {
+    tone: "blue",
+    icon: "refresh",
+    chips: ["cloudUp", "sparkle"],
+    label: "Downloading an update",
+  },
+  updated: {
+    tone: "green",
+    icon: "checkCircle",
+    chips: ["sparkle", "refresh"],
+    label: "Updated",
+  },
+  whatsNew: {
+    tone: "purple",
+    icon: "gift",
+    chips: ["sparkle", "bolt"],
+    label: "What's new",
+  },
+  info: {
+    tone: "teal",
+    icon: "info",
+    chips: ["chat", "help"],
+    label: "Information",
+  },
+  tip: {
+    tone: "orange",
+    icon: "bulb",
+    chips: ["sparkle", "compass"],
+    label: "Tip",
+  },
+  success: {
+    tone: "green",
+    icon: "check",
+    chips: ["sparkle", "receipt"],
+    label: "Done",
+  },
+  warning: {
+    tone: "orange",
+    icon: "alert",
+    chips: ["clock", "bell"],
+    label: "Needs attention",
+  },
+  error: {
+    tone: "red",
+    icon: "x",
+    chips: ["alert", "refresh"],
+    label: "Something went wrong",
+  },
+  offline: {
+    tone: "gray",
+    icon: "wifiOff",
+    chips: ["cloudUp", "clock"],
+    label: "Offline",
+  },
+  security: {
+    tone: "indigo",
+    icon: "shield",
+    chips: ["lock", "key"],
+    label: "Security",
+  },
+  sync: {
+    tone: "teal",
+    icon: "cloudUp",
+    chips: ["refresh", "check"],
+    label: "Syncing",
+  },
+  install: {
+    tone: "blue",
+    icon: "install",
+    chips: ["device", "sparkle"],
+    label: "Install",
+  },
+  celebrate: {
+    tone: "pink",
+    icon: "sparkle",
+    chips: ["gift", "check"],
+    label: "Celebrate",
+  },
+  payment: {
+    tone: "green",
+    icon: "rupee",
+    chips: ["receipt", "qr"],
+    label: "Payment",
+  },
+  reminder: {
+    tone: "purple",
+    icon: "bell",
+    chips: ["calendar", "chat"],
+    label: "Reminder",
+  },
 };
 
 export interface CardAction {
@@ -78,7 +170,10 @@ export function InfoArt({
   const s = SCENES[art];
   const ring = progress !== undefined;
   return (
-    <div className={`ic-art ${size} tone-${s.tone} art-${art}`} aria-hidden="true">
+    <div
+      className={`ic-art ${size} tone-${s.tone} art-${art}`}
+      aria-hidden="true"
+    >
       <span className="ic-glow" />
       <span className="ic-rings" />
       {size === "hero" && (
@@ -105,7 +200,10 @@ export function InfoArt({
               r="46"
               pathLength={100}
               className="fg"
-              style={{ strokeDashoffset: 100 - Math.round(Math.max(0, Math.min(1, progress)) * 100) }}
+              style={{
+                strokeDashoffset:
+                  100 - Math.round(Math.max(0, Math.min(1, progress)) * 100),
+              }}
             />
           </svg>
         )}
@@ -183,7 +281,11 @@ export function InfoCard({
   );
   const cls = `info-card ${layout} tone-${s.tone} ${onClick ? "tap" : ""} ${className}`;
   return (
-    <article className={cls} style={style} aria-label={typeof title === "string" ? t(title) : t(s.label)}>
+    <article
+      className={cls}
+      style={style}
+      aria-label={typeof title === "string" ? t(title) : t(s.label)}
+    >
       {onClick ? (
         <button type="button" className="ic-hit" onClick={onClick}>
           {body}

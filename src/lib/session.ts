@@ -1,7 +1,7 @@
 /*
- * The pOS API is served by the same Cloudflare Worker as this app, so every call is same-origin: the session lives in
- * an HttpOnly cookie the browser sends by itself, and no token ever touches JavaScript. `npm run dev` proxies /api
- * to `wrangler dev` (see vite.config.ts).
+ * The pOS API is served from the same Vercel deployment as this app (worker/vercel.ts), so every call is same-origin:
+ * the session lives in an HttpOnly cookie the browser sends by itself, and no token ever touches JavaScript.
+ * `npm run dev` proxies /api to the local API server, `npm run dev:api` (see vite.config.ts).
  */
 
 /** Absolute URL for an API path such as `/api/me` (also used for signed `/api/photos/...` links). */
@@ -22,7 +22,11 @@ export function clearResetFromUrl() {
     const u = new URL(window.location.href);
     if (!u.searchParams.has("reset")) return;
     u.searchParams.delete("reset");
-    window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash);
+    window.history.replaceState(
+      window.history.state,
+      "",
+      u.pathname + u.search + u.hash,
+    );
   } catch {
     /* nothing to clean */
   }

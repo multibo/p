@@ -1,6 +1,14 @@
 import { useMemo, useState } from "react";
-import { api, ApiError, downloadPdf, invalidate, openPdf, sharePdf, useApi } from "../../lib/api";
-import { dateLabel, monthLabel, rupees } from "../../lib/format";
+import {
+  api,
+  ApiError,
+  downloadPdf,
+  invalidate,
+  openPdf,
+  sharePdf,
+  useApi,
+} from "../../lib/api";
+import { dateLabel, monthLabel, rupees, todayISO } from "../../lib/format";
 import { whatsappLink } from "../../lib/links";
 import { useWhatsAppReceipt } from "../../lib/share/useWhatsAppReceipt";
 import type { AgreementItem, ReceiptItem } from "../../lib/types";
@@ -25,7 +33,8 @@ import "../../styles/owner.css";
 import "../../styles/tools.css";
 import { useT } from "../../lib/i18n";
 
-type Doc = { kind: "receipt"; r: ReceiptItem } | { kind: "agreement"; a: AgreementItem };
+type Doc =
+  { kind: "receipt"; r: ReceiptItem } | { kind: "agreement"; a: AgreementItem };
 
 /** Owner: every receipt issued, and a rental agreement for each active tenancy. */
 export default function Documents() {
@@ -39,10 +48,16 @@ export default function Documents() {
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
     return (receipts.data ?? []).filter(
-      (r) => !s || [r.number, r.tenantName, r.unitLabel].some((x) => x.toLowerCase().includes(s)),
+      (r) =>
+        !s ||
+        [r.number, r.tenantName, r.unitLabel].some((x) =>
+          x.toLowerCase().includes(s),
+        ),
     );
   }, [receipts.data, q]);
-  const thisMonth = (receipts.data ?? []).filter((r) => r.paidOn.slice(0, 7) === new Date().toISOString().slice(0, 7));
+  const thisMonth = (receipts.data ?? []).filter(
+    (r) => r.paidOn.slice(0, 7) === todayISO().slice(0, 7),
+  );
 
   return (
     <Page title="Receipts & agreements" back="/more" tabs={false}>
@@ -81,7 +96,9 @@ export default function Documents() {
                 </div>
                 <div className="stat">
                   <div className="k">{t("This month")}</div>
-                  <div className="v">{rupees(thisMonth.reduce((s, r) => s + r.amount, 0))}</div>
+                  <div className="v">
+                    {rupees(thisMonth.reduce((s, r) => s + r.amount, 0))}
+                  </div>
                 </div>
               </div>
             </Section>
@@ -99,7 +116,10 @@ export default function Documents() {
                 </label>
               </div>
             )}
-            <Section title="Recent" footer="Tenants see their receipts in the History tab of their app.">
+            <Section
+              title="Recent"
+              footer="Tenants see their receipts in the History tab of their app."
+            >
               {shown.length ? (
                 <div className="list">
                   {shown.map((r) => (
@@ -111,7 +131,9 @@ export default function Documents() {
                       end={
                         <span className="stack">
                           <span className="num w6">{rupees(r.amount)}</span>
-                          <span className="t-foot c2">{dateLabel(r.paidOn)}</span>
+                          <span className="t-foot c2">
+                            {dateLabel(r.paidOn)}
+                          </span>
                         </span>
                       }
                       chevron
@@ -120,7 +142,9 @@ export default function Documents() {
                   ))}
                 </div>
               ) : (
-                <div className="card tight t-sub c2 center-text">{t("Nothing matches “{q}”.", { q })}</div>
+                <div className="card tight t-sub c2 center-text">
+                  {t("Nothing matches “{q}”.", { q })}
+                </div>
               )}
             </Section>
           </>
@@ -175,7 +199,13 @@ function DocSheet({ doc, onClose }: { doc: Doc | null; onClose: () => void }) {
   if (doc && doc !== last) setLast(doc);
   const d = doc ?? last;
   return (
-    <Sheet open={!!doc} onClose={onClose} title={d?.kind === "agreement" ? t("Rental agreement") : t("Rent receipt")}>
+    <Sheet
+      open={!!doc}
+      onClose={onClose}
+      title={
+        d?.kind === "agreement" ? t("Rental agreement") : t("Rent receipt")
+      }
+    >
       {d?.kind === "receipt" && <ReceiptActions r={d.r} />}
       {d?.kind === "agreement" && <AgreementActions a={d.a} />}
     </Sheet>
@@ -207,7 +237,10 @@ function PdfActions({
       await onBeforeOpen?.();
       await fn();
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : "Couldn't prepare the PDF.", "alert");
+      toast(
+        e instanceof ApiError ? e.message : "Couldn't prepare the PDF.",
+        "alert",
+      );
     } finally {
       setBusy("");
     }
@@ -260,7 +293,8 @@ function PdfActions({
             if (tab) tab.opener = null;
             let opened = false;
             run("open", async () => {
-              if ((await openPdf(path, filename, tab)) === "downloaded") toast("PDF downloaded");
+              if ((await openPdf(path, filename, tab)) === "downloaded")
+                toast("PDF downloaded");
               opened = true;
             }).finally(() => {
               if (!opened) tab?.close();
@@ -277,7 +311,12 @@ function PdfActions({
         </button>
       </div>
       {phone && waText && (
-        <a className="btn whatsapp md" href={whatsappLink(phone, waText)} target="_blank" rel="noopener noreferrer">
+        <a
+          className="btn whatsapp md"
+          href={whatsappLink(phone, waText)}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
           <I.chat /> {t("Tell them on WhatsApp")}
         </a>
       )}
@@ -300,7 +339,8 @@ function ReceiptActions({ r }: { r: ReceiptItem }) {
         </div>
         <div className="amount-lg mt12">{rupees(r.amount)}</div>
         <div className="t-sub c2" style={{ marginTop: 4 }}>
-          {r.number} · {METHOD[r.method]?.label ?? r.method} · {dateLabel(r.paidOn, true)}
+          {r.number} · {METHOD[r.method]?.label ?? r.method} ·{" "}
+          {dateLabel(r.paidOn, true)}
         </div>
       </div>
       <Section footer="Sends the receipt as a picture with a verification link, straight to the tenant's WhatsApp.">
@@ -336,7 +376,10 @@ function AgreementActions({ a }: { a: AgreementItem }) {
   const [doc, setDoc] = useState(a.document);
   async function ensure() {
     if (doc) return;
-    const d = await api<{ id: number; number: string }>(`/api/tenancies/${a.tenancyId}/agreement`, { method: "POST" });
+    const d = await api<{ id: number; number: string }>(
+      `/api/tenancies/${a.tenancyId}/agreement`,
+      { method: "POST" },
+    );
     setDoc({ ...d, createdAt: new Date().toISOString() });
     invalidate("/api/agreements");
   }
@@ -353,9 +396,17 @@ function AgreementActions({ a }: { a: AgreementItem }) {
       </div>
       <Section>
         <div className="list">
-          <Row title="Monthly rent" value={<span className="num">{rupees(a.rent)}</span>} />
+          <Row
+            title="Monthly rent"
+            value={<span className="num">{rupees(a.rent)}</span>}
+          />
           <Row title="Starts" value={dateLabel(a.startDate, true)} />
-          <Row title="Ends" value={a.endDate ? dateLabel(a.endDate, true) : "11 months from start"} />
+          <Row
+            title="Ends"
+            value={
+              a.endDate ? dateLabel(a.endDate, true) : "11 months from start"
+            }
+          />
           <Row title="Number" value={doc?.number ?? "Assigned when created"} />
         </div>
       </Section>
@@ -363,7 +414,9 @@ function AgreementActions({ a }: { a: AgreementItem }) {
         footer={
           doc
             ? t("Sharing makes it visible to the tenant in their Profile tab.")
-            : t("Creating the agreement also makes it available to the tenant in their app.")
+            : t(
+                "Creating the agreement also makes it available to the tenant in their app.",
+              )
         }
       >
         <PdfActions
@@ -380,6 +433,11 @@ function AgreementActions({ a }: { a: AgreementItem }) {
 }
 
 /** "Nov 2026" or "Nov 2026 – Jan 2027" for a receipt that covers several months. */
-function receiptSpan(r: { month: string; monthTo?: string | null }, long = false) {
-  return r.monthTo ? `${monthLabel(r.month, long)} – ${monthLabel(r.monthTo, long)}` : monthLabel(r.month, long);
+function receiptSpan(
+  r: { month: string; monthTo?: string | null },
+  long = false,
+) {
+  return r.monthTo
+    ? `${monthLabel(r.month, long)} – ${monthLabel(r.monthTo, long)}`
+    : monthLabel(r.month, long);
 }

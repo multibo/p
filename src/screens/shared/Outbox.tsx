@@ -81,22 +81,35 @@ export default function Outbox() {
         <Empty
           icon="checkCircle"
           title={t("Everything is sent")}
-          text={t("Readings, requests and expenses saved offline wait here and are sent when you're back online.")}
+          text={t(
+            "Readings, requests and expenses saved offline wait here and are sent when you're back online.",
+          )}
         />
       ) : (
         <>
           <Section
             footer={[
               online
-                ? t("Entries are sent in the order they were made. Each one is saved only once, even if it's retried.")
-                : t("You're offline. These are safe on this phone and go out by themselves when you're back online."),
-              backgroundSyncSupported && waiting.length > 0 ? t("They're sent even if you close pOS.") : "",
+                ? t(
+                    "Entries are sent in the order they were made. Each one is saved only once, even if it's retried.",
+                  )
+                : t(
+                    "You're offline. These are safe on this phone and go out by themselves when you're back online.",
+                  ),
+              backgroundSyncSupported && waiting.length > 0
+                ? t("They're sent even if you close pOS.")
+                : "",
             ]
               .filter(Boolean)
               .join(" ")}
           >
             <div className="outbox-summary">
-              <span className="icon-sq" style={{ background: online ? "var(--accent)" : "var(--label-2)" }}>
+              <span
+                className="icon-sq"
+                style={{
+                  background: online ? "var(--accent)" : "var(--label-2)",
+                }}
+              >
                 <Icon name={online ? "cloudUp" : "wifiOff"} />
               </span>
               <span className="grow">
@@ -114,7 +127,11 @@ export default function Outbox() {
                 </span>
               </span>
               {waiting.length > 0 && (
-                <button className="btn tinted sm auto" onClick={sendNow} disabled={busy || !online}>
+                <button
+                  className="btn tinted sm auto"
+                  onClick={sendNow}
+                  disabled={busy || !online}
+                >
                   {busy ? <Spinner size={16} /> : t("Send now")}
                 </button>
               )}
@@ -145,7 +162,13 @@ export default function Outbox() {
   );
 }
 
-function EntryRow({ e, toast }: { e: OutboxEntry; toast: ReturnType<typeof useToast> }) {
+function EntryRow({
+  e,
+  toast,
+}: {
+  e: OutboxEntry;
+  toast: ReturnType<typeof useToast>;
+}) {
   const t = useT();
   const locale = intlLocale(useLocale());
   const [confirm, setConfirm] = useState(false);
@@ -173,7 +196,9 @@ function EntryRow({ e, toast }: { e: OutboxEntry; toast: ReturnType<typeof useTo
   }
 
   const photos = e.photos.length + e.photoKeys.length;
-  const photoLabel = photos ? t(photos === 1 ? "1 photo" : "{n} photos", { n: photos }) : "";
+  const photoLabel = photos
+    ? t(photos === 1 ? "1 photo" : "{n} photos", { n: photos })
+    : "";
   return (
     <div className="row outbox-row">
       <span className="icon-sq" style={{ background: k.bg }}>
@@ -183,11 +208,19 @@ function EntryRow({ e, toast }: { e: OutboxEntry; toast: ReturnType<typeof useTo
         <span className="title" style={{ display: "block" }}>
           {e.title}
         </span>
-        <span className="sub" style={{ display: "block", whiteSpace: "normal" }}>
-          {[e.detail, photoLabel, ago(e.createdAt, locale)].filter(Boolean).join(" · ")}
+        <span
+          className="sub"
+          style={{ display: "block", whiteSpace: "normal" }}
+        >
+          {[e.detail, photoLabel, ago(e.createdAt, locale)]
+            .filter(Boolean)
+            .join(" · ")}
         </span>
         {e.error && (
-          <span className={`outbox-err ${e.state === "attention" ? "bad" : ""}`} role="status">
+          <span
+            className={`outbox-err ${e.state === "attention" ? "bad" : ""}`}
+            role="status"
+          >
             {t(e.error)}
           </span>
         )}
@@ -197,7 +230,9 @@ function EntryRow({ e, toast }: { e: OutboxEntry; toast: ReturnType<typeof useTo
               <button
                 className="btn tinted sm auto"
                 disabled={busy}
-                onClick={() => run(() => retryEntry(e.key, { confirmUnusual: true }))}
+                onClick={() =>
+                  run(() => retryEntry(e.key, { confirmUnusual: true }))
+                }
               >
                 {t("Save anyway")}
               </button>
@@ -215,22 +250,36 @@ function EntryRow({ e, toast }: { e: OutboxEntry; toast: ReturnType<typeof useTo
               <button
                 className="btn tinted sm auto"
                 disabled={busy}
-                onClick={() => run(() => retryEntry(e.key, { baseStatus: null }))}
+                onClick={() =>
+                  run(() => retryEntry(e.key, { baseStatus: null }))
+                }
               >
                 {t("Keep my change")}
               </button>
             )}
-            <button className="btn gray sm auto" disabled={busy} onClick={() => run(() => retryEntry(e.key))}>
+            <button
+              className="btn gray sm auto"
+              disabled={busy}
+              onClick={() => run(() => retryEntry(e.key))}
+            >
               {t("Try again")}
             </button>
-            <button className="btn plain sm auto outbox-discard" disabled={busy} onClick={discard}>
+            <button
+              className="btn plain sm auto outbox-discard"
+              disabled={busy}
+              onClick={discard}
+            >
               {confirm ? t("Tap again to discard") : t("Discard")}
             </button>
           </span>
         )}
       </span>
       <span className="end">
-        {e.state === "syncing" ? <Spinner size={16} /> : <span className={`pill ${s.pill}`}>{t(s.label)}</span>}
+        {e.state === "syncing" ? (
+          <Spinner size={16} />
+        ) : (
+          <span className={`pill ${s.pill}`}>{t(s.label)}</span>
+        )}
       </span>
     </div>
   );

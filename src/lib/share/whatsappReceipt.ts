@@ -26,13 +26,18 @@ export type WhatsAppResult =
   | { kind: "retry" };
 
 /** Images drawn in the last few minutes, so a second tap (or a "retry") shares at once. */
-const ready = new Map<number, { file: File; text: string; phone: string; at: number }>();
+const ready = new Map<
+  number,
+  { file: File; text: string; phone: string; at: number }
+>();
 const FRESH_MS = 3 * 60_000;
 
 /** True where the share sheet can take an image file (most phones; few desktop browsers). */
 export function canShareImage(): boolean {
   try {
-    const probe = new File([new Uint8Array([0])], "receipt.png", { type: "image/png" });
+    const probe = new File([new Uint8Array([0])], "receipt.png", {
+      type: "image/png",
+    });
     return !!navigator.canShare?.({ files: [probe] }) && isTouchDevice();
   } catch {
     return false;
@@ -41,7 +46,9 @@ export function canShareImage(): boolean {
 
 // Some desktop browsers (Windows Chrome/Edge, macOS Safari) can share files too, but their share sheet rarely lists
 // WhatsApp. Opening the tenant's chat is the better path there.
-const isTouchDevice = () => matchMedia("(pointer: coarse)").matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+const isTouchDevice = () =>
+  matchMedia("(pointer: coarse)").matches ||
+  /Android|iPhone|iPad/i.test(navigator.userAgent);
 
 /** The message that goes with the picture. */
 export function receiptMessage(m: ReceiptModel): string {
@@ -64,9 +71,14 @@ async function prepare(paymentId: number, phoneHint?: string) {
   const cached = ready.get(paymentId);
   if (cached && Date.now() - cached.at < FRESH_MS) return cached;
   // Issues the receipt if it doesn't exist yet (idempotent), exactly like "Share receipt".
-  const r = await api<{ number: string; created: boolean }>(`/api/payments/${paymentId}/receipt`, { method: "POST" });
+  const r = await api<{ number: string; created: boolean }>(
+    `/api/payments/${paymentId}/receipt`,
+    { method: "POST" },
+  );
   if (r.created) invalidate("/api/receipts");
-  const model = await api<ReceiptModel>(`/api/payments/${paymentId}/receipt.json`);
+  const model = await api<ReceiptModel>(
+    `/api/payments/${paymentId}/receipt.json`,
+  );
   let file: File;
   try {
     const { renderReceiptImage } = await import("./receiptImage");
@@ -75,7 +87,12 @@ async function prepare(paymentId: number, phoneHint?: string) {
     console.error("Receipt image drawing failed", e);
     throw new ApiError("Couldn't prepare the receipt image. Try again.", 0);
   }
-  const out = { file, text: receiptMessage(model), phone: model.tenantPhone || phoneHint || "", at: Date.now() };
+  const out = {
+    file,
+    text: receiptMessage(model),
+    phone: model.tenantPhone || phoneHint || "",
+    at: Date.now(),
+  };
   ready.set(paymentId, out);
   return out;
 }
@@ -101,7 +118,8 @@ export function download(file: File) {
 
 export async function copyImage(file: File): Promise<boolean> {
   try {
-    if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") return false;
+    if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined")
+      return false;
     await navigator.clipboard.write([new ClipboardItem({ [file.type]: file })]);
     return true;
   } catch {
@@ -114,7 +132,10 @@ export async function copyImage(file: File): Promise<boolean> {
  * (it only allows the share sheet or a new tab shortly after one), it returns `retry`; show a button that calls it
  * again, and the cached image goes out at once.
  */
-export async function whatsappReceipt(paymentId: number, phoneHint?: string): Promise<WhatsAppResult> {
+export async function whatsappReceipt(
+  paymentId: number,
+  phoneHint?: string,
+): Promise<WhatsAppResult> {
   if (canShareImage()) {
     const { file, text } = await prepare(paymentId, phoneHint);
     try {
@@ -146,6 +167,7 @@ export function whatsappToast(r: WhatsAppResult): string | null {
     return r.image === "copied"
       ? "Chat opened · receipt image copied, paste it with Ctrl+V"
       : "Chat opened · attach the downloaded receipt image";
-  if (r.kind === "retry") return "Receipt image ready. Tap Send to open WhatsApp.";
+  if (r.kind === "retry")
+    return "Receipt image ready. Tap Send to open WhatsApp.";
   return null;
 }

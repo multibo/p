@@ -13,11 +13,18 @@ import {
   documents,
   meterReadings,
   activityLog,
+  collectionNotes,
 } from "../../db/index.ts";
 import { billFor, effectiveRates, receiptNumber } from "./billing.ts";
 import { rates } from "./meters.ts";
 import { ensureCharges, loadWorkspace } from "./data.ts";
-import { addDays, addMonths, computeStatus, monthOf, todayIST } from "../core/util.ts";
+import {
+  addDays,
+  addMonths,
+  computeStatus,
+  monthOf,
+  todayIST,
+} from "../core/util.ts";
 
 /**
  * Demo data so a new owner can explore every screen right away:
@@ -25,8 +32,8 @@ import { addDays, addMonths, computeStatus, monthOf, todayIST } from "../core/ut
  * receipts for confirmed payments, and electricity and water meter readings.
  * Sai Krupa has its own utility rates (society water meters), so per-property rates show up in the demo.
  *
- * Cloudflare's free plan allows 50 database queries per request, and this runs inside the onboarding request, so
- * related writes go out as single multi-row inserts or one `db.batch` (a batch counts as one query). About 20 in all.
+ * This runs inside the onboarding request (in one transaction, routes.ts), so related writes go out as single
+ * multi-row inserts or one `db.batch` to keep round trips to the database few. About 20 in all.
  */
 export async function seedWorkspace(ownerId: string, ownerName: string) {
   const today = todayIST();
@@ -36,7 +43,11 @@ export async function seedWorkspace(ownerId: string, ownerName: string) {
   const [p1, p2] = await db
     .insert(properties)
     .values([
-      { ownerId, name: "Lakshmi Nilaya", address: "14, 6th Cross, HAL 2nd Stage, Indiranagar, Bengaluru 560038" },
+      {
+        ownerId,
+        name: "Lakshmi Nilaya",
+        address: "14, 6th Cross, HAL 2nd Stage, Indiranagar, Bengaluru 560038",
+      },
       {
         ownerId,
         name: "Sai Krupa Apartments",
@@ -50,10 +61,30 @@ export async function seedWorkspace(ownerId: string, ownerName: string) {
   const u = await db
     .insert(units)
     .values([
-      { propertyId: p1.id, label: "Ground floor", type: "2BHK", baseRent: 26500 },
-      { propertyId: p1.id, label: "First floor", type: "2BHK", baseRent: 27500 },
-      { propertyId: p1.id, label: "Terrace studio", type: "1RK", baseRent: 11800 },
-      { propertyId: p1.id, label: "Second floor", type: "3BHK", baseRent: 38000 },
+      {
+        propertyId: p1.id,
+        label: "Ground floor",
+        type: "2BHK",
+        baseRent: 26500,
+      },
+      {
+        propertyId: p1.id,
+        label: "First floor",
+        type: "2BHK",
+        baseRent: 27500,
+      },
+      {
+        propertyId: p1.id,
+        label: "Terrace studio",
+        type: "1RK",
+        baseRent: 11800,
+      },
+      {
+        propertyId: p1.id,
+        label: "Second floor",
+        type: "3BHK",
+        baseRent: 38000,
+      },
       { propertyId: p2.id, label: "A-101", type: "1BHK", baseRent: 14200 },
       { propertyId: p2.id, label: "A-102", type: "1BHK", baseRent: 14500 },
       { propertyId: p2.id, label: "B-203", type: "2BHK", baseRent: 21000 },
@@ -200,6 +231,8 @@ export async function seedWorkspace(ownerId: string, ownerName: string) {
 
   const pays: (typeof payments.$inferInsert)[] = [];
   const day = (m: string, d: number) => `${m}-${String(d).padStart(2, "0")}`;
+  // This month's sample dates, never after today (a demo started on the 2nd mustn't show money paid on the 9th).
+  const upTo = (d: number) => (day(cur, d) > today ? today : day(cur, d));
   for (const c of ch) {
     const idx = tn.findIndex((x) => x.id === c.tenancyId);
     const isCur = c.month === cur;
@@ -207,8 +240,20 @@ export async function seedWorkspace(ownerId: string, ownerName: string) {
     if (!isCur) {
       // Past months: all paid, with a mix of methods; one tenant paid a past month in two parts.
       if (idx === 3 && c.month === addMonths(cur, -2)) {
-        pays.push({ ...base, amount: 8000, method: "cash", paidOn: day(c.month, 8), note: "First part" });
-        pays.push({ ...base, amount: c.amount - 8000, method: "upi", utr: "432918877120", paidOn: day(c.month, 19) });
+        pays.push({
+          ...base,
+          amount: 8000,
+          method: "cash",
+          paidOn: day(c.month, 8),
+          note: "First part",
+        });
+        pays.push({
+          ...base,
+          amount: c.amount - 8000,
+          method: "upi",
+          utr: "432918877120",
+          paidOn: day(c.month, 19),
+        });
       } else {
         const method = idx % 3 === 0 ? "upi" : idx % 3 === 1 ? "bank" : "cash";
         pays.push({
@@ -222,8 +267,22 @@ export async function seedWorkspace(ownerId: string, ownerName: string) {
       continue;
     }
     // Current month: one of each state.
-    if (idx === 0) pays.push({ ...base, amount: c.amount, method: "upi", utr: "533120984467", paidOn: day(cur, 4) });
-    if (idx === 2) pays.push({ ...base, amount: 6000, method: "cash", paidOn: day(cur, 9), note: "Rest after salary" });
+    if (idx === 0)
+      pays.push({
+        ...base,
+        amount: c.amount,
+        method: "upi",
+        utr: "533120984467",
+        paidOn: upTo(4),
+      });
+    if (idx === 2)
+      pays.push({
+        ...base,
+        amount: 6000,
+        method: "cash",
+        paidOn: upTo(9),
+        note: "Rest after salary",
+      });
     if (idx === 3)
       pays.push({
         ...base,
@@ -237,14 +296,18 @@ export async function seedWorkspace(ownerId: string, ownerName: string) {
       });
     // idx 1 and 5: overdue. idx 4: due later this month.
   }
-  const paid = pays.length ? await db.insert(payments).values(pays).returning() : [];
+  const paid = pays.length
+    ? await db.insert(payments).values(pays).returning()
+    : [];
 
   // Receipts for every confirmed payment, numbered like the live flow (R-YYYYMM-0001).
   const tenancyOfCharge = new Map(ch.map((c) => [c.id, c.tenancyId]));
   // Oldest first, so receipt numbers increase with the payment date as they do in the live flow.
   const confirmed = paid
     .filter((p) => p.status === "confirmed")
-    .sort((a, b) => String(a.paidOn).localeCompare(String(b.paidOn)) || a.id - b.id);
+    .sort(
+      (a, b) => String(a.paidOn).localeCompare(String(b.paidOn)) || a.id - b.id,
+    );
   if (confirmed.length) {
     const docs = await db
       .insert(documents)
@@ -258,7 +321,7 @@ export async function seedWorkspace(ownerId: string, ownerName: string) {
         })),
       )
       .returning();
-    // One D1 batch: every receipt gets its number in a single round trip, all or nothing.
+    // One batch: every receipt gets its number in a single round trip, all or nothing.
     const paidOnOf = new Map(confirmed.map((p) => [p.id, p.paidOn]));
     const numbering = docs.map((d) =>
       db
@@ -281,7 +344,8 @@ export async function seedWorkspace(ownerId: string, ownerName: string) {
         ]
       : [];
     const all = [...numbering, ...log];
-    if (all.length) await db.batch(all as [(typeof all)[number], ...typeof all]);
+    if (all.length)
+      await db.batch(all as [(typeof all)[number], ...typeof all]);
   }
 
   // Meter readings: last month's readings set the starting point; this month's are billed into rent.
@@ -292,14 +356,19 @@ export async function seedWorkspace(ownerId: string, ownerName: string) {
     return kind === "water" ? r.water : r.electricity;
   };
   const lastMonth = day(addMonths(cur, -1), 1);
-  const start: { i: number; kind: "electricity" | "water"; reading: number }[] = [
-    ...[4031.2, 2210.4, 1187.9, 6602.5, 3340.0, 5120.7].map((reading, i) => ({
-      i,
-      kind: "electricity" as const,
-      reading,
-    })),
-    ...[312.4, 188.9, 451.2].map((reading, k) => ({ i: 3 + k, kind: "water" as const, reading })),
-  ];
+  const start: { i: number; kind: "electricity" | "water"; reading: number }[] =
+    [
+      ...[4031.2, 2210.4, 1187.9, 6602.5, 3340.0, 5120.7].map((reading, i) => ({
+        i,
+        kind: "electricity" as const,
+        reading,
+      })),
+      ...[312.4, 188.9, 451.2].map((reading, k) => ({
+        i: 3 + k,
+        kind: "water" as const,
+        reading,
+      })),
+    ];
   await db.insert(meterReadings).values(
     start.map(({ i, kind, reading }) => ({
       unitId: tn[i].unitId,
@@ -352,12 +421,24 @@ export async function seedWorkspace(ownerId: string, ownerName: string) {
   const logRows: (typeof activityLog.$inferInsert)[] = [];
   for (let k = 0; k < thisMonth.length; k++) {
     const [i, kind] = thisMonth[k];
-    const r = readings.find((x) => x.unitId === tn[i].unitId && x.kind === kind);
+    const r = readings.find(
+      (x) => x.unitId === tn[i].unitId && x.kind === kind,
+    );
     const c = ch.find((x) => x.tenancyId === tn[i].id && x.month === cur);
     if (!r || !c || r.amount <= 0) continue;
     billed.set(c.id, (billed.get(c.id) ?? c.amount) + r.amount);
-    linkOps.push(db.update(meterReadings).set({ chargeId: c.id }).where(eq(meterReadings.id, r.id)));
-    logRows.push({ actorId: ownerId, action: "auto_bill", entity: "meter_reading", entityId: String(r.id) });
+    linkOps.push(
+      db
+        .update(meterReadings)
+        .set({ chargeId: c.id })
+        .where(eq(meterReadings.id, r.id)),
+    );
+    logRows.push({
+      actorId: ownerId,
+      action: "auto_bill",
+      entity: "meter_reading",
+      entityId: String(r.id),
+    });
   }
   for (const [chargeId, amount] of billed) {
     const c = ch.find((x) => x.id === chargeId)!;
@@ -366,10 +447,14 @@ export async function seedWorkspace(ownerId: string, ownerName: string) {
       paid.filter((p) => p.chargeId === chargeId),
       today,
     );
-    if (status !== c.status) linkOps.push(db.update(charges).set({ status }).where(eq(charges.id, chargeId)));
+    if (status !== c.status)
+      linkOps.push(
+        db.update(charges).set({ status }).where(eq(charges.id, chargeId)),
+      );
   }
   if (logRows.length) linkOps.push(db.insert(activityLog).values(logRows));
-  if (linkOps.length) await db.batch(linkOps as [(typeof linkOps)[number], ...typeof linkOps]);
+  if (linkOps.length)
+    await db.batch(linkOps as [(typeof linkOps)[number], ...typeof linkOps]);
 
   const reqs = await db
     .insert(maintenanceRequests)
@@ -378,7 +463,8 @@ export async function seedWorkspace(ownerId: string, ownerName: string) {
         unitId: u[0].id,
         raisedByName: "Ananya Raghavan",
         title: "Kitchen sink draining slowly",
-        description: "Water takes a few minutes to drain since the weekend. No leak under the cabinet.",
+        description:
+          "Water takes a few minutes to drain since the weekend. No leak under the cabinet.",
         priority: "medium",
         status: "open",
       },
@@ -386,7 +472,8 @@ export async function seedWorkspace(ownerId: string, ownerName: string) {
         unitId: u[6].id,
         raisedByName: "Tenzin Dorjee",
         title: "Geyser trips the MCB",
-        description: "Bathroom geyser switches off the main breaker within a minute of turning it on.",
+        description:
+          "Bathroom geyser switches off the main breaker within a minute of turning it on.",
         priority: "high",
         status: "in_progress",
       },
@@ -408,7 +495,11 @@ export async function seedWorkspace(ownerId: string, ownerName: string) {
       authorName: ownerName,
       body: "Electrician Suresh is coming Thursday 11 am.",
     },
-    { requestId: reqs[1].id, authorName: "Tenzin Dorjee", body: "Thanks, I'll be home." },
+    {
+      requestId: reqs[1].id,
+      authorName: "Tenzin Dorjee",
+      body: "Thanks, I'll be home.",
+    },
     {
       requestId: reqs[2].id,
       authorId: ownerId,
@@ -423,7 +514,7 @@ export async function seedWorkspace(ownerId: string, ownerName: string) {
       propertyId: p1.id,
       category: "Repairs",
       amount: 1850,
-      date: day(cur, 3),
+      date: upTo(3),
       note: "Plumber: bathroom tap cartridge",
       submittedBy: ownerId,
       approved: true,
@@ -450,7 +541,7 @@ export async function seedWorkspace(ownerId: string, ownerName: string) {
       propertyId: p2.id,
       category: "Cleaning",
       amount: 900,
-      date: day(cur, 2),
+      date: upTo(2),
       note: "Water tank cleaning (staff entry)",
       submittedBy: ownerId,
       approved: false,
@@ -465,4 +556,35 @@ export async function seedWorkspace(ownerId: string, ownerName: string) {
       approved: true,
     },
   ]);
+
+  // Sample follow-ups on the current month's unpaid demo charges (one missed promise, one follow-up due today).
+  const farhanCharge = ch.find(
+    (c) => c.tenancyId === tn[1].id && c.month === cur,
+  );
+  const meeraCharge = ch.find(
+    (c) => c.tenancyId === tn[2].id && c.month === cur,
+  );
+  const demoNotes: (typeof collectionNotes.$inferInsert)[] = [];
+  if (farhanCharge) {
+    demoNotes.push({
+      ownerId,
+      chargeId: farhanCharge.id,
+      kind: "promise",
+      note: "Mentioned salary credit got delayed, promised to clear full month.",
+      promiseOn: addDays(today, -2),
+      promiseAmount: farhanCharge.amount,
+      createdBy: ownerId,
+    });
+  }
+  if (meeraCharge) {
+    demoNotes.push({
+      ownerId,
+      chargeId: meeraCharge.id,
+      kind: "call",
+      note: "Paid ₹6,000 cash, will transfer balance today.",
+      followUpOn: today,
+      createdBy: ownerId,
+    });
+  }
+  if (demoNotes.length) await db.insert(collectionNotes).values(demoNotes);
 }

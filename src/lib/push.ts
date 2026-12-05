@@ -9,7 +9,10 @@ export type PushState = "unsupported" | "denied" | "off" | "on";
 
 function pushSupported() {
   return (
-    typeof window !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window
+    typeof window !== "undefined" &&
+    "serviceWorker" in navigator &&
+    "PushManager" in window &&
+    "Notification" in window
   );
 }
 
@@ -27,7 +30,13 @@ async function registration() {
   return Promise.race([
     navigator.serviceWorker.ready,
     new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("The app is still installing. Try again in a moment.")), 8000),
+      setTimeout(
+        () =>
+          reject(
+            new Error("The app is still installing. Try again in a moment."),
+          ),
+        8000,
+      ),
     ),
   ]);
 }
@@ -56,7 +65,8 @@ function keyBytes(b64url: string): Uint8Array<ArrayBuffer> {
 export async function enablePush(): Promise<PushState> {
   if (!pushSupported()) return "unsupported";
   const permission = await Notification.requestPermission();
-  if (permission !== "granted") return permission === "denied" ? "denied" : "off";
+  if (permission !== "granted")
+    return permission === "denied" ? "denied" : "off";
   const reg = await registration();
   const { publicKey } = await api<{ publicKey: string }>("/api/push/key");
   let sub = await reg.pushManager.getSubscription();
@@ -70,7 +80,11 @@ export async function enablePush(): Promise<PushState> {
       sub = null;
     }
   }
-  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
+  if (!sub)
+    sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: keyBytes(publicKey),
+    });
   await api("/api/push/subscribe", { body: sub.toJSON() });
   return "on";
 }
@@ -80,7 +94,9 @@ export async function disablePush(): Promise<PushState> {
   const reg = await navigator.serviceWorker.getRegistration();
   const sub = await reg?.pushManager.getSubscription();
   if (sub) {
-    await api("/api/push/unsubscribe", { body: { endpoint: sub.endpoint } }).catch(() => undefined);
+    await api("/api/push/unsubscribe", {
+      body: { endpoint: sub.endpoint },
+    }).catch(() => undefined);
     await sub.unsubscribe().catch(() => undefined);
   }
   return Notification.permission === "denied" ? "denied" : "off";
@@ -94,5 +110,8 @@ export async function resyncPush() {
   if ((await pushState()) !== "on") return;
   const reg = await navigator.serviceWorker.getRegistration();
   const sub = await reg?.pushManager.getSubscription();
-  if (sub) await api("/api/push/subscribe", { body: sub.toJSON() }).catch(() => undefined);
+  if (sub)
+    await api("/api/push/subscribe", { body: sub.toJSON() }).catch(
+      () => undefined,
+    );
 }

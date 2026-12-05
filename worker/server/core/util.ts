@@ -2,14 +2,16 @@ import { base64url, fromBase64url } from "./password.ts";
 export { hashPin, verifyPin } from "./password.ts";
 
 /*
- * Everything here runs on Web Platform APIs only (WebCrypto, Intl, TextEncoder), so the Worker needs no Node
- * compatibility layer and the same code runs unchanged under `node --test`.
+ * Everything here runs on Web Platform APIs only (WebCrypto, Intl, TextEncoder), so nothing depends on
+ * a particular runtime and the same code runs unchanged under `node --test`.
  */
 const enc = new TextEncoder();
 
 /** Today's date in India (YYYY-MM-DD). Rent is due on Indian calendar days. */
 export function todayIST(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(
+    new Date(),
+  );
 }
 export function monthOf(d: string): string {
   return d.slice(0, 7);
@@ -31,13 +33,23 @@ export function dueDateFor(month: string, dueDay: number): string {
  * Due date of a tenancy's charge for `month`. In the move-in month the rent can't fall due before the
  * tenancy starts (a lease starting on the 20th with due day 5 is due on the 20th, not already overdue).
  */
-export function chargeDueDate(month: string, dueDay: number, startDate: string): string {
+export function chargeDueDate(
+  month: string,
+  dueDay: number,
+  startDate: string,
+): string {
   const d = dueDateFor(month, dueDay);
   return monthOf(startDate) === month && startDate > d ? startDate : d;
 }
 /** Last day of the standard 11-month lease that starts on `startDate` (a 31st is clamped in shorter months). */
 export function defaultLeaseEnd(startDate: string): string {
-  return addDays(dueDateFor(addMonths(monthOf(startDate), 11), Number(startDate.slice(8, 10))), -1);
+  return addDays(
+    dueDateFor(
+      addMonths(monthOf(startDate), 11),
+      Number(startDate.slice(8, 10)),
+    ),
+    -1,
+  );
 }
 export function daysBetween(a: string, b: string): number {
   return Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
@@ -46,14 +58,21 @@ export function addDays(d: string, n: number): string {
   return new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10);
 }
 
-type ChargeStatus = "upcoming" | "due" | "partial" | "awaiting" | "paid" | "overdue";
+type ChargeStatus =
+  "upcoming" | "due" | "partial" | "awaiting" | "paid" | "overdue";
 
 /** The single source of truth for a charge's status. */
 export function computeStatus(
   c: { amount: number; dueDate: string },
   pays: { amount: number; status: string }[],
   today = todayIST(),
-): { status: ChargeStatus; paid: number; pending: number; balance: number; overdue: boolean } {
+): {
+  status: ChargeStatus;
+  paid: number;
+  pending: number;
+  balance: number;
+  overdue: boolean;
+} {
   let paid = 0;
   let pending = 0;
   for (const p of pays) {
@@ -76,13 +95,18 @@ export function randomToken(bytes = 18): string {
   return base64url(crypto.getRandomValues(new Uint8Array(bytes)));
 }
 export function randomPin(): string {
-  return String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, "0");
+  return String(
+    crypto.getRandomValues(new Uint32Array(1))[0] % 1000000,
+  ).padStart(6, "0");
 }
 
 /** Detects supported photo formats from their magic bytes, never from a caller-supplied MIME type. */
-export function detectImageMime(bytes: ArrayBuffer | Uint8Array): "image/jpeg" | "image/png" | "image/webp" | null {
+export function detectImageMime(
+  bytes: ArrayBuffer | Uint8Array,
+): "image/jpeg" | "image/png" | "image/webp" | null {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff)
+    return "image/jpeg";
   if (
     b.length >= 8 &&
     b[0] === 0x89 &&
@@ -115,22 +139,35 @@ const hmacKeys = new Map<string, Promise<CryptoKey>>();
 function hmacKey(secret: string): Promise<CryptoKey> {
   let k = hmacKeys.get(secret);
   if (!k) {
-    k = crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, [
-      "sign",
-      "verify",
-    ]);
+    k = crypto.subtle.importKey(
+      "raw",
+      enc.encode(secret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign", "verify"],
+    );
     hmacKeys.set(secret, k);
   }
   return k;
 }
 export async function signPath(secret: string, key: string): Promise<string> {
   const exp = Math.ceil((Date.now() / 1000 + 3600) / 3600) * 3600;
-  const mac = await crypto.subtle.sign("HMAC", await hmacKey(secret), enc.encode(`${key}.${exp}`));
+  const mac = await crypto.subtle.sign(
+    "HMAC",
+    await hmacKey(secret),
+    enc.encode(`${key}.${exp}`),
+  );
   return `/api/photos/${encodeURIComponent(key)}?exp=${exp}&sig=${base64url(new Uint8Array(mac))}`;
 }
-export async function verifySignature(secret: string, key: string, exp: string, sig: string): Promise<boolean> {
+export async function verifySignature(
+  secret: string,
+  key: string,
+  exp: string,
+  sig: string,
+): Promise<boolean> {
   const n = Number(exp);
-  if (!Number.isFinite(n) || n < Date.now() / 1000 || !/^[\w-]{43}$/.test(sig)) return false;
+  if (!Number.isFinite(n) || n < Date.now() / 1000 || !/^[\w-]{43}$/.test(sig))
+    return false;
   // HMAC verify compares in constant time.
   return crypto.subtle.verify(
     "HMAC",
@@ -147,7 +184,9 @@ export function isPhotoKey(k: string): boolean {
 
 /** Constant-time string comparison (hashes both sides so different lengths don't leak through timing). */
 export async function safeEqual(a: string, b: string): Promise<boolean> {
-  const [x, y] = await Promise.all([a, b].map((v) => crypto.subtle.digest("SHA-256", enc.encode(v))));
+  const [x, y] = await Promise.all(
+    [a, b].map((v) => crypto.subtle.digest("SHA-256", enc.encode(v))),
+  );
   const p = new Uint8Array(x);
   const q = new Uint8Array(y);
   let diff = 0;
@@ -158,8 +197,17 @@ export async function safeEqual(a: string, b: string): Promise<boolean> {
 export function cleanStr(v: unknown, max = 500): string {
   return typeof v === "string" ? v.trim().slice(0, max) : "";
 }
-export function cleanInt(v: unknown, min = 0, max = 100_000_000): number | null {
-  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+export function cleanInt(
+  v: unknown,
+  min = 0,
+  max = 100_000_000,
+): number | null {
+  const n =
+    typeof v === "number"
+      ? v
+      : typeof v === "string" && v.trim() !== ""
+        ? Number(v)
+        : NaN;
   if (!Number.isFinite(n)) return null;
   const r = Math.round(n);
   return r < min || r > max ? null : r;
@@ -167,8 +215,16 @@ export function cleanInt(v: unknown, min = 0, max = 100_000_000): number | null 
 export function cleanDate(v: unknown): string | null {
   if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
   const date = new Date(v);
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === v ? v : null;
+  return Number.isFinite(date.getTime()) &&
+    date.toISOString().slice(0, 10) === v
+    ? v
+    : null;
 }
-export function oneOf<T extends string>(v: unknown, opts: readonly T[]): T | null {
-  return typeof v === "string" && (opts as readonly string[]).includes(v) ? (v as T) : null;
+export function oneOf<T extends string>(
+  v: unknown,
+  opts: readonly T[],
+): T | null {
+  return typeof v === "string" && (opts as readonly string[]).includes(v)
+    ? (v as T)
+    : null;
 }

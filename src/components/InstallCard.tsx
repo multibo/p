@@ -111,17 +111,29 @@ export function InstallCard() {
   const card = (
     <div className={`ip-root ${leaving ? "leaving" : ""}`}>
       <div className="ip-scrim" onClick={() => close(true)} />
-      <section className="ip-card" role="dialog" aria-modal="true" aria-labelledby="ip-title">
+      <section
+        className="ip-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="ip-title"
+      >
         <div className="ip-icon">
           <img src="/icons/icon-192.png" width={88} height={88} alt="" />
         </div>
-        <button type="button" className="ip-close" aria-label={t("Close")} onClick={() => close(true)}>
+        <button
+          type="button"
+          className="ip-close"
+          aria-label={t("Close")}
+          onClick={() => close(true)}
+        >
           <I.x />
         </button>
         <h2 id="ip-title" className="ip-title">
           {t("Install pOS")}
         </h2>
-        <p className="ip-text">{t("No app store needed. Installs in a few seconds.")}</p>
+        <p className="ip-text">
+          {t("No app store needed. Installs in a few seconds.")}
+        </p>
         <ul className="ip-perks">
           {PERKS.map((p) => (
             <li key={p.icon}>
@@ -132,15 +144,27 @@ export function InstallCard() {
         </ul>
         {ios && (
           <p className="ip-steps">
-            {t("Tap")} <I.share /> {t("Share, then Add to Home Screen. It opens full screen, like an app.")}
+            {t("Tap")} <I.share />{" "}
+            {t(
+              "Share, then Add to Home Screen. It opens full screen, like an app.",
+            )}
           </p>
         )}
-        <button ref={main} type="button" className="btn ip-main" onClick={accept}>
+        <button
+          ref={main}
+          type="button"
+          className="btn ip-main"
+          onClick={accept}
+        >
           {!ios && <Icon name="install" />}
           {ios ? t("Got it") : t("Install pOS")}
         </button>
         {!ios && (
-          <button type="button" className="ip-later" onClick={() => close(true)}>
+          <button
+            type="button"
+            className="ip-later"
+            onClick={() => close(true)}
+          >
             {t("Not now")}
           </button>
         )}

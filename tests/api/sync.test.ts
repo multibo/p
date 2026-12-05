@@ -15,8 +15,15 @@ let other: Client;
 before(async () => {
   app = await startApp();
   w = await setupWorkspace(app, "sync");
-  other = app.signIn({ id: "owner-sync-2", email: "owner-sync-2@example.in", name: "Dev" });
-  assert.equal((await other.post("/api/onboard", { fullName: "Dev" })).status, 200);
+  other = app.signIn({
+    id: "owner-sync-2",
+    email: "owner-sync-2@example.in",
+    name: "Dev",
+  });
+  assert.equal(
+    (await other.post("/api/onboard", { fullName: "Dev" })).status,
+    200,
+  );
 });
 
 after(async () => {
@@ -58,23 +65,39 @@ test("reads leave the counter alone", async () => {
 
 test("an owner's change moves the counter by one for everyone in the workspace", async () => {
   const v = await version(w.owner);
-  assert.equal((await w.owner.patch(`/api/properties/${w.propertyId}`, { name: "Lakshmi Nilaya II" })).status, 200);
+  assert.equal(
+    (
+      await w.owner.patch(`/api/properties/${w.propertyId}`, {
+        name: "Lakshmi Nilaya II",
+      })
+    ).status,
+    200,
+  );
   assert.equal(await version(w.owner), v + 1);
   assert.equal(await version(w.tenant), v + 1);
 });
 
 test("a tenant's change moves the owner's counter", async () => {
   const v = await version(w.owner);
-  const r = await w.tenant.post("/api/requests", { unitId: w.unitIds[0], title: "Kitchen tap is leaking" });
+  const r = await w.tenant.post("/api/requests", {
+    unitId: w.unitIds[0],
+    title: "Kitchen tap is leaking",
+  });
   assert.equal(r.status, 200);
   assert.equal(await version(w.owner), v + 1);
 });
 
 test("a refused change does not move the counter", async () => {
   const v = await version(w.owner);
-  const r = await w.tenant.post("/api/requests", { unitId: w.unitIds[0], title: "   " });
+  const r = await w.tenant.post("/api/requests", {
+    unitId: w.unitIds[0],
+    title: "   ",
+  });
   assert.equal(r.status, 400);
-  assert.equal((await w.tenant.post("/api/properties", { name: "Not mine" })).status, 403);
+  assert.equal(
+    (await w.tenant.post("/api/properties", { name: "Not mine" })).status,
+    403,
+  );
   assert.equal(await version(w.owner), v);
 });
 
@@ -88,14 +111,19 @@ test("uploading a photo changes nothing anyone sees, so it does not move the cou
 test("each workspace has its own counter", async () => {
   const mine = await version(w.owner);
   const theirs = await version(other);
-  assert.equal((await other.post("/api/properties", { name: "Dev Residency" })).status, 200);
+  assert.equal(
+    (await other.post("/api/properties", { name: "Dev Residency" })).status,
+    200,
+  );
   assert.equal(await version(other), theirs + 1);
   assert.equal(await version(w.owner), mine);
 });
 
 test("the daily rent cycle moves the counter, so new charges show up in open apps", async () => {
   const v = await version(w.owner);
-  const r = await app.call(null, "POST", "/api/cron/daily", undefined, { "x-cron-secret": "test-cron-secret" });
+  const r = await app.call(null, "POST", "/api/cron/daily", undefined, {
+    "x-cron-secret": "test-cron-secret",
+  });
   assert.equal(r.status, 200);
   assert.ok((await version(w.owner)) > v);
 });

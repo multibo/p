@@ -11,7 +11,14 @@
 //   FUNCTION_REGION        Vercel region for the function, e.g. bom1 (Mumbai). Put it next to the Supabase project.
 //   FUNCTION_MAX_DURATION  seconds a request may run (default 60; the daily cycle is the longest)
 //   CRON_SCHEDULE          when the daily cycle runs, in UTC (default "30 0 * * *", 06:00 IST)
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -25,7 +32,10 @@ export const FUNCTION_ROUTES = [
   "^/(?:(?:join|verify|u)/[^/]+/?)?$",
 ];
 
-export const CRON = { path: "/api/cron/daily", schedule: process.env.CRON_SCHEDULE?.trim() || "30 0 * * *" };
+export const CRON = {
+  path: "/api/cron/daily",
+  schedule: process.env.CRON_SCHEDULE?.trim() || "30 0 * * *",
+};
 
 /** Header rules (vercel.json `headers` format) as Build Output routes that add headers and carry on matching. */
 export function headerRoutes(rules) {
@@ -53,7 +63,9 @@ export function outputConfig(rules) {
 async function build() {
   const dist = join(root, "dist");
   if (!existsSync(join(dist, "index.html"))) {
-    console.error("dist/index.html is missing. Run `vite build` first (npm run build:vercel does both).");
+    console.error(
+      "dist/index.html is missing. Run `vite build` first (npm run build:vercel does both).",
+    );
     process.exit(1);
   }
   const out = join(root, ".vercel", "output");
@@ -92,14 +104,29 @@ async function build() {
   };
   const region = process.env.FUNCTION_REGION?.trim();
   if (region) vc.regions = [region];
-  writeFileSync(join(fn, ".vc-config.json"), `${JSON.stringify(vc, null, 2)}\n`);
-  writeFileSync(join(fn, "package.json"), `${JSON.stringify({ type: "module" })}\n`);
+  writeFileSync(
+    join(fn, ".vc-config.json"),
+    `${JSON.stringify(vc, null, 2)}\n`,
+  );
+  writeFileSync(
+    join(fn, "package.json"),
+    `${JSON.stringify({ type: "module" })}\n`,
+  );
 
-  const rules = JSON.parse(readFileSync(join(root, "vercel-headers.json"), "utf8"));
-  writeFileSync(join(out, "config.json"), `${JSON.stringify(outputConfig(rules), null, 2)}\n`);
+  const rules = JSON.parse(
+    readFileSync(join(root, "vercel-headers.json"), "utf8"),
+  );
+  writeFileSync(
+    join(out, "config.json"),
+    `${JSON.stringify(outputConfig(rules), null, 2)}\n`,
+  );
   console.log(
     `.vercel/output written: static files, the api function${region ? ` (${region})` : ""} and the daily cron (${CRON.schedule} UTC).`,
   );
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) await build();
+if (
+  process.argv[1] &&
+  fileURLToPath(import.meta.url) === resolve(process.argv[1])
+)
+  await build();

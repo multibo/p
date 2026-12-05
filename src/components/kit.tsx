@@ -14,6 +14,7 @@ import { createPortal } from "react-dom";
 import { NavLink, useLocation, useNavigate } from "react-router";
 import { I, Icon, type IconName } from "./icons";
 import { avatarColor, initials } from "../lib/format";
+import { buildQr, snapQrSize } from "../lib/qr";
 import { haptic, motionReduced } from "../lib/ui/perf";
 import { play } from "../lib/ui/sound";
 import { tr, trNode, useLocale, useT } from "../lib/i18n";
@@ -33,6 +34,7 @@ export function Page({
   push = false,
   hideLarge = false,
   search,
+  wide = false,
 }: {
   title: string;
   eyebrow?: ReactNode;
@@ -46,6 +48,8 @@ export function Page({
   /** Show the search button. Defaults to on for signed-in top-level screens (no back button), so phones, which
    * have no ⌘K, can always reach quick search. */
   search?: boolean;
+  /** On wide screens (≥1180px, next to the rail) the page may use a wider column for a two-column layout. */
+  wide?: boolean;
 }) {
   const nav = useNavigate();
   const t = useT();
@@ -59,7 +63,7 @@ export function Page({
     <main
       id="main-content"
       tabIndex={-1}
-      className={`page ${push ? "push" : "fade"} ${tabs ? "" : "no-tabs"} ${hideLarge ? "hide-large" : ""}`}
+      className={`page ${push ? "push" : "fade"} ${tabs ? "" : "no-tabs"} ${hideLarge ? "hide-large" : ""} ${wide ? "wide" : ""}`}
     >
       <header className="navbar">
         <div className="nav-left">
@@ -68,7 +72,13 @@ export function Page({
               className="circle-btn glass"
               data-back=""
               aria-label={t("Back")}
-              onClick={() => (typeof back === "string" ? nav(back) : history.length > 1 ? nav(-1) : nav("/"))}
+              onClick={() =>
+                typeof back === "string"
+                  ? nav(back)
+                  : history.length > 1
+                    ? nav(-1)
+                    : nav("/")
+              }
             >
               <I.back />
             </button>
@@ -76,7 +86,14 @@ export function Page({
           {left}
         </div>
         <div className="nav-right">
-          {showSearch && <NavButton icon="search" label="Search" tour="search" onClick={() => openQuickSearch()} />}
+          {showSearch && (
+            <NavButton
+              icon="search"
+              label="Search"
+              tour="search"
+              onClick={() => openQuickSearch()}
+            />
+          )}
           {right}
         </div>
       </header>
@@ -135,21 +152,34 @@ export interface Tab {
   badge?: number;
   end?: boolean;
 }
-export function TabBar({ tabs, onIntent }: { tabs: Tab[]; onIntent?: (to: string) => void }) {
+export function TabBar({
+  tabs,
+  onIntent,
+}: {
+  tabs: Tab[];
+  onIntent?: (to: string) => void;
+}) {
   const tl = useT();
   const { pathname } = useLocation();
   // The highlight is one shared "lens" that slides to the active tab instead of each tab fading its own in.
   const active = tabs.findIndex((t) =>
-    t.end ? pathname === t.to : pathname === t.to || pathname.startsWith(`${t.to}/`),
+    t.end
+      ? pathname === t.to
+      : pathname === t.to || pathname.startsWith(`${t.to}/`),
   );
   return (
     <nav
       className="tabbar glass"
       aria-label={tl("Main")}
       data-tour="tabbar"
-      style={{ "--n": tabs.length, "--i": Math.max(0, active) } as CSSProperties}
+      style={
+        { "--n": tabs.length, "--i": Math.max(0, active) } as CSSProperties
+      }
     >
-      <span className={`tab-lens ${active < 0 ? "off" : ""}`} aria-hidden="true" />
+      <span
+        className={`tab-lens ${active < 0 ? "off" : ""}`}
+        aria-hidden="true"
+      />
       {tabs.map((t) => (
         <NavLink
           key={t.to}
@@ -161,7 +191,10 @@ export function TabBar({ tabs, onIntent }: { tabs: Tab[]; onIntent?: (to: string
             haptic("nav");
             // Tapping the tab you are already on glides back to the top, as on iOS and Android.
             if (pathname === t.to && window.scrollY > 0)
-              window.scrollTo({ top: 0, behavior: motionReduced() ? "auto" : "smooth" });
+              window.scrollTo({
+                top: 0,
+                behavior: motionReduced() ? "auto" : "smooth",
+              });
           }}
           onPointerEnter={() => onIntent?.(t.to)}
           onTouchStart={() => onIntent?.(t.to)}
@@ -174,7 +207,9 @@ export function TabBar({ tabs, onIntent }: { tabs: Tab[]; onIntent?: (to: string
               {t.badge > 9 ? "9+" : t.badge}
             </span>
           )}
-          {!!t.badge && <span className="vh">{tl("{n} new", { n: t.badge })}</span>}
+          {!!t.badge && (
+            <span className="vh">{tl("{n} new", { n: t.badge })}</span>
+          )}
         </NavLink>
       ))}
     </nav>
@@ -245,7 +280,10 @@ export function Row({
   const inner = (
     <>
       {icon && (
-        <span className="icon-sq" style={{ background: iconBg ?? "var(--accent)" }}>
+        <span
+          className="icon-sq"
+          style={{ background: iconBg ?? "var(--accent)" }}
+        >
           <Icon name={icon} />
         </span>
       )}
@@ -272,7 +310,11 @@ export function Row({
   const cls = `row ${danger ? "danger" : ""} ${center ? "center" : ""} ${className}`;
   if (onClick || to) {
     return (
-      <button type="button" className={cls} onClick={() => (to ? nav(to) : onClick?.())}>
+      <button
+        type="button"
+        className={cls}
+        onClick={() => (to ? nav(to) : onClick?.())}
+      >
         {inner}
       </button>
     );
@@ -301,21 +343,30 @@ export function Avatar({ name, size }: { name: string; size?: "lg" }) {
  * One status language everywhere (Home, Rent, tenant detail, history): the same colour, icon and label for a state.
  * Overdue is the loudest (solid red); "To confirm" is purple so a tenant's claim never looks like a confirmed payment.
  */
-const STATUS: Record<string, { label: string; cls: string; icon?: IconName }> = {
-  paid: { label: "Paid", cls: "green", icon: "check" },
-  due: { label: "Due", cls: "orange", icon: "calendar" },
-  upcoming: { label: "Upcoming", cls: "gray" },
-  partial: { label: "Partly paid", cls: "orange", icon: "rupee" },
-  awaiting: { label: "To confirm", cls: "purple", icon: "clock" },
-  overdue: { label: "Overdue", cls: "red solid", icon: "alert" },
-  open: { label: "Open", cls: "orange" },
-  in_progress: { label: "In progress", cls: "blue" },
-  done: { label: "Done", cls: "green", icon: "check" },
-  pending: { label: "Pending", cls: "purple", icon: "clock" },
-  confirmed: { label: "Confirmed", cls: "green", icon: "check" },
-  rejected: { label: "Rejected", cls: "red" },
-};
-export function StatusPill({ status, label, plain }: { status: string; label?: string; plain?: boolean }) {
+const STATUS: Record<string, { label: string; cls: string; icon?: IconName }> =
+  {
+    paid: { label: "Paid", cls: "green", icon: "check" },
+    due: { label: "Due", cls: "orange", icon: "calendar" },
+    upcoming: { label: "Upcoming", cls: "gray" },
+    partial: { label: "Partly paid", cls: "orange", icon: "rupee" },
+    awaiting: { label: "To confirm", cls: "purple", icon: "clock" },
+    overdue: { label: "Overdue", cls: "red solid", icon: "alert" },
+    open: { label: "Open", cls: "orange" },
+    in_progress: { label: "In progress", cls: "blue" },
+    done: { label: "Done", cls: "green", icon: "check" },
+    pending: { label: "Pending", cls: "purple", icon: "clock" },
+    confirmed: { label: "Confirmed", cls: "green", icon: "check" },
+    rejected: { label: "Rejected", cls: "red" },
+  };
+export function StatusPill({
+  status,
+  label,
+  plain,
+}: {
+  status: string;
+  label?: string;
+  plain?: boolean;
+}) {
   const s = STATUS[status] ?? { label: status, cls: "gray" };
   const t = useT();
   return (
@@ -348,30 +399,58 @@ export function priorityLabel(priority: string, long = false): string {
 }
 export function PriorityPill({ priority }: { priority: string }) {
   useT();
-  return <span className={`pill ${(PRIORITY[priority] ?? PRIORITY.medium).cls}`}>{priorityLabel(priority)}</span>;
+  return (
+    <span className={`pill ${(PRIORITY[priority] ?? PRIORITY.medium).cls}`}>
+      {priorityLabel(priority)}
+    </span>
+  );
 }
 
 /* ---------- Feedback ---------- */
 
-export function Skeleton({ rows = 3, avatar = true }: { rows?: number; avatar?: boolean }) {
+export function Skeleton({
+  rows = 3,
+  avatar = true,
+}: {
+  rows?: number;
+  avatar?: boolean;
+}) {
   const t = useT();
   return (
     <div className="list" aria-busy="true" aria-label={t("Loading")}>
       {Array.from({ length: rows }, (_, i) => (
         <div className="sk-row" key={i}>
-          {avatar && <div className="sk" style={{ width: 40, height: 40, borderRadius: 20 }} />}
+          {avatar && (
+            <div
+              className="sk"
+              style={{ width: 40, height: 40, borderRadius: 20 }}
+            />
+          )}
           <div style={{ flex: 1 }}>
-            <div className="sk" style={{ height: 14, width: `${60 - i * 7}%` }} />
-            <div className="sk" style={{ height: 12, width: `${38 + i * 5}%`, marginTop: 8 }} />
+            <div
+              className="sk"
+              style={{ height: 14, width: `${60 - i * 7}%` }}
+            />
+            <div
+              className="sk"
+              style={{ height: 12, width: `${38 + i * 5}%`, marginTop: 8 }}
+            />
           </div>
-          <div className="sk" style={{ height: 22, width: 64, borderRadius: 11 }} />
+          <div
+            className="sk"
+            style={{ height: 22, width: 64, borderRadius: 11 }}
+          />
         </div>
       ))}
     </div>
   );
 }
 /** Loading placeholder shaped like the screen it stands in for, so nothing jumps when the data arrives. */
-export function SkeletonPage({ variant = "home" }: { variant?: "home" | "list" | "detail" }) {
+export function SkeletonPage({
+  variant = "home",
+}: {
+  variant?: "home" | "list" | "detail";
+}) {
   if (variant === "list")
     return (
       <div className="section stack-12">
@@ -420,7 +499,13 @@ export function Empty({
   );
 }
 
-export function ErrorState({ error, retry }: { error: { message: string; status?: number }; retry?: () => void }) {
+export function ErrorState({
+  error,
+  retry,
+}: {
+  error: { message: string; status?: number };
+  retry?: () => void;
+}) {
   const offline = typeof navigator !== "undefined" && !navigator.onLine;
   const t = useT();
   return (
@@ -446,7 +531,13 @@ export function ErrorState({ error, retry }: { error: { message: string; status?
 /* ---------- Toasts ---------- */
 
 type ToastAction = { label: string; run: () => void };
-type ToastT = { id: number; text: string; icon: IconName; out?: boolean; action?: ToastAction };
+type ToastT = {
+  id: number;
+  text: string;
+  icon: IconName;
+  out?: boolean;
+  action?: ToastAction;
+};
 type ToastFn = (text: string, icon?: IconName, action?: ToastAction) => void;
 const ToastCtx = createContext<ToastFn>(() => {});
 export const useToast = () => useContext(ToastCtx);
@@ -455,7 +546,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const timer = useRef<number>(0);
   const hide = useCallback((id: number) => {
     setToast((t) => (t && t.id === id ? { ...t, out: true } : t));
-    timer.current = window.setTimeout(() => setToast((t) => (t && t.id === id ? null : t)), 260);
+    timer.current = window.setTimeout(
+      () => setToast((t) => (t && t.id === id ? null : t)),
+      260,
+    );
   }, []);
   const show = useCallback<ToastFn>(
     (text, icon = "checkCircle", action) => {
@@ -473,7 +567,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       {/* The live region stays mounted so screen readers announce each toast: a region that appears together with
           its text is often not read out. */}
-      <div className={`toast-wrap ${toast?.action ? "has-action" : ""}`} role="status" aria-live="polite">
+      <div
+        className={`toast-wrap ${toast?.action ? "has-action" : ""}`}
+        role="status"
+        aria-live="polite"
+      >
         {toast && (
           <div key={toast.id} className={`toast ${toast.out ? "out" : ""}`}>
             <Icon
@@ -503,6 +601,27 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/* ---------- Wide screens ---------- */
+
+/** Matches the navigation-rail breakpoint in src/styles/wide.css. */
+export const WIDE_QUERY = "(min-width: 1180px) and (min-height: 560px)";
+
+/** True on screens wide enough for the rail and two-column pages. */
+export function useWideScreen(): boolean {
+  const [wide, setWide] = useState(
+    () => typeof matchMedia === "function" && matchMedia(WIDE_QUERY).matches,
+  );
+  useEffect(() => {
+    if (typeof matchMedia !== "function") return;
+    const mq = matchMedia(WIDE_QUERY);
+    const on = () => setWide(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  return wide;
+}
+
 /* ---------- Bottom sheet ---------- */
 
 export function Sheet({
@@ -514,6 +633,7 @@ export function Sheet({
   doneLabel = "Done",
   doneDisabled,
   busy,
+  dock = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -523,7 +643,11 @@ export function Sheet({
   doneLabel?: string;
   doneDisabled?: boolean;
   busy?: boolean;
+  /** On wide screens, show beside the list as a detail pane instead of a modal sheet (Rent). */
+  dock?: boolean;
 }) {
+  const wideScreen = useWideScreen();
+  const docked = dock && wideScreen;
   const [mounted, setMounted] = useState(false);
   const [closing, setClosing] = useState(false);
   const sheet = useRef<HTMLDivElement>(null);
@@ -533,11 +657,14 @@ export function Sheet({
     closeRef.current = onClose;
   }, [onClose]);
   const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
+  const dockedRef = useRef(docked);
+  dockedRef.current = docked;
   const tl = useT();
 
   useEffect(() => {
     if (open) {
-      if (!mounted && document.activeElement instanceof HTMLElement) opener.current = document.activeElement;
+      if (!mounted && document.activeElement instanceof HTMLElement)
+        opener.current = document.activeElement;
       if (!mounted) play("open");
       setMounted(true);
       setClosing(false);
@@ -559,13 +686,19 @@ export function Sheet({
     if (!panel.contains(document.activeElement)) panel.focus();
     const onKey = (e: KeyboardEvent) => {
       const roots = document.querySelectorAll(".sheet-root");
-      if (roots[roots.length - 1] !== panel.parentElement || e.defaultPrevented) return;
+      if (roots[roots.length - 1] !== panel.parentElement || e.defaultPrevented)
+        return;
+      // A docked pane is not modal: the list beside it stays usable, so only keys pressed inside it count.
+      if (dockedRef.current && !panel.contains(document.activeElement)) return;
+      if (dockedRef.current && e.key === "Tab") return;
       if (e.key === "Escape") {
         e.preventDefault();
         closeRef.current();
       } else if (e.key === "Tab") {
         const items = [
-          ...panel.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea, [tabindex]"),
+          ...panel.querySelectorAll<HTMLElement>(
+            "button, a[href], input, select, textarea, [tabindex]",
+          ),
         ].filter(
           (item) =>
             item.tabIndex >= 0 &&
@@ -577,7 +710,12 @@ export function Sheet({
         const first = items[0];
         const last = items.at(-1);
         const active = document.activeElement;
-        if (!first || !panel.contains(active) || active === panel || active === (e.shiftKey ? first : last)) {
+        if (
+          !first ||
+          !panel.contains(active) ||
+          active === panel ||
+          active === (e.shiftKey ? first : last)
+        ) {
           e.preventDefault();
           ((e.shiftKey ? last : first) ?? panel).focus();
         }
@@ -587,14 +725,18 @@ export function Sheet({
     return () => {
       window.removeEventListener("keydown", onKey);
       const active = document.activeElement;
-      if ((active === document.body || panel.contains(active)) && previous?.isConnected) previous.focus();
+      if (
+        (active === document.body || panel.contains(active)) &&
+        previous?.isConnected
+      )
+        previous.focus();
     };
   }, [mounted]);
 
   if (!mounted) return null;
 
   const onDown = (e: React.PointerEvent) => {
-    if ((e.target as HTMLElement).closest("button")) return;
+    if (docked || (e.target as HTMLElement).closest("button")) return;
     drag.current = { y: e.clientY, t: performance.now(), dy: 0 };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
@@ -621,9 +763,18 @@ export function Sheet({
   };
 
   return createPortal(
-    <div className={`sheet-root ${closing ? "closing" : ""}`} role="dialog" aria-modal="true" aria-label={tl(title)}>
-      <div className="scrim" onClick={onClose} />
-      <div ref={sheet} tabIndex={-1} className={`sheet ${closing ? "closing" : ""}`}>
+    <div
+      className={`sheet-root ${closing ? "closing" : ""} ${docked ? "docked" : ""}`}
+      role="dialog"
+      aria-modal={docked ? "false" : "true"}
+      aria-label={tl(title)}
+    >
+      {!docked && <div className="scrim" onClick={onClose} />}
+      <div
+        ref={sheet}
+        tabIndex={-1}
+        className={`sheet ${closing ? "closing" : ""}`}
+      >
         <div
           className="sheet-head"
           onPointerDown={onDown}
@@ -631,7 +782,11 @@ export function Sheet({
           onPointerUp={onUp}
           onPointerCancel={onUp}
         >
-          <button className="circle-btn plain" aria-label={tl("Close")} onClick={onClose}>
+          <button
+            className="circle-btn plain"
+            aria-label={tl("Close")}
+            onClick={onClose}
+          >
             <I.x />
           </button>
           <h3>{tl(title)}</h3>
@@ -671,8 +826,22 @@ export function Spinner({ size = 20 }: { size?: number }) {
       style={{ animation: "spin 0.8s linear infinite" }}
     >
       <style>{"@keyframes spin{to{transform:rotate(360deg)}}"}</style>
-      <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeOpacity=".25" strokeWidth="3" />
-      <path d="M21 12a9 9 0 0 0-9-9" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+      <circle
+        cx="12"
+        cy="12"
+        r="9"
+        fill="none"
+        stroke="currentColor"
+        strokeOpacity=".25"
+        strokeWidth="3"
+      />
+      <path
+        d="M21 12a9 9 0 0 0-9-9"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
@@ -696,7 +865,9 @@ export function CountUp({
   id: string;
   duration?: number;
 }) {
-  const [shown, setShown] = useState(() => (counted.has(id) || motionReduced() ? value : 0));
+  const [shown, setShown] = useState(() =>
+    counted.has(id) || motionReduced() ? value : 0,
+  );
   const from = useRef(shown);
   useEffect(() => {
     counted.add(id);
@@ -851,14 +1022,22 @@ export function Toggle({
   const id = useId();
   const note = disabled && reason ? reason : sub;
   return (
-    <label className={`row toggle-row${disabled ? " is-disabled" : ""}${checked ? " is-on" : ""}`}>
+    <label
+      className={`row toggle-row${disabled ? " is-disabled" : ""}${checked ? " is-on" : ""}`}
+    >
       <span className="grow">
         <span className="title" style={{ display: "block" }}>
           {t(label)}
         </span>
         {note && (
-          <span id={`${id}-note`} className="sub" style={{ display: "block", whiteSpace: "normal" }}>
-            {disabled && reason && <I.lock className="toggle-lock" aria-hidden="true" />}
+          <span
+            id={`${id}-note`}
+            className="sub"
+            style={{ display: "block", whiteSpace: "normal" }}
+          >
+            {disabled && reason && (
+              <I.lock className="toggle-lock" aria-hidden="true" />
+            )}
             {t(note)}
           </span>
         )}
@@ -934,32 +1113,48 @@ export function FormError({ text }: { text: string }) {
   ) : null;
 }
 
-/* ---------- QR (generator is loaded on demand) ---------- */
+/* ---------- QR (generator is loaded on demand; src/lib/qr.ts keeps it pixel-sharp) ---------- */
 
-export function QR({ text, label }: { text: string; label: string }) {
-  const [svg, setSvg] = useState("");
+export function QR({
+  text,
+  label,
+  size = 220,
+  caption,
+}: {
+  text: string;
+  label: string;
+  /** Target width in CSS px; snapped down to whole device pixels per module. */
+  size?: number;
+  /** A line under the code (e.g. the amount and note a payment QR carries). Not translated. */
+  caption?: ReactNode;
+}) {
+  const [qr, setQr] = useState<{ svg: string; count: number } | null>(null);
   useEffect(() => {
     let alive = true;
-    import("qrcode-generator").then(({ default: qrcode }) => {
-      const q = qrcode(0, "M");
-      q.addData(text);
-      q.make();
-      const n = q.getModuleCount();
-      let d = "";
-      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
-      if (alive)
-        setSvg(
-          `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges"><path fill="#0b0b0f" d="${d}"/></svg>`,
-        );
+    buildQr(text).then((q) => {
+      if (alive) setQr(q);
     });
     return () => {
       alive = false;
     };
   }, [text]);
+  const px = qr ? snapQrSize(qr.count, size) : size;
   return (
-    <div className="qr" role="img" aria-label={label}>
-      {svg ? <div dangerouslySetInnerHTML={{ __html: svg }} /> : <div className="sk" style={{ aspectRatio: "1" }} />}
-    </div>
+    <figure className="qr" role="img" aria-label={label}>
+      {qr ? (
+        <div
+          className="qr-code"
+          style={{ width: px }}
+          dangerouslySetInnerHTML={{ __html: qr.svg }}
+        />
+      ) : (
+        <div
+          className="qr-code sk"
+          style={{ width: size }}
+        />
+      )}
+      {caption ? <figcaption className="qr-caption">{caption}</figcaption> : null}
+    </figure>
   );
 }
 
@@ -976,12 +1171,29 @@ export async function copyText(text: string) {
  * Full-screen photo viewer. Pinch or double-tap to zoom, drag to look around a zoomed photo, and swipe down (or tap)
  * to close. Escape closes it on a computer, and the mouse wheel zooms.
  */
-export function Lightbox({ src, onClose }: { src: string | null; onClose: () => void }) {
+export function Lightbox({
+  src,
+  onClose,
+}: {
+  src: string | null;
+  onClose: () => void;
+}) {
   const t = useT();
   const root = useRef<HTMLDivElement>(null);
   const view = useRef({ s: 1, x: 0, y: 0 });
   const pts = useRef(new Map<number, { x: number; y: number }>());
-  const g = useRef({ dist: 0, s0: 1, x0: 0, y0: 0, mx: 0, my: 0, moved: false, lastTap: 0, downY: 0, downX: 0 });
+  const g = useRef({
+    dist: 0,
+    s0: 1,
+    x0: 0,
+    y0: 0,
+    mx: 0,
+    my: 0,
+    moved: false,
+    lastTap: 0,
+    downY: 0,
+    downX: 0,
+  });
   const closeRef = useRef(onClose);
   useLayoutEffect(() => {
     closeRef.current = onClose;
@@ -1019,7 +1231,10 @@ export function Lightbox({ src, onClose }: { src: string | null; onClose: () => 
     el.style.setProperty("--ls", v.s.toFixed(3));
     el.style.setProperty("--lx", `${v.x.toFixed(1)}px`);
     el.style.setProperty("--ly", `${(v.y + drag).toFixed(1)}px`);
-    el.style.setProperty("--ldrag", Math.min(1, Math.abs(drag) / 300).toFixed(3));
+    el.style.setProperty(
+      "--ldrag",
+      Math.min(1, Math.abs(drag) / 300).toFixed(3),
+    );
     el.toggleAttribute("data-active", active);
     el.toggleAttribute("data-zoomed", v.s > 1.01);
     el.toggleAttribute("data-closing-drag", drag !== 0);
@@ -1074,7 +1289,8 @@ export function Lightbox({ src, onClose }: { src: string | null; onClose: () => 
     pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     const st = g.current;
     const v = view.current;
-    if (Math.hypot(e.clientX - st.downX, e.clientY - st.downY) > 8) st.moved = true;
+    if (Math.hypot(e.clientX - st.downX, e.clientY - st.downY) > 8)
+      st.moved = true;
     if (pts.current.size === 2) {
       const [a, b] = [...pts.current.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y);
@@ -1137,14 +1353,19 @@ export function Lightbox({ src, onClose }: { src: string | null; onClose: () => 
       // A single tap on an unzoomed photo closes it, once it is clearly not the first half of a double tap.
       if (v.s <= 1.01)
         setTimeout(() => {
-          if (g.current.lastTap === now && view.current.s <= 1.01) closeRef.current();
+          if (g.current.lastTap === now && view.current.s <= 1.01)
+            closeRef.current();
         }, 300);
     }
     clamp();
     paint(false);
   };
   const onWheel = (e: React.WheelEvent) => {
-    zoomAt(view.current.s * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX, e.clientY);
+    zoomAt(
+      view.current.s * (e.deltaY < 0 ? 1.2 : 1 / 1.2),
+      e.clientX,
+      e.clientY,
+    );
     paint(false);
   };
 
@@ -1164,13 +1385,20 @@ export function Lightbox({ src, onClose }: { src: string | null; onClose: () => 
       <img src={src} alt="" draggable={false} />
       <button
         className="circle-btn glass"
-        style={{ position: "absolute", top: "calc(var(--safe-t) + 12px)", right: 16, color: "#fff" }}
+        style={{
+          position: "absolute",
+          top: "calc(var(--safe-t) + 12px)",
+          right: 16,
+          color: "#fff",
+        }}
         aria-label={t("Close")}
         onClick={onClose}
       >
         <I.x />
       </button>
-      <span className="lightbox-hint">{t("Pinch or double-tap to zoom · swipe down to close")}</span>
+      <span className="lightbox-hint">
+        {t("Pinch or double-tap to zoom · swipe down to close")}
+      </span>
     </div>,
     document.body,
   );

@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "59434551-8396-4974-ab06-084a06e5c141",
+  "id": "35faca88-e359-4a65-9fee-2224bf5a559d",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -97,6 +97,25 @@
         "n|rel|public.charges",
         "n|type|public.charges",
         "n|rel|public.charges_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "collection_notes"
+      ],
+      "writes": [
+        "s|tbl|public.collection_notes",
+        "n|tbl|public.collection_notes",
+        "e|tbl|public.collection_notes",
+        "n|rel|public.collection_notes",
+        "n|type|public.collection_notes",
+        "n|rel|public.collection_notes_pkey"
       ],
       "reads": [
         "n|sch|public"
@@ -774,6 +793,47 @@
         "n|sch|public",
         "n|col|public.charges.tenancy_id",
         "n|col|public.charges.month"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "collection_notes",
+        "collection_notes_charge_idx"
+      ],
+      "writes": [
+        "s|idx|public.collection_notes_charge_idx",
+        "n|idx|public.collection_notes_charge_idx",
+        "e|idx|public.collection_notes_charge_idx",
+        "n|rel|public.collection_notes_charge_idx"
+      ],
+      "reads": [
+        "n|tbl|public.collection_notes",
+        "n|sch|public",
+        "n|col|public.collection_notes.charge_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "collection_notes",
+        "collection_notes_owner_idx"
+      ],
+      "writes": [
+        "s|idx|public.collection_notes_owner_idx",
+        "n|idx|public.collection_notes_owner_idx",
+        "e|idx|public.collection_notes_owner_idx",
+        "n|rel|public.collection_notes_owner_idx"
+      ],
+      "reads": [
+        "n|tbl|public.collection_notes",
+        "n|sch|public",
+        "n|col|public.collection_notes.owner_id",
+        "n|col|public.collection_notes.created_at"
       ]
     },
     {
@@ -1915,6 +1975,75 @@
         "n|col|public.charges.tenancy_id",
         "n|col|public.tenancies.id",
         "e|uniqueness|public.tenancies.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "collection_notes"
+      ],
+      "writes": [
+        "s|fk|public.collection_notes.collection_notes_owner_id_profiles_id_fkey",
+        "n|fk|public.collection_notes.collection_notes_owner_id_profiles_id_fkey",
+        "e|fk|public.collection_notes.collection_notes_owner_id_profiles_id_fkey",
+        "n|con|public.collection_notes.collection_notes_owner_id_profiles_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.collection_notes",
+        "n|sch|public",
+        "n|tbl|public.profiles",
+        "n|sch|public",
+        "n|col|public.collection_notes.owner_id",
+        "n|col|public.profiles.id",
+        "e|uniqueness|public.profiles.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "collection_notes"
+      ],
+      "writes": [
+        "s|fk|public.collection_notes.collection_notes_charge_id_charges_id_fkey",
+        "n|fk|public.collection_notes.collection_notes_charge_id_charges_id_fkey",
+        "e|fk|public.collection_notes.collection_notes_charge_id_charges_id_fkey",
+        "n|con|public.collection_notes.collection_notes_charge_id_charges_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.collection_notes",
+        "n|sch|public",
+        "n|tbl|public.charges",
+        "n|sch|public",
+        "n|col|public.collection_notes.charge_id",
+        "n|col|public.charges.id",
+        "e|uniqueness|public.charges.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "collection_notes"
+      ],
+      "writes": [
+        "s|fk|public.collection_notes.collection_notes_created_by_profiles_id_fkey",
+        "n|fk|public.collection_notes.collection_notes_created_by_profiles_id_fkey",
+        "e|fk|public.collection_notes.collection_notes_created_by_profiles_id_fkey",
+        "n|con|public.collection_notes.collection_notes_created_by_profiles_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.collection_notes",
+        "n|sch|public",
+        "n|tbl|public.profiles",
+        "n|sch|public",
+        "n|col|public.collection_notes.created_by",
+        "n|col|public.profiles.id",
+        "e|uniqueness|public.profiles.id"
       ]
     },
     {
@@ -3423,6 +3552,12 @@
     },
     {
       "schema": "public",
+      "name": "collection_notes",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
       "name": "documents",
       "isRlsEnabled": false,
       "entityType": "tables"
@@ -4127,6 +4262,145 @@
       "notNull": true,
       "dimensions": 0,
       "default": "0",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "collection_notes",
+      "name": "id",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": {
+        "type": "byDefault",
+        "name": "collection_notes_id_seq",
+        "increment": "1",
+        "startWith": "1",
+        "minValue": "1",
+        "maxValue": "2147483647",
+        "cache": 1,
+        "cycle": false
+      },
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "collection_notes",
+      "name": "owner_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "collection_notes",
+      "name": "charge_id",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "collection_notes",
+      "name": "kind",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'note'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "collection_notes",
+      "name": "note",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "''",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "collection_notes",
+      "name": "promise_on",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "collection_notes",
+      "name": "promise_amount",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "collection_notes",
+      "name": "follow_up_on",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "collection_notes",
+      "name": "created_by",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "collection_notes",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
       "generated": null,
       "identity": null,
       "entityType": "columns"
@@ -8370,6 +8644,53 @@
     },
     {
       "schema": "public",
+      "table": "collection_notes",
+      "name": "collection_notes_charge_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "charge_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "collection_notes",
+      "name": "collection_notes_owner_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "owner_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "created_at",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
       "table": "documents",
       "name": "documents_payment_uq",
       "nameExplicit": true,
@@ -9517,6 +9838,57 @@
     },
     {
       "schema": "public",
+      "table": "collection_notes",
+      "name": "collection_notes_owner_id_profiles_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "owner_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "profiles",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "collection_notes",
+      "name": "collection_notes_charge_id_charges_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "charge_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "charges",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
+      "table": "collection_notes",
+      "name": "collection_notes_created_by_profiles_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "created_by"
+      ],
+      "schemaTo": "public",
+      "tableTo": "profiles",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
       "table": "documents",
       "name": "documents_owner_id_profiles_id_fkey",
       "nameExplicit": false,
@@ -10655,6 +11027,16 @@
     },
     {
       "schema": "public",
+      "table": "collection_notes",
+      "name": "collection_notes_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
       "table": "documents",
       "name": "documents_pkey",
       "columns": [
@@ -10962,6 +11344,27 @@
       "table": "charges",
       "name": "charges_amount_check",
       "value": "\"amount\" >= 0",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "collection_notes",
+      "name": "collection_notes_kind_check",
+      "value": "\"kind\" in ('promise', 'call', 'no_answer', 'visit', 'note', 'snooze')",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "collection_notes",
+      "name": "collection_notes_promise_check",
+      "value": "\"kind\" <> 'promise' or \"promise_on\" is not null",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "collection_notes",
+      "name": "collection_notes_amount_check",
+      "value": "\"promise_amount\" is null or \"promise_amount\" > 0",
       "entityType": "checks"
     },
     {

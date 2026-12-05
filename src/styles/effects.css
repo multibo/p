@@ -1,5 +1,5 @@
 /*
- * Motion and delight: hover states for mouse and trackpad, the hero spotlight, the shimmering skeleton, the rent
+ * Effects: hover states for mouse and trackpad, the hero spotlight, the shimmering skeleton, the rent
  * confetti canvas (lib/ui/celebrate.ts) and counting numbers (kit.tsx CountUp). Everything here is decoration: with
  * reduced motion (the phone's setting or Display settings) the rules in components.css and display.css cut the
  * animations, and lib/ui/celebrate.ts skips the confetti.
@@ -20,7 +20,13 @@
 
 /* Skeletons: a light sweep instead of a blink, so loading reads as "on its way". Lite mode keeps the cheap pulse. */
 :root:not([data-perf="lite"]) .sk {
-  background: linear-gradient(100deg, var(--fill-2) 30%, var(--fill-3) 50%, var(--fill-2) 70%) 0 0 / 300% 100%;
+  background: linear-gradient(
+      100deg,
+      var(--fill-2) 30%,
+      var(--fill-3) 50%,
+      var(--fill-2) 70%
+    )
+    0 0 / 300% 100%;
   animation: sk-sweep 1.3s linear infinite;
 }
 @keyframes sk-sweep {

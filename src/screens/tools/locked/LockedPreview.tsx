@@ -33,7 +33,10 @@ export function LockedPreview({
   return (
     <Page title={title} back="/more" tabs={false}>
       <Section>
-        <div className="hero lock-hero" style={{ "--tone": tone } as React.CSSProperties}>
+        <div
+          className="hero lock-hero"
+          style={{ "--tone": tone } as React.CSSProperties}
+        >
           <div className="between" style={{ alignItems: "flex-start" }}>
             <span className="lk-ic">
               <Icon name={icon} />
@@ -50,8 +53,14 @@ export function LockedPreview({
         </div>
       </Section>
 
-      <Section title="Preview" footer="Sample data. Your real data appears here once this feature is switched on.">
-        <div className="locked" aria-label={t("{title} preview with sample data", { title })}>
+      <Section
+        title="Preview"
+        footer="Sample data. Your real data appears here once this feature is switched on."
+      >
+        <div
+          className="locked"
+          aria-label={t("{title} preview with sample data", { title })}
+        >
           <div className="preview" aria-hidden="true">
             {children}
           </div>
@@ -75,7 +84,9 @@ export function LockedPreview({
           <I.lock /> {action}
         </button>
         <div className="t-foot c2 center-text mt8">
-          {t("Part of a later update. Nothing to install, it switches on here.")}
+          {t(
+            "Part of a later update. Nothing to install, it switches on here.",
+          )}
         </div>
       </Section>
     </Page>

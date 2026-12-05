@@ -71,7 +71,10 @@ interface FlowState {
 }
 
 export async function loadFlows(ownerId: string): Promise<FlowState[]> {
-  const rows = await db.select().from(automations).where(eq(automations.ownerId, ownerId));
+  const rows = await db
+    .select()
+    .from(automations)
+    .where(eq(automations.ownerId, ownerId));
   return FLOW_KEYS.map((key) => {
     const f = FLOWS[key];
     const r = rows.find((x) => x.name === key);
@@ -80,7 +83,10 @@ export async function loadFlows(ownerId: string): Promise<FlowState[]> {
       title: f.title,
       sub: f.sub,
       enabled: r ? r.enabled : f.defaultOn,
-      config: { ...f.defaults, ...((r?.config ?? {}) as Record<string, number>) },
+      config: {
+        ...f.defaults,
+        ...((r?.config ?? {}) as Record<string, number>),
+      },
     };
   });
 }
@@ -89,15 +95,28 @@ export async function flow(ownerId: string, key: FlowKey) {
   return (await loadFlows(ownerId)).find((f) => f.key === key)!;
 }
 
-export async function saveFlow(ownerId: string, key: FlowKey, enabled: boolean, config: Record<string, number>) {
+export async function saveFlow(
+  ownerId: string,
+  key: FlowKey,
+  enabled: boolean,
+  config: Record<string, number>,
+) {
   await db
     .insert(automations)
     .values({ ownerId, name: key, enabled, config })
-    .onConflictDoUpdate({ target: [automations.ownerId, automations.name], set: { enabled, config } });
+    .onConflictDoUpdate({
+      target: [automations.ownerId, automations.name],
+      set: { enabled, config },
+    });
 }
 
 /** Run log entries are activity rows with an `auto_` action, written as the workspace owner. */
-export async function logRun(ownerId: string, action: string, entity: string, entityId?: string | number) {
+export async function logRun(
+  ownerId: string,
+  action: string,
+  entity: string,
+  entityId?: string | number,
+) {
   await db.insert(activityLog).values({
     actorId: ownerId,
     action: `auto_${action}`,
@@ -110,13 +129,18 @@ export async function recentRuns(ownerId: string, limit = 20) {
   return db
     .select()
     .from(activityLog)
-    .where(and(eq(activityLog.actorId, ownerId), like(activityLog.action, "auto_%")))
+    .where(
+      and(eq(activityLog.actorId, ownerId), like(activityLog.action, "auto_%")),
+    )
     .orderBy(desc(activityLog.createdAt))
     .limit(limit);
 }
 
 /** Called after an owner confirms or records a payment. */
-export async function afterPaymentConfirmed(ownerId: string, paymentId: number) {
+export async function afterPaymentConfirmed(
+  ownerId: string,
+  paymentId: number,
+) {
   try {
     if (!(await flow(ownerId, "auto_receipts")).enabled) return;
     const doc = await ensureReceipt(ownerId, paymentId);
@@ -128,7 +152,11 @@ export async function afterPaymentConfirmed(ownerId: string, paymentId: number) 
 }
 
 /** Charges reminded within the last `days` days (owner tapped a reminder). */
-export async function recentlyReminded(ownerId: string, chargeIds: number[], days: number) {
+export async function recentlyReminded(
+  ownerId: string,
+  chargeIds: number[],
+  days: number,
+) {
   if (!chargeIds.length) return new Set<number>();
   const since = new Date(Date.now() - days * 86400000);
   const rows = await db

@@ -39,22 +39,37 @@ test("receipt numbers carry the payment month and a padded id", () => {
 
 test("amounts are written in Indian words on receipts", () => {
   assert.equal(rupeesInWords(0), "Rupees Zero Only");
-  assert.equal(rupeesInWords(26500), "Rupees Twenty-Six Thousand Five Hundred Only");
+  assert.equal(
+    rupeesInWords(26500),
+    "Rupees Twenty-Six Thousand Five Hundred Only",
+  );
   assert.equal(rupeesInWords(115000), "Rupees One Lakh Fifteen Thousand Only");
   assert.equal(
     rupeesInWords(12345678),
     "Rupees One Crore Twenty-Three Lakh Forty-Five Thousand Six Hundred Seventy-Eight Only",
   );
-  assert.equal(rupeesInWords(1491.2), "Rupees One Thousand Four Hundred Ninety-One Only");
+  assert.equal(
+    rupeesInWords(1491.2),
+    "Rupees One Thousand Four Hundred Ninety-One Only",
+  );
 });
 
 test("reminders cover unpaid charges near or past the due date", () => {
   const due = { balance: 15000, status: "due", dueDate: "2026-11-05" };
   assert.equal(inReminderWindow(due, "2026-11-01", 2), false); // 4 days away
   assert.equal(inReminderWindow(due, "2026-11-03", 2), true); // 2 days away
-  assert.equal(inReminderWindow({ ...due, status: "overdue" }, "2026-11-20", 2), true);
-  assert.equal(inReminderWindow({ ...due, balance: 0, status: "paid" }, "2026-11-20", 2), false);
-  assert.equal(inReminderWindow({ ...due, status: "awaiting" }, "2026-11-20", 2), false); // tenant already said they paid
+  assert.equal(
+    inReminderWindow({ ...due, status: "overdue" }, "2026-11-20", 2),
+    true,
+  );
+  assert.equal(
+    inReminderWindow({ ...due, balance: 0, status: "paid" }, "2026-11-20", 2),
+    false,
+  );
+  assert.equal(
+    inReminderWindow({ ...due, status: "awaiting" }, "2026-11-20", 2),
+    false,
+  ); // tenant already said they paid
 });
 
 test("reminder reasons read naturally", () => {

@@ -15,7 +15,12 @@
 // Restore skips foreign keys and triggers while it loads (session_replication_role = replica), so the order of the
 // tables doesn't matter, then moves every identity sequence past the largest id. It refuses to touch a database that
 // already has data in it.
-import { createReadStream, createWriteStream, existsSync, mkdirSync } from "node:fs";
+import {
+  createReadStream,
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+} from "node:fs";
 import { join, relative } from "node:path";
 import { once } from "node:events";
 import { connect, loadEnv, root } from "./lib/env.mjs";
@@ -50,8 +55,12 @@ async function backup() {
   try {
     await sql.begin("isolation level repeatable read read only", async (tx) => {
       const tables = await appTables(tx);
-      const [{ logged }] = await tx.unsafe("select to_regclass('pos_migrations') is not null as logged");
-      const migration = logged ? (await tx.unsafe("select max(name) as m from pos_migrations"))[0].m : null;
+      const [{ logged }] = await tx.unsafe(
+        "select to_regclass('pos_migrations') is not null as logged",
+      );
+      const migration = logged
+        ? (await tx.unsafe("select max(name) as m from pos_migrations"))[0].m
+        : null;
       await write(
         `{"app":"pOS","kind":"database","version":1,"exportedAt":${JSON.stringify(new Date().toISOString())},` +
           `"migration":${JSON.stringify(migration ?? null)},"tables":{`,
@@ -62,9 +71,12 @@ async function backup() {
         firstTable = false;
         let n = 0;
         // A cursor keeps memory flat however big the photo table is.
-        await tx.unsafe(`select * from ${quote(t)}`).cursor(200, async (rows) => {
-          for (const r of rows) await write(`${n++ ? "," : ""}\n${JSON.stringify(r)}`);
-        });
+        await tx
+          .unsafe(`select * from ${quote(t)}`)
+          .cursor(200, async (rows) => {
+            for (const r of rows)
+              await write(`${n++ ? "," : ""}\n${JSON.stringify(r)}`);
+          });
         await write("]");
         counts[t] = n;
       }
@@ -73,10 +85,20 @@ async function backup() {
     file.end();
     await once(file, "finish");
     const total = Object.values(counts).reduce((a, b) => a + b, 0);
-    console.log(`Backed up ${total} rows from ${Object.keys(counts).length} tables to ${relative(root, out) || out}`);
-    for (const t of ["profiles", "properties", "tenancies", "charges", "payments"])
+    console.log(
+      `Backed up ${total} rows from ${Object.keys(counts).length} tables to ${relative(root, out) || out}`,
+    );
+    for (const t of [
+      "profiles",
+      "properties",
+      "tenancies",
+      "charges",
+      "payments",
+    ])
       if (t in counts) console.log(`  ${t.padEnd(12)} ${counts[t]}`);
-    console.log("Keep it somewhere other than this machine. It contains sign-in data: store it encrypted.");
+    console.log(
+      "Keep it somewhere other than this machine. It contains sign-in data: store it encrypted.",
+    );
   } catch (e) {
     file.destroy();
     console.error(`Backup failed: ${e.message}`);
@@ -98,11 +120,17 @@ async function restore(path) {
     process.exit(1);
   }
   if (!args.includes("--yes")) {
-    console.error("Restore writes every table. Add --yes to confirm (the database must be empty).");
+    console.error(
+      "Restore writes every table. Add --yes to confirm (the database must be empty).",
+    );
     process.exit(1);
   }
   const data = await readJson(path);
-  if (data?.app !== "pOS" || data?.kind !== "database" || typeof data.tables !== "object") {
+  if (
+    data?.app !== "pOS" ||
+    data?.kind !== "database" ||
+    typeof data.tables !== "object"
+  ) {
     console.error(
       "That isn't a pOS database backup. (An owner's in-app backup is restored from the app: More → Backup.)",
     );
@@ -111,17 +139,25 @@ async function restore(path) {
   const sql = await connect();
   try {
     const tables = new Set(await appTables(sql));
-    if (!tables.has("charges")) throw new Error("The schema isn't there yet. Run `npm run db:migrate` first.");
+    if (!tables.has("charges"))
+      throw new Error(
+        "The schema isn't there yet. Run `npm run db:migrate` first.",
+      );
     for (const t of tables) {
-      const [{ any }] = await sql.unsafe(`select exists (select 1 from ${quote(t)}) as any`);
+      const [{ any }] = await sql.unsafe(
+        `select exists (select 1 from ${quote(t)}) as any`,
+      );
       if (any && t !== "app_secrets")
-        throw new Error(`Table ${t} already has rows. Restore only into an empty database.`);
+        throw new Error(
+          `Table ${t} already has rows. Restore only into an empty database.`,
+        );
     }
     let total = 0;
     await sql.begin(async (tx) => {
       await tx.unsafe("set local session_replication_role = replica");
       // Secrets generated on this database's first start give way to the ones in the backup.
-      if (data.tables.app_secrets?.length) await tx.unsafe("delete from app_secrets");
+      if (data.tables.app_secrets?.length)
+        await tx.unsafe("delete from app_secrets");
       for (const [t, rows] of Object.entries(data.tables)) {
         if (!tables.has(t)) {
           console.warn(`  skipped ${t}: not in this schema`);
@@ -152,7 +188,9 @@ async function restore(path) {
   } catch (e) {
     console.error(`Restore failed, nothing was written: ${e.message}`);
     if (/session_replication_role/.test(e.message))
-      console.error("The database user can't skip triggers. Use the direct connection as the postgres user.");
+      console.error(
+        "The database user can't skip triggers. Use the direct connection as the postgres user.",
+      );
     process.exitCode = 1;
   } finally {
     await sql.end({ timeout: 5 });

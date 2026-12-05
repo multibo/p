@@ -1,6 +1,19 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { charges, db, leaseTerms, payments, tenancies, tenants } from "../../db/index.ts";
-import { addDays, daysBetween, defaultLeaseEnd, monthOf, todayIST } from "../core/util.ts";
+import {
+  charges,
+  db,
+  leaseTerms,
+  payments,
+  tenancies,
+  tenants,
+} from "../../db/index.ts";
+import {
+  addDays,
+  daysBetween,
+  defaultLeaseEnd,
+  monthOf,
+  todayIST,
+} from "../core/util.ts";
 import { flow } from "./automations.ts";
 import { isHoldover, type Workspace } from "./data.ts";
 import { notify, tenantRecipients, type NotifyInput } from "./notifications.ts";
@@ -28,15 +41,22 @@ function alertWindows(config: Record<string, unknown>): number[] {
  * days before its end gets the 30-day alert once, not the 60- and 30-day alerts together). Null when it's further out
  * than every window or already past its end.
  */
-function dueWindow(endDate: string, today: string, windows: number[]): number | null {
+function dueWindow(
+  endDate: string,
+  today: string,
+  windows: number[],
+): number | null {
   const left = daysBetween(today, endDate);
   if (left < 0) return null;
   const inside = windows.filter((w) => left <= w);
   return inside.length ? Math.min(...inside) : null;
 }
 
-/** The term history of a tenancy, oldest first. A tenancy from before the history existed gets its initial row. */
-export async function leaseHistory(ownerId: string, tn: Tenancy): Promise<LeaseTerm[]> {
+/** The term history of a tenancy, oldest first. The first term is created from the tenancy's own terms the first time the history is read. */
+export async function leaseHistory(
+  ownerId: string,
+  tn: Tenancy,
+): Promise<LeaseTerm[]> {
   const rows = await db
     .select()
     .from(leaseTerms)
@@ -74,14 +94,19 @@ export interface RenewInput {
 
 /** Checks a renewal or revision against the tenancy. Returns an error message, or null when it's fine. */
 export function renewError(tn: Tenancy, v: RenewInput): string | null {
-  if (tn.status !== "active") return "This tenancy has ended. Add the tenant again for a new lease.";
-  if (v.effectiveFrom < tn.startDate) return "The new terms can't start before the tenancy started.";
+  if (tn.status !== "active")
+    return "This tenancy has ended. Add the tenant again for a new lease.";
+  if (v.effectiveFrom < tn.startDate)
+    return "The new terms can't start before the tenancy started.";
   if (v.kind === "renewal") {
     if (!v.endDate) return "Choose when the renewed lease ends.";
-    if (v.endDate <= v.effectiveFrom) return "The new end date must be after the date it starts.";
-    if (tn.endDate && v.endDate <= tn.endDate) return "The renewed lease must end after the current one.";
+    if (v.endDate <= v.effectiveFrom)
+      return "The new end date must be after the date it starts.";
+    if (tn.endDate && v.endDate <= tn.endDate)
+      return "The renewed lease must end after the current one.";
   }
-  if (v.endDate && v.endDate < v.effectiveFrom) return "The lease end must be after the date the new rent starts.";
+  if (v.endDate && v.endDate < v.effectiveFrom)
+    return "The lease end must be after the date the new rent starts.";
   if (tn.moveOutDate && v.effectiveFrom > tn.moveOutDate)
     return "This tenant is moving out before then. Cancel the move-out first.";
   return null;
@@ -89,7 +114,8 @@ export function renewError(tn: Tenancy, v: RenewInput): string | null {
 
 /** Default dates for a renewal: starts the day after the current end (or today), runs 11 months. */
 export function renewalDefaults(tn: Tenancy, today = todayIST()) {
-  const effectiveFrom = tn.endDate && tn.endDate >= today ? addDays(tn.endDate, 1) : today;
+  const effectiveFrom =
+    tn.endDate && tn.endDate >= today ? addDays(tn.endDate, 1) : today;
   return { effectiveFrom, endDate: defaultLeaseEnd(effectiveFrom) };
 }
 
@@ -98,7 +124,11 @@ export function renewalDefaults(tn: Tenancy, today = todayIST()) {
  * rent on charges from the effective month that nobody has paid or claimed yet. Paid or claimed months, and
  * pro-rated months, keep their amount. All in one `db.batch` (atomic). Returns how many charges were repriced.
  */
-export async function applyRenewal(ownerId: string, tn: Tenancy, v: RenewInput) {
+export async function applyRenewal(
+  ownerId: string,
+  tn: Tenancy,
+  v: RenewInput,
+) {
   const fromMonth = monthOf(v.effectiveFrom);
   const [[term], repriced] = await db.batch([
     db
@@ -131,14 +161,24 @@ export async function applyRenewal(ownerId: string, tn: Tenancy, v: RenewInput) 
       .returning({ id: charges.id }),
     db
       .update(tenancies)
-      .set({ rent: v.rent, endDate: v.endDate, dueDay: v.dueDay, deposit: v.deposit })
+      .set({
+        rent: v.rent,
+        endDate: v.endDate,
+        dueDay: v.dueDay,
+        deposit: v.deposit,
+      })
       .where(and(eq(tenancies.id, tn.id), eq(tenancies.status, "active"))),
   ]);
   return { term, repriced: repriced.length };
 }
 
 /** Writes a `revision` row when an owner edits rent, end date, due day or deposit directly. */
-export async function recordRevision(ownerId: string, before: Tenancy, after: Tenancy, actorId: string) {
+export async function recordRevision(
+  ownerId: string,
+  before: Tenancy,
+  after: Tenancy,
+  actorId: string,
+) {
   if (
     before.rent === after.rent &&
     before.endDate === after.endDate &&
@@ -165,10 +205,18 @@ export async function recordRevision(ownerId: string, before: Tenancy, after: Te
  * After a move-out is scheduled, cancelled or moved: reprices the move-out month's charge when pro-rating is on,
  * in one guarded statement that never takes the amount below what has already been paid. Returns true if it changed.
  */
-export async function repriceMoveOutMonth(ownerId: string, tn: Tenancy, oldMoveOut: string | null) {
+export async function repriceMoveOutMonth(
+  ownerId: string,
+  tn: Tenancy,
+  oldMoveOut: string | null,
+) {
   const rule = await prorateRule(ownerId);
   if (!rule) return false;
-  const months = [...new Set([tn.moveOutDate, oldMoveOut].filter((x): x is string => !!x).map(monthOf))];
+  const months = [
+    ...new Set(
+      [tn.moveOutDate, oldMoveOut].filter((x): x is string => !!x).map(monthOf),
+    ),
+  ];
   let changed = false;
   for (const month of months) {
     const [c] = await db
@@ -176,11 +224,16 @@ export async function repriceMoveOutMonth(ownerId: string, tn: Tenancy, oldMoveO
       .from(charges)
       .where(and(eq(charges.tenancyId, tn.id), eq(charges.month, month)));
     if (!c) continue;
-    const next = reproratedAmount({ rent: tn.rent, startDate: tn.startDate, moveOutDate: tn.moveOutDate }, month, rule);
+    const next = reproratedAmount(
+      { rent: tn.rent, startDate: tn.startDate, moveOutDate: tn.moveOutDate },
+      month,
+      rule,
+    );
     const currentRent = c.rentPart ?? c.amount - c.extra - c.fees;
     const newRent = next ? next.rentPart : tn.rent;
     const delta = newRent - currentRent;
-    if (!delta && (c.proratedDays ?? null) === (next?.proratedDays ?? null)) continue;
+    if (!delta && (c.proratedDays ?? null) === (next?.proratedDays ?? null))
+      continue;
     const done = await db
       .update(charges)
       .set({
@@ -201,11 +254,15 @@ export async function repriceMoveOutMonth(ownerId: string, tn: Tenancy, oldMoveO
 }
 
 /** Display state of a tenancy's lease, shared by the owner and tenant screens. */
-export function leaseState(t: Pick<Tenancy, "status" | "endDate" | "moveOutDate">, today = todayIST()) {
+export function leaseState(
+  t: Pick<Tenancy, "status" | "endDate" | "moveOutDate">,
+  today = todayIST(),
+) {
   if (t.status !== "active") return "ended" as const;
   if (t.moveOutDate) return "moving_out" as const;
   if (isHoldover(t, today)) return "holdover" as const;
-  if (t.endDate && daysBetween(today, t.endDate) <= 60) return "ending" as const;
+  if (t.endDate && daysBetween(today, t.endDate) <= 60)
+    return "ending" as const;
   return "active" as const;
 }
 
@@ -214,16 +271,24 @@ export function leaseState(t: Pick<Tenancy, "status" | "endDate" | "moveOutDate"
  * holdover notices (once per lease end). Deduplicated by `dedupe_key`, so re-running the job never repeats an alert.
  * Returns how many alerts were raised.
  */
-export async function runLeaseAlerts(ownerId: string, ws: Workspace): Promise<number> {
+export async function runLeaseAlerts(
+  ownerId: string,
+  ws: Workspace,
+): Promise<number> {
   const f = await flow(ownerId, "lease_alerts");
   if (!f.enabled) return 0;
   const today = todayIST();
   const windows = alertWindows(f.config);
-  const tenantWindow = windows.length ? windows[Math.floor(windows.length / 2)] : null;
+  const tenantWindow = windows.length
+    ? windows[Math.floor(windows.length / 2)]
+    : null;
   const unitById = new Map(ws.unitRows.map((u) => [u.id, u]));
   const tenantById = new Map(ws.tenantRows.map((t) => [t.id, t]));
   const items: NotifyInput[] = [];
-  const forTenants: { tenantId: number; item: Omit<NotifyInput, "recipientId"> }[] = [];
+  const forTenants: {
+    tenantId: number;
+    item: Omit<NotifyInput, "recipientId">;
+  }[] = [];
   for (const tn of ws.tenancyRows) {
     if (tn.status !== "active" || !tn.endDate || tn.moveOutDate) continue;
     const who = tenantById.get(tn.tenantId)?.fullName ?? "Tenant";
@@ -291,6 +356,12 @@ export async function runLeaseAlerts(ownerId: string, ws: Workspace): Promise<nu
 }
 
 /** Notifies the tenant(s) on a tenancy. */
-export async function tenantItems(tenantId: number, item: Omit<NotifyInput, "recipientId">): Promise<NotifyInput[]> {
-  return (await tenantRecipients([tenantId])).map((recipientId) => ({ ...item, recipientId }));
+export async function tenantItems(
+  tenantId: number,
+  item: Omit<NotifyInput, "recipientId">,
+): Promise<NotifyInput[]> {
+  return (await tenantRecipients([tenantId])).map((recipientId) => ({
+    ...item,
+    recipientId,
+  }));
 }

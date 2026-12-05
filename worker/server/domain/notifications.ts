@@ -1,5 +1,14 @@
 import { and, eq, gt, inArray, isNull } from "drizzle-orm";
-import { charges, db, notifications, profiles, pushSubscriptions, tenancies, tenants, units } from "../../db/index.ts";
+import {
+  charges,
+  db,
+  notifications,
+  profiles,
+  pushSubscriptions,
+  tenancies,
+  tenants,
+  units,
+} from "../../db/index.ts";
 import { env } from "../core/bindings.ts";
 import { sendPush } from "../core/webpush.ts";
 
@@ -62,7 +71,7 @@ export async function notify(items: NotifyInput[]): Promise<number[]> {
   if (!rows.length) return [];
   try {
     const out: number[] = [];
-    // D1 caps bound parameters at 100 per statement: 10 columns, so 9 rows a statement.
+    // Small statements: 10 columns, so 9 rows a statement.
     for (let k = 0; k < rows.length; k += 9) {
       const r = await db
         .insert(notifications)
@@ -79,19 +88,30 @@ export async function notify(items: NotifyInput[]): Promise<number[]> {
 }
 
 /** The workspace owner (always) plus, optionally, every staff member. */
-export async function workspaceManagers(ownerId: string, withStaff = false): Promise<string[]> {
+export async function workspaceManagers(
+  ownerId: string,
+  withStaff = false,
+): Promise<string[]> {
   if (!withStaff) return [ownerId];
   const rows = await db
     .select({ id: profiles.id })
     .from(profiles)
-    .where(and(eq(profiles.ownerId, ownerId), inArray(profiles.role, ["owner", "staff"])));
+    .where(
+      and(
+        eq(profiles.ownerId, ownerId),
+        inArray(profiles.role, ["owner", "staff"]),
+      ),
+    );
   return [...new Set([ownerId, ...rows.map((r) => r.id)])];
 }
 
 /** Signed-in profile ids for tenant records (tenants who haven't joined yet have none). */
 export async function tenantRecipients(tenantIds: number[]): Promise<string[]> {
   if (!tenantIds.length) return [];
-  const rows = await db.select({ userId: tenants.userId }).from(tenants).where(inArray(tenants.id, tenantIds));
+  const rows = await db
+    .select({ userId: tenants.userId })
+    .from(tenants)
+    .where(inArray(tenants.id, tenantIds));
   return rows.map((r) => r.userId).filter((x): x is string => !!x);
 }
 
@@ -103,7 +123,9 @@ function pushSubject() {
   const explicit = env("VAPID_SUBJECT") ?? env("APP_URL");
   if (explicit && /^(https:|mailto:)/.test(explicit)) return explicit;
   const from = env("EMAIL_FROM");
-  return from ? `mailto:${from.replace(/^.*<|>.*$/g, "")}` : "mailto:push@pos-app.in";
+  return from
+    ? `mailto:${from.replace(/^.*<|>.*$/g, "")}`
+    : "mailto:push@pos-app.in";
 }
 
 /**
@@ -129,17 +151,29 @@ export async function sendPendingPushes(ownerId: string): Promise<number> {
     const subs = await db
       .select()
       .from(pushSubscriptions)
-      .where(inArray(pushSubscriptions.userId, [...new Set(rows.map((r) => r.recipientId))]));
+      .where(
+        inArray(pushSubscriptions.userId, [
+          ...new Set(rows.map((r) => r.recipientId)),
+        ]),
+      );
     const subject = pushSubject();
     let sent = 0;
     const gone = new Set<number>();
     let budget = MAX_PUSHES_PER_RUN;
     for (const n of rows) {
-      for (const s of subs.filter((x) => x.userId === n.recipientId && !gone.has(x.id))) {
+      for (const s of subs.filter(
+        (x) => x.userId === n.recipientId && !gone.has(x.id),
+      )) {
         if (budget-- <= 0) break;
         const r = await sendPush(
           s,
-          { title: n.title, body: n.body, url: n.url, tag: `${n.kind}:${n.entityId ?? n.id}`, id: n.id },
+          {
+            title: n.title,
+            body: n.body,
+            url: n.url,
+            tag: `${n.kind}:${n.entityId ?? n.id}`,
+            id: n.id,
+          },
           subject,
         );
         if (r === "sent") sent++;
@@ -156,7 +190,13 @@ export async function sendPendingPushes(ownerId: string): Promise<number> {
             rows.map((r) => r.id),
           ),
         ),
-      ...(gone.size ? [db.delete(pushSubscriptions).where(inArray(pushSubscriptions.id, [...gone]))] : []),
+      ...(gone.size
+        ? [
+            db
+              .delete(pushSubscriptions)
+              .where(inArray(pushSubscriptions.id, [...gone])),
+          ]
+        : []),
     ] as unknown as Parameters<typeof db.batch>[0]);
     return sent;
   } catch (e) {
@@ -170,9 +210,12 @@ type Waiter = unknown;
 
 /** Vercel's `waitUntil` for the current request (the same hook @vercel/functions uses), when running on Vercel. */
 function vercelWaitUntil(): ((p: Promise<unknown>) => void) | null {
-  const ctx = (globalThis as Record<symbol, { get?: () => { waitUntil?: (p: Promise<unknown>) => void } } | undefined>)[
-    Symbol.for("@vercel/request-context")
-  ];
+  const ctx = (
+    globalThis as Record<
+      symbol,
+      { get?: () => { waitUntil?: (p: Promise<unknown>) => void } } | undefined
+    >
+  )[Symbol.for("@vercel/request-context")];
   const fn = ctx?.get?.()?.waitUntil;
   return typeof fn === "function" ? fn : null;
 }
@@ -181,18 +224,37 @@ function vercelWaitUntil(): ((p: Promise<unknown>) => void) | null {
  * Records inbox rows for an event and pushes them after the response is sent. Outside Vercel (tests, scripts, local
  * dev) there is no request context, so the push runs inline instead. Never throws, never fails the request.
  */
-export async function announce(c: Waiter | null, items: NotifyInput[]): Promise<void> {
+export async function announce(
+  c: Waiter | null,
+  items: NotifyInput[],
+): Promise<void> {
   const created = await notify(items);
   if (!created.length) return;
   const owners = [...new Set(items.map((i) => i.ownerId))];
-  const work = Promise.all(owners.map((o) => sendPendingPushes(o))).then(() => undefined);
+  const work = Promise.all(owners.map((o) => sendPendingPushes(o))).then(
+    () => undefined,
+  );
   const later = c ? vercelWaitUntil() : null;
   if (later) later(work.catch((e) => console.error("push delivery failed", e)));
   else await work;
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const monthText = (m: string) => `${MONTHS[Number(m.slice(5, 7)) - 1] ?? ""} ${m.slice(0, 4)}`;
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+const monthText = (m: string) =>
+  `${MONTHS[Number(m.slice(5, 7)) - 1] ?? ""} ${m.slice(0, 4)}`;
 const inr = (n: number) => `₹${Math.round(n).toLocaleString("en-IN")}`;
 
 /**
@@ -230,7 +292,11 @@ export async function paymentNotice(
         : [];
     if (!row) return [];
     const what =
-      e.months && e.months > 1 ? `${e.months} months` : e.chargeId && row.month ? monthText(row.month) : "rent";
+      e.months && e.months > 1
+        ? `${e.months} months`
+        : e.chargeId && row.month
+          ? monthText(row.month)
+          : "rent";
     const first = (row.tenantName || "Your tenant").split(/[\s&]/)[0];
     if (e.event === "claim") {
       const recipients = await workspaceManagers(ownerId);
@@ -250,8 +316,14 @@ export async function paymentNotice(
     return recipients.map((recipientId) => ({
       ownerId,
       recipientId,
-      kind: e.event === "confirmed" ? ("payment_confirmed" as const) : ("payment_rejected" as const),
-      title: e.event === "confirmed" ? `Payment of ${inr(e.amount)} confirmed` : "Your owner couldn't find a payment",
+      kind:
+        e.event === "confirmed"
+          ? ("payment_confirmed" as const)
+          : ("payment_rejected" as const),
+      title:
+        e.event === "confirmed"
+          ? `Payment of ${inr(e.amount)} confirmed`
+          : "Your owner couldn't find a payment",
       body:
         e.event === "confirmed"
           ? `For ${what}. Your receipt is in History.`

@@ -1,6 +1,14 @@
 import type { Context, Hono } from "hono";
 import { and, desc, eq, inArray } from "drizzle-orm";
-import { chargeAdjustments, charges, db, properties, recurringExpenses, tenancies, units } from "../db/index.ts";
+import {
+  chargeAdjustments,
+  charges,
+  db,
+  properties,
+  recurringExpenses,
+  tenancies,
+  units,
+} from "../db/index.ts";
 import { actorOf, roles, type Env } from "./core/auth.ts";
 import { canReadLedger, type Actor } from "./core/access.ts";
 import { body } from "./core/http.ts";
@@ -31,7 +39,8 @@ async function chargeInWorkspace(a: Actor, chargeId: number) {
     .innerJoin(units, eq(tenancies.unitId, units.id))
     .innerJoin(properties, eq(units.propertyId, properties.id))
     .where(and(eq(charges.id, chargeId), eq(properties.ownerId, a.ownerId)));
-  if (!row || !canReadLedger(a, { ownerId: a.ownerId, tenantId: row.tenantId })) return null;
+  if (!row || !canReadLedger(a, { ownerId: a.ownerId, tenantId: row.tenantId }))
+    return null;
   return row;
 }
 
@@ -41,12 +50,17 @@ async function ownedRule(a: Actor, id: number) {
     .from(recurringExpenses)
     .innerJoin(properties, eq(recurringExpenses.propertyId, properties.id))
     .where(
-      and(eq(recurringExpenses.id, id), eq(recurringExpenses.ownerId, a.ownerId), eq(properties.ownerId, a.ownerId)),
+      and(
+        eq(recurringExpenses.id, id),
+        eq(recurringExpenses.ownerId, a.ownerId),
+        eq(properties.ownerId, a.ownerId),
+      ),
     );
   return r?.r ?? null;
 }
 
-const FEE_PAID = "This fee is already covered by a payment. Void that payment first, then waive the fee.";
+const FEE_PAID =
+  "This fee is already covered by a payment. Void that payment first, then waive the fee.";
 
 export function registerBillingRoutes(api: Hono<Env>) {
   /* ---------- late fees ---------- */
@@ -58,7 +72,12 @@ export function registerBillingRoutes(api: Hono<Env>) {
     const fees = await db
       .select()
       .from(chargeAdjustments)
-      .where(and(eq(chargeAdjustments.chargeId, row.c.id), eq(chargeAdjustments.ownerId, a.ownerId)))
+      .where(
+        and(
+          eq(chargeAdjustments.chargeId, row.c.id),
+          eq(chargeAdjustments.ownerId, a.ownerId),
+        ),
+      )
       .orderBy(chargeAdjustments.period, chargeAdjustments.id);
     return c.json({
       fees: fees.map((f) => ({
@@ -79,26 +98,45 @@ export function registerBillingRoutes(api: Hono<Env>) {
     const [fee] = await db
       .select()
       .from(chargeAdjustments)
-      .where(and(eq(chargeAdjustments.id, Number(c.req.param("id"))), eq(chargeAdjustments.ownerId, a.ownerId)));
-    if (!fee || !(await chargeInWorkspace(a, fee.chargeId))) return c.json({ error: "Fee not found." }, 404);
-    if (fee.waivedAt) return c.json({ error: "This fee was already waived." }, 409);
+      .where(
+        and(
+          eq(chargeAdjustments.id, Number(c.req.param("id"))),
+          eq(chargeAdjustments.ownerId, a.ownerId),
+        ),
+      );
+    if (!fee || !(await chargeInWorkspace(a, fee.chargeId)))
+      return c.json({ error: "Fee not found." }, 404);
+    if (fee.waivedAt)
+      return c.json({ error: "This fee was already waived." }, 409);
     const b = await body(c);
     const reason = cleanStr(b.reason, 200);
-    if (!reason) return c.json({ error: "Say why the fee is being waived." }, 400);
+    if (!reason)
+      return c.json({ error: "Say why the fee is being waived." }, 400);
     let done: { id: number }[];
     try {
       // The trigger takes the fee off the month; its guard refuses when payments already cover it.
       done = await db
         .update(chargeAdjustments)
         .set({ waivedAt: new Date(), waivedBy: a.id, waiveReason: reason })
-        .where(and(eq(chargeAdjustments.id, fee.id), eq(chargeAdjustments.ownerId, a.ownerId)))
+        .where(
+          and(
+            eq(chargeAdjustments.id, fee.id),
+            eq(chargeAdjustments.ownerId, a.ownerId),
+          ),
+        )
         .returning({ id: chargeAdjustments.id });
     } catch (e) {
-      if (/pos:fee_already_paid/.test(String((e as Error)?.message ?? e) + String((e as Error)?.cause ?? "")))
+      if (
+        /pos:fee_already_paid/.test(
+          String((e as Error)?.message ?? e) +
+            String((e as Error)?.cause ?? ""),
+        )
+      )
         return c.json({ error: FEE_PAID }, 409);
       throw e;
     }
-    if (!done.length) return c.json({ error: "This fee was already waived." }, 409);
+    if (!done.length)
+      return c.json({ error: "This fee was already waived." }, 409);
     await syncChargeStatus(fee.chargeId);
     await logActivity(a.id, "waive", "late_fee", fee.id);
     return c.json({ ok: true });
@@ -115,7 +153,12 @@ export function registerBillingRoutes(api: Hono<Env>) {
       ? await db
           .select()
           .from(recurringExpenses)
-          .where(and(eq(recurringExpenses.ownerId, a.ownerId), inArray(recurringExpenses.propertyId, propIds)))
+          .where(
+            and(
+              eq(recurringExpenses.ownerId, a.ownerId),
+              inArray(recurringExpenses.propertyId, propIds),
+            ),
+          )
           .orderBy(desc(recurringExpenses.active), recurringExpenses.nextDate)
       : [];
     const logged = await firstLogged(rows.map((r) => r.id));
@@ -140,7 +183,11 @@ export function registerBillingRoutes(api: Hono<Env>) {
   });
 
   /** Validates a create or edit. `cur` is the rule being edited (fields left out keep their value). */
-  async function ruleInput(c: Context<Env>, a: Actor, cur?: typeof recurringExpenses.$inferSelect) {
+  async function ruleInput(
+    c: Context<Env>,
+    a: Actor,
+    cur?: typeof recurringExpenses.$inferSelect,
+  ) {
     const b = await body(c);
     const out: Partial<typeof recurringExpenses.$inferInsert> = {};
     if (b.propertyId !== undefined || !cur) {
@@ -168,7 +215,9 @@ export function registerBillingRoutes(api: Hono<Env>) {
       const nextDate = cleanDate(b.nextDate);
       if (!nextDate) return { error: "Enter the date it's next due." };
       // A rule set up far in the past would log years of back expenses at once; catching up is capped anyway.
-      if (nextDate < `${Number(todayIST().slice(0, 4)) - 1}${todayIST().slice(4)}`)
+      if (
+        nextDate < `${Number(todayIST().slice(0, 4)) - 1}${todayIST().slice(4)}`
+      )
         return { error: "Choose a date within the last year." };
       out.nextDate = nextDate;
     }
@@ -198,7 +247,11 @@ export function registerBillingRoutes(api: Hono<Env>) {
       .returning();
     await logActivity(a.id, "create", "recurring_expense", row.id);
     // A first date of today (or earlier) is logged straight away, not tomorrow morning.
-    const logged = await generateRecurringExpenses(a.ownerId, todayIST(), row.id);
+    const logged = await generateRecurringExpenses(
+      a.ownerId,
+      todayIST(),
+      row.id,
+    );
     return c.json({ ok: true, id: row.id, logged });
   });
 
@@ -209,9 +262,16 @@ export function registerBillingRoutes(api: Hono<Env>) {
     const r = await ruleInput(c, a, cur);
     if ("error" in r) return c.json({ error: r.error }, 400);
     if (Object.keys(r.values).length)
-      await db.update(recurringExpenses).set(r.values).where(eq(recurringExpenses.id, cur.id));
+      await db
+        .update(recurringExpenses)
+        .set(r.values)
+        .where(eq(recurringExpenses.id, cur.id));
     await logActivity(a.id, "update", "recurring_expense", cur.id);
-    const logged = await generateRecurringExpenses(a.ownerId, todayIST(), cur.id);
+    const logged = await generateRecurringExpenses(
+      a.ownerId,
+      todayIST(),
+      cur.id,
+    );
     return c.json({ ok: true, logged });
   });
 

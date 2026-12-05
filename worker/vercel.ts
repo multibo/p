@@ -42,7 +42,8 @@ export function reloadShell() {
 
 export async function handle(request: Request): Promise<Response> {
   const oidc = request.headers.get("x-vercel-oidc-token");
-  if (oidc && process.env.VERCEL_OIDC_TOKEN !== oidc) process.env.VERCEL_OIDC_TOKEN = oidc;
+  if (oidc && process.env.VERCEL_OIDC_TOKEN !== oidc)
+    process.env.VERCEL_OIDC_TOKEN = oidc;
   const url = new URL(request.url);
   if (isApiPath(url.pathname)) return secure(await api.fetch(request));
   if (isPreviewPath(url.pathname)) return servePreview(request, shellHtml());

@@ -1,9 +1,9 @@
 /**
- * Response hardening for every API response (applied in worker/index.ts). Static assets get their headers from
- * public/_headers instead.
+ * Response hardening for every API response (applied in worker/vercel.ts). Static files get theirs from
+ * vercel-headers.json through the build output's routes (scripts/vercel-output.mjs).
  */
 
-/** True for `/api` and everything under `/api/` (the only paths the Worker code answers). */
+/** True for `/api` and everything under `/api/` (the API routes in worker/server/routes.ts). */
 export function isApiPath(pathname: string): boolean {
   return pathname === "/api" || pathname.startsWith("/api/");
 }
@@ -14,7 +14,6 @@ export function secure(res: Response): Response {
   const h = out.headers;
   h.set("x-content-type-options", "nosniff");
   h.set("referrer-policy", "strict-origin-when-cross-origin");
-  h.set("x-frame-options", "DENY");
   if (!h.has("cache-control")) h.set("cache-control", "no-store");
   return out;
 }

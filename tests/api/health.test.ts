@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { startApp, type TestApp } from "../helpers/app.ts";
 import postgres from "postgres";
 import { setClient } from "../../worker/db/index.ts";
+import pkg from "../../package.json" with { type: "json" };
 
 let app: TestApp;
 before(async () => {
@@ -15,10 +16,10 @@ after(async () => {
   await app.close();
 });
 
-test("health is 200 and says the database answered", async () => {
+test("health is 200, says the database answered and reports the app version", async () => {
   const r = await app.call(null, "GET", "/api/health");
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body, { ok: true, db: true });
+  assert.deepEqual(r.body, { ok: true, db: true, version: pkg.version });
 });
 
 test("health is 503 when the database is unreachable, and recovers when it is back", async () => {
@@ -32,7 +33,7 @@ test("health is 503 when the database is unreachable, and recovers when it is ba
   try {
     const r = await app.call(null, "GET", "/api/health");
     assert.equal(r.status, 503);
-    assert.deepEqual(r.body, { ok: false, db: false });
+    assert.deepEqual(r.body, { ok: false, db: false, version: pkg.version });
   } finally {
     setClient(app.pg.sql);
     await down.end({ timeout: 1 }).catch(() => {});

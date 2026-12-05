@@ -21,15 +21,24 @@ export default function Onboarding() {
     setError("");
     if (!fullName.trim()) return setError("Enter your name.");
     if (upiId && !/^[\w.-]{2,}@[a-zA-Z][\w.-]*$/.test(upiId.trim()))
-      return setError("That UPI ID doesn't look right. It's usually like name@okhdfcbank.");
+      return setError(
+        "That UPI ID doesn't look right. It's usually like name@okhdfcbank.",
+      );
     setBusy(true);
     try {
       await api("/api/onboard", {
-        body: { fullName: fullName.trim(), phone: phone.trim(), upiId: upiId.trim(), seed },
+        body: {
+          fullName: fullName.trim(),
+          phone: phone.trim(),
+          upiId: upiId.trim(),
+          seed,
+        },
       });
       await refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't set up your account.");
+      setError(
+        e instanceof Error ? e.message : "Couldn't set up your account.",
+      );
       setBusy(false);
     }
   };
@@ -37,7 +46,11 @@ export default function Onboarding() {
   return (
     <main
       className="page fade no-tabs"
-      style={{ paddingTop: "calc(var(--safe-t) + 28px)", maxWidth: 520, margin: "0 auto" }}
+      style={{
+        paddingTop: "calc(var(--safe-t) + 28px)",
+        maxWidth: 520,
+        margin: "0 auto",
+      }}
     >
       <div className="large-title">
         <div className="eyebrow">{t("Welcome to pOS")}</div>
@@ -45,10 +58,15 @@ export default function Onboarding() {
           {t("Set up your workspace")}
         </h1>
         <p className="t-sub c2" style={{ margin: "6px 0 0" }}>
-          {t("You'll be the owner. You can invite tenants and a caretaker next.")}
+          {t(
+            "You'll be the owner. You can invite tenants and a caretaker next.",
+          )}
         </p>
       </div>
-      <Section title="About you" footer="Tenants pay rent to this UPI ID. You can change it any time in Settings.">
+      <Section
+        title="About you"
+        footer="Tenants pay rent to this UPI ID. You can change it any time in Settings."
+      >
         <div className="list">
           <Field
             label="Name"
@@ -66,12 +84,23 @@ export default function Onboarding() {
             placeholder="98450 12345"
             autoComplete="tel"
           />
-          <Field label="UPI ID" value={upiId} onChange={setUpiId} placeholder="name@okhdfcbank" autoComplete="off" />
+          <Field
+            label="UPI ID"
+            value={upiId}
+            onChange={setUpiId}
+            placeholder="name@okhdfcbank"
+            autoComplete="off"
+          />
         </div>
       </Section>
       <Section title="How do you want to start?">
         <div className="stack-8">
-          <button type="button" className="choice" aria-pressed={seed} onClick={() => setSeed(true)}>
+          <button
+            type="button"
+            className="choice"
+            aria-pressed={seed}
+            onClick={() => setSeed(true)}
+          >
             <span className="icon-sq" style={{ background: "var(--indigo)" }}>
               <I.sparkle />
             </span>
@@ -85,7 +114,12 @@ export default function Onboarding() {
             </span>
             <span className="radio">{seed && <I.check />}</span>
           </button>
-          <button type="button" className="choice" aria-pressed={!seed} onClick={() => setSeed(false)}>
+          <button
+            type="button"
+            className="choice"
+            aria-pressed={!seed}
+            onClick={() => setSeed(false)}
+          >
             <span className="icon-sq" style={{ background: "var(--green)" }}>
               <I.building />
             </span>
@@ -106,7 +140,9 @@ export default function Onboarding() {
           {t("Use a different account")}
         </button>
         <p className="legal">
-          {t("Here to pay rent or help as staff? Open the invite link the owner sent you instead.")}
+          {t(
+            "Here to pay rent or help as staff? Open the invite link the owner sent you instead.",
+          )}
         </p>
       </div>
     </main>

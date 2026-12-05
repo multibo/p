@@ -25,6 +25,10 @@
 .section-head button {
   font-size: 15px;
   color: var(--accent);
+  /* A comfortable 40px+ touch target around short text links ("See all", "Select") without moving them. */
+  padding: 10px 8px;
+  margin: -10px -8px;
+  border-radius: 10px;
 }
 .section-foot {
   padding: 8px 16px 0;
@@ -1180,18 +1184,47 @@ body:has(.sheet-root) {
   object-fit: contain;
 }
 
+/* QR: always black on white (also in dark mode, so every camera reads it); the code carries its own quiet zone. */
 .qr {
   background: #fff;
-  padding: 14px;
+  padding: 6px;
   border-radius: 22px;
-  width: 220px;
+  width: fit-content;
+  max-width: 100%;
   margin: 0 auto;
   box-shadow: var(--card-shadow);
 }
-.qr svg {
+.qr-code {
+  max-width: 100%;
+  aspect-ratio: 1;
+  margin: 0 auto;
+}
+.qr-code.sk {
+  border-radius: 14px;
+}
+.qr-code svg {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
+}
+/* The caption wraps to the code's width (width 0 + min-width 100%) instead of widening the card for a long note. */
+.qr-caption {
+  box-sizing: border-box;
+  width: 0;
+  min-width: 100%;
+  margin: 0;
+  padding: 2px 8px 8px;
+  text-align: center;
+  color: #1c1c1e;
+  font-size: 14px;
+  line-height: 19px;
+  overflow-wrap: anywhere;
+}
+.qr-caption b {
+  display: block;
+  font-size: 20px;
+  line-height: 26px;
+  font-variant-numeric: tabular-nums;
 }
 .pin {
   font-family: var(--font-round);
@@ -1422,7 +1455,13 @@ body:has(.sheet-root) {
 }
 .row.toggle-row.is-disabled .switch span {
   opacity: 1;
-  background: repeating-linear-gradient(-45deg, var(--fill), var(--fill) 4px, var(--fill-3) 4px, var(--fill-3) 8px);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--fill),
+    var(--fill) 4px,
+    var(--fill-3) 4px,
+    var(--fill-3) 8px
+  );
 }
 .row.toggle-row.is-disabled .switch span::after {
   box-shadow: none;
@@ -1485,8 +1524,16 @@ body:has(.sheet-root) {
   text-align: left;
   color: var(--label);
   background:
-    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--purple) 16%, transparent), transparent 60%),
-    radial-gradient(120% 140% at 100% 100%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%),
+    radial-gradient(
+      120% 140% at 0% 0%,
+      color-mix(in srgb, var(--purple) 16%, transparent),
+      transparent 60%
+    ),
+    radial-gradient(
+      120% 140% at 100% 100%,
+      color-mix(in srgb, var(--accent) 14%, transparent),
+      transparent 60%
+    ),
     var(--bg-elevated);
   box-shadow:
     var(--card-shadow),

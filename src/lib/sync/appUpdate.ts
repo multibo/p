@@ -47,7 +47,9 @@ let waiting = false;
 let lastCheck = 0;
 let started = false;
 let resolveReg: (r: ServiceWorkerRegistration | null) => void = () => {};
-const registered = new Promise<ServiceWorkerRegistration | null>((r) => (resolveReg = r));
+const registered = new Promise<ServiceWorkerRegistration | null>(
+  (r) => (resolveReg = r),
+);
 
 const readCheckedAt = (): number | null => {
   try {
@@ -59,7 +61,10 @@ const readCheckedAt = (): number | null => {
 };
 
 let state: UpdateState = {
-  status: typeof navigator !== "undefined" && "serviceWorker" in navigator ? "idle" : "unsupported",
+  status:
+    typeof navigator !== "undefined" && "serviceWorker" in navigator
+      ? "idle"
+      : "unsupported",
   checkedAt: readCheckedAt(),
 };
 const listeners = new Set<() => void>();
@@ -92,7 +97,8 @@ export function useAppUpdate(): UpdateState {
 /** Nothing on screen would be lost by reloading: no field being typed in, no sheet, search, tour or photo open. */
 function safeToReload(): boolean {
   const active = document.activeElement;
-  if (active?.matches("input, textarea, select, [contenteditable='true']")) return false;
+  if (active?.matches("input, textarea, select, [contenteditable='true']"))
+    return false;
   return !document.querySelector(BUSY);
 }
 
@@ -119,12 +125,14 @@ function watchInstalling(reg: ServiceWorkerRegistration) {
   if (!sw) return;
   // The very first install (nothing controls the page yet) is the offline copy of this version, not an update.
   if (!navigator.serviceWorker.controller) {
-    if (state.status === "idle" || state.status === "checking") set({ status: "current" });
+    if (state.status === "idle" || state.status === "checking")
+      set({ status: "current" });
     return;
   }
   if (state.status !== "ready") set({ status: "downloading" });
   sw.addEventListener("statechange", () => {
-    if (sw.state === "redundant" && state.status === "downloading") set({ status: "error" });
+    if (sw.state === "redundant" && state.status === "downloading")
+      set({ status: "error" });
   });
 }
 
@@ -180,12 +188,43 @@ function register() {
     if (document.visibilityState === "hidden") applyIfSafe();
   });
   // The dev server has no service worker: say so instead of "checking" forever.
-  if (import.meta.env.DEV) setTimeout(() => !registration && (resolveReg(null), set({ status: "unsupported" })), 4000);
+  if (import.meta.env.DEV)
+    setTimeout(
+      () => !registration && (resolveReg(null), set({ status: "unsupported" })),
+      4000,
+    );
+}
+
+function isPreviewContext(): boolean {
+  try {
+    if (window.self !== window.top) return true;
+  } catch {
+    return true;
+  }
+  const h = location.hostname;
+  return (
+    h === "localhost" ||
+    h === "127.0.0.1" ||
+    h.startsWith("ais-dev-") ||
+    h.startsWith("ais-pre-")
+  );
 }
 
 /** Registers the service worker once the first screen has had time to load (the installed app still opens offline). */
 export function startAppUpdates() {
   if (!("serviceWorker" in navigator)) return;
+  if (isPreviewContext()) {
+    set({ status: "unsupported" });
+    void navigator.serviceWorker.getRegistrations().then((regs) => {
+      for (const r of regs) void r.unregister();
+    });
+    if ("caches" in window) {
+      void caches.keys().then((ks) => {
+        for (const k of ks) if (k.startsWith("workbox-")) void caches.delete(k);
+      });
+    }
+    return;
+  }
   started = true;
   const later = () => setTimeout(register, REGISTER_DELAY_MS);
   if (document.readyState === "complete") later();

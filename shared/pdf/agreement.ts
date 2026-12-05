@@ -1,5 +1,14 @@
 import type { AgreementModel } from "./models.ts";
-import { INK, MUTED, Writer, dateLong, inr, newDoc, ordinal, safe } from "./writer.ts";
+import {
+  INK,
+  MUTED,
+  Writer,
+  dateLong,
+  inr,
+  newDoc,
+  ordinal,
+  safe,
+} from "./writer.ts";
 
 /** A4 rental agreement draft from the tenancy details. */
 export async function renderAgreement(m: AgreementModel): Promise<Uint8Array> {
@@ -7,11 +16,17 @@ export async function renderAgreement(m: AgreementModel): Promise<Uint8Array> {
   const w = new Writer(doc, font, bold);
   w.brand("Rental agreement", m.number, `Prepared ${dateLong(m.today)}`);
 
-  w.para(`This Rental Agreement is made at ${m.place} on ${dateLong(m.today)} between:`, { after: 8 });
-  w.para(`${m.landlord}${m.ownerPhone ? `, phone ${m.ownerPhone}` : ""} (the "Landlord"), and`, {
-    bold: true,
-    indent: 14,
-  });
+  w.para(
+    `This Rental Agreement is made at ${m.place} on ${dateLong(m.today)} between:`,
+    { after: 8 },
+  );
+  w.para(
+    `${m.landlord}${m.ownerPhone ? `, phone ${m.ownerPhone}` : ""} (the "Landlord"), and`,
+    {
+      bold: true,
+      indent: 14,
+    },
+  );
   w.para(
     `${m.tenantName}${m.tenantPhone ? `, phone ${m.tenantPhone}` : ""}${m.tenantIdNote ? `, ID: ${m.tenantIdNote}` : ""} (the "Tenant").`,
     { bold: true, indent: 14, after: 10 },
@@ -68,12 +83,32 @@ export async function renderAgreement(m: AgreementModel): Promise<Uint8Array> {
   });
 
   w.gap(10);
-  w.para("Signed by the parties on the date written above, in the presence of the witnesses below.", { after: 30 });
+  w.para(
+    "Signed by the parties on the date written above, in the presence of the witnesses below.",
+    { after: 30 },
+  );
   w.ensure(120);
   const col = (x: number, label: string, name: string) => {
-    w.page.drawLine({ start: { x: w.m + x, y: w.y }, end: { x: w.m + x + 200, y: w.y }, thickness: 0.8, color: INK });
-    w.page.drawText(safe(label), { x: w.m + x, y: w.y - 12, size: 8.5, font, color: MUTED });
-    w.page.drawText(safe(name), { x: w.m + x, y: w.y - 24, size: 10, font: bold, color: INK });
+    w.page.drawLine({
+      start: { x: w.m + x, y: w.y },
+      end: { x: w.m + x + 200, y: w.y },
+      thickness: 0.8,
+      color: INK,
+    });
+    w.page.drawText(safe(label), {
+      x: w.m + x,
+      y: w.y - 12,
+      size: 8.5,
+      font,
+      color: MUTED,
+    });
+    w.page.drawText(safe(name), {
+      x: w.m + x,
+      y: w.y - 24,
+      size: 10,
+      font: bold,
+      color: INK,
+    });
   };
   col(0, "Landlord", m.landlord);
   col(w.w - 200, "Tenant", m.tenantName);

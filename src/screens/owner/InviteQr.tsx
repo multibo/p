@@ -2,8 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { firstName } from "../../lib/format";
 import { whatsappLink } from "../../lib/links";
-import { inPersonUrl, inviteUrl, renderInviteCard, type InviteCardData } from "../../lib/share/inviteCard";
-import { canShareImage, copyImage, download } from "../../lib/share/whatsappReceipt";
+import {
+  inPersonUrl,
+  inviteUrl,
+  renderInviteCard,
+  type InviteCardData,
+} from "../../lib/share/inviteCard";
+import {
+  canShareImage,
+  copyImage,
+  download,
+} from "../../lib/share/whatsappReceipt";
 import { QR, Spinner, useToast } from "../../components/kit";
 import { I } from "../../components/icons";
 import { useT } from "../../lib/i18n";
@@ -24,7 +33,15 @@ export function inviteMessage(d: InviteCardData) {
  * With `pin` (only known right after the invite is made) the on-screen code also fills in the PIN, for handing the
  * invite over in person; the card that leaves the device never carries the PIN.
  */
-export function InviteQrPanel({ invite, pin, phone }: { invite: InviteCardData; pin?: string; phone?: string }) {
+export function InviteQrPanel({
+  invite,
+  pin,
+  phone,
+}: {
+  invite: InviteCardData;
+  pin?: string;
+  phone?: string;
+}) {
   const t = useT();
   const toast = useToast();
   const [busy, setBusy] = useState<"" | "send" | "save" | "print">("");
@@ -56,7 +73,10 @@ export function InviteQrPanel({ invite, pin, phone }: { invite: InviteCardData; 
             // Drawing took longer than the browser's tap window; the card is cached, so the next tap shares at once.
             toast("Invite card ready", "chat", {
               label: "Send",
-              run: () => void navigator.share({ files: [f], text }).catch(() => undefined),
+              run: () =>
+                void navigator
+                  .share({ files: [f], text })
+                  .catch(() => undefined),
             });
             return;
           }
@@ -68,7 +88,9 @@ export function InviteQrPanel({ invite, pin, phone }: { invite: InviteCardData; 
       if (tab) tab.opener = null;
       if (!copied) download(f);
       toast(
-        copied ? "Chat opened · invite card copied, paste it with Ctrl+V" : "Chat opened · attach the downloaded card",
+        copied
+          ? "Chat opened · invite card copied, paste it with Ctrl+V"
+          : "Chat opened · attach the downloaded card",
         "chat",
       );
     } catch {
@@ -124,7 +146,9 @@ export function InviteQrPanel({ invite, pin, phone }: { invite: InviteCardData; 
     img.src = printing;
   }, [printing]);
 
-  const scanUrl = pin ? inPersonUrl(invite.token, pin) : inviteUrl(invite.token);
+  const scanUrl = pin
+    ? inPersonUrl(invite.token, pin)
+    : inviteUrl(invite.token);
   return (
     <>
       <QR text={scanUrl} label={t("QR code to join pOS for {who}", { who })} />
@@ -134,11 +158,14 @@ export function InviteQrPanel({ invite, pin, phone }: { invite: InviteCardData; 
               "{who} can scan this with their phone camera to join; it fills in the PIN too, so show it in person and don't send a photo of it.",
               { who },
             )
-          : t("Scanning opens the invite. {who} still needs the PIN to join.", { who })}
+          : t("Scanning opens the invite. {who} still needs the PIN to join.", {
+              who,
+            })}
       </p>
       <div className="stack-8 mt12">
         <button className="btn whatsapp md" onClick={send} disabled={!!busy}>
-          {busy === "send" ? <Spinner /> : <I.chat />} {t("Send QR invite card on WhatsApp")}
+          {busy === "send" ? <Spinner /> : <I.chat />}{" "}
+          {t("Send QR invite card on WhatsApp")}
         </button>
         <div className="btn-row">
           <button className="btn gray md" onClick={save} disabled={!!busy}>
@@ -148,7 +175,9 @@ export function InviteQrPanel({ invite, pin, phone }: { invite: InviteCardData; 
             {busy === "print" ? <Spinner /> : <I.print />} {t("Print card")}
           </button>
         </div>
-        <p className="t-foot c2 center-text">{t("The card has the link and QR code but never the PIN.")}</p>
+        <p className="t-foot c2 center-text">
+          {t("The card has the link and QR code but never the PIN.")}
+        </p>
       </div>
       {printing &&
         createPortal(

@@ -31,24 +31,45 @@ const C = {
   orange: "#b25000",
 };
 
-const METHODS: Record<string, string> = { upi: "UPI", cash: "Cash", bank: "Bank transfer" };
+const METHODS: Record<string, string> = {
+  upi: "UPI",
+  cash: "Cash",
+  bank: "Bank transfer",
+};
 
 type Row = { label: string; value: string; bold?: boolean; color?: string };
 
 function rowsOf(m: ReceiptModel): Row[] {
   const multi = m.monthTo && m.monthTo !== m.month;
-  const span = multi ? `${monthLabel(m.month)} – ${monthLabel(m.monthTo!)}` : monthLabel(m.month, true);
+  const span = multi
+    ? `${monthLabel(m.month)} – ${monthLabel(m.monthTo!)}`
+    : monthLabel(m.month, true);
   const rows: Row[] = [
     { label: "Received from", value: m.tenantName, bold: true },
     { label: "Rent for", value: span },
-    { label: "Premises", value: [m.unitLabel, m.propertyName].filter(Boolean).join(", ") },
-    { label: "Paid on", value: `${dateLabel(m.paidOn, true)} · ${METHODS[m.method] ?? m.method}` },
+    {
+      label: "Premises",
+      value: [m.unitLabel, m.propertyName].filter(Boolean).join(", "),
+    },
+    {
+      label: "Paid on",
+      value: `${dateLabel(m.paidOn, true)} · ${METHODS[m.method] ?? m.method}`,
+    },
   ];
   if (m.utr) rows.push({ label: "Reference", value: m.utr });
   if (m.lines && m.lines.length > 1)
     for (const l of m.lines)
-      rows.push({ label: `  ${monthLabel(l.month, true)}`, value: rupees(l.applied), color: C.label });
-  if (!m.voided && m.balance > 0) rows.push({ label: "Still due", value: rupees(m.balance), color: C.orange });
+      rows.push({
+        label: `  ${monthLabel(l.month, true)}`,
+        value: rupees(l.applied),
+        color: C.label,
+      });
+  if (!m.voided && m.balance > 0)
+    rows.push({
+      label: "Still due",
+      value: rupees(m.balance),
+      color: C.orange,
+    });
   if (m.ownerName) rows.push({ label: "Landlord", value: m.ownerName });
   return rows;
 }
@@ -62,7 +83,14 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+function roundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);
@@ -76,12 +104,19 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 function fit(ctx: CanvasRenderingContext2D, text: string, max: number) {
   if (ctx.measureText(text).width <= max) return text;
   let t = text;
-  while (t.length > 1 && ctx.measureText(`${t}…`).width > max) t = t.slice(0, -1);
+  while (t.length > 1 && ctx.measureText(`${t}…`).width > max)
+    t = t.slice(0, -1);
   return `${t}…`;
 }
 
 /** Paper outline with a zig-zag ("torn") top and bottom edge. */
-function paperPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+function paperPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+) {
   const tooth = 9;
   const n = Math.round(w / (tooth * 2));
   const step = w / n;
@@ -99,7 +134,12 @@ function paperPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
-function divider(ctx: CanvasRenderingContext2D, x: number, y: number, w: number) {
+function divider(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+) {
   ctx.save();
   ctx.strokeStyle = C.faint;
   ctx.setLineDash([4, 4]);
@@ -118,7 +158,13 @@ function divider(ctx: CanvasRenderingContext2D, x: number, y: number, w: number)
   }
 }
 
-function drawQr(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number) {
+function drawQr(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  size: number,
+) {
   const q = qrcode(0, "M");
   q.addData(text);
   q.make();
@@ -126,14 +172,19 @@ function drawQr(ctx: CanvasRenderingContext2D, text: string, x: number, y: numbe
   const cell = size / n;
   ctx.fillStyle = C.ink;
   for (let r = 0; r < n; r++)
-    for (let c = 0; c < n; c++) if (q.isDark(r, c)) ctx.fillRect(x + c * cell, y + r * cell, cell + 0.3, cell + 0.3);
+    for (let c = 0; c < n; c++)
+      if (q.isDark(r, c))
+        ctx.fillRect(x + c * cell, y + r * cell, cell + 0.3, cell + 0.3);
 }
 
 /** The receipt as a PNG file, ready for the share sheet or a download. */
 export async function renderReceiptImage(m: ReceiptModel): Promise<File> {
   // The app font is loaded lazily by the browser; make sure the canvas gets it rather than a fallback.
   try {
-    await Promise.all([document.fonts.load(`700 20px ${FONT}`), document.fonts.load(`400 20px ${FONT}`)]);
+    await Promise.all([
+      document.fonts.load(`700 20px ${FONT}`),
+      document.fonts.load(`400 20px ${FONT}`),
+    ]);
   } catch {
     /* system font it is */
   }
@@ -262,7 +313,11 @@ export async function renderReceiptImage(m: ReceiptModel): Promise<File> {
     ctx.textAlign = "left";
     ctx.fillStyle = C.ink;
     ctx.font = `600 15px ${FONT}`;
-    ctx.fillText(m.voided ? "This receipt was voided" : "Genuine pOS receipt", left, y + 46);
+    ctx.fillText(
+      m.voided ? "This receipt was voided" : "Genuine pOS receipt",
+      left,
+      y + 46,
+    );
     ctx.fillStyle = C.label;
     ctx.font = `400 13.5px ${FONT}`;
     ctx.fillText("Scan the code to check it against", left, y + 70);
@@ -276,7 +331,11 @@ export async function renderReceiptImage(m: ReceiptModel): Promise<File> {
     if (host) {
       ctx.fillStyle = C.brand;
       ctx.font = `500 13px ${FONT}`;
-      ctx.fillText(fit(ctx, `${host}/verify`, right - left - qs - 20), left, y + 110);
+      ctx.fillText(
+        fit(ctx, `${host}/verify`, right - left - qs - 20),
+        left,
+        y + 110,
+      );
     }
   } else {
     ctx.textAlign = "center";
@@ -290,12 +349,21 @@ export async function renderReceiptImage(m: ReceiptModel): Promise<File> {
   ctx.fillStyle = C.label;
   ctx.font = `400 12px ${FONT}`;
   ctx.fillText(
-    fit(ctx, [m.propertyName, m.address].filter(Boolean).join(" · ") || "pOS rent receipt", W - PAD * 2),
+    fit(
+      ctx,
+      [m.propertyName, m.address].filter(Boolean).join(" · ") ||
+        "pOS rent receipt",
+      W - PAD * 2,
+    ),
     W / 2,
     H - 20,
   );
 
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, "image/png"),
+  );
   if (!blob) throw new Error("Couldn't draw the receipt image");
-  return new File([blob], `${m.number || "receipt"}.png`, { type: "image/png" });
+  return new File([blob], `${m.number || "receipt"}.png`, {
+    type: "image/png",
+  });
 }

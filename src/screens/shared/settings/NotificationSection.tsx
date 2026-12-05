@@ -1,7 +1,19 @@
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../../lib/api";
-import { disablePush, enablePush, needsInstallForPush, pushState, type PushState } from "../../../lib/push";
-import { Row, Section, Spinner, Toggle, useToast } from "../../../components/kit";
+import {
+  disablePush,
+  enablePush,
+  needsInstallForPush,
+  pushState,
+  type PushState,
+} from "../../../lib/push";
+import {
+  Row,
+  Section,
+  Spinner,
+  Toggle,
+  useToast,
+} from "../../../components/kit";
 import { useT } from "../../../lib/i18n";
 
 /** Web Push on this device, plus the way into the in-app inbox. */
@@ -25,10 +37,16 @@ export default function NotificationSection() {
       const s = on ? await enablePush() : await disablePush();
       setState(s);
       if (on && s === "on") toast("Notifications are on for this device");
-      else if (on && s === "denied") toast("Notifications are blocked in this browser's settings.", "alert");
+      else if (on && s === "denied")
+        toast("Notifications are blocked in this browser's settings.", "alert");
       else if (!on) toast("Notifications are off for this device");
     } catch (e) {
-      toast(e instanceof ApiError || e instanceof Error ? e.message : "Couldn't change notifications.", "alert");
+      toast(
+        e instanceof ApiError || e instanceof Error
+          ? e.message
+          : "Couldn't change notifications.",
+        "alert",
+      );
     } finally {
       setBusy("");
     }
@@ -37,12 +55,19 @@ export default function NotificationSection() {
   async function test() {
     setBusy("test");
     try {
-      const r = await api<{ devices: number; sent: number }>("/api/push/test", { method: "POST" });
+      const r = await api<{ devices: number; sent: number }>("/api/push/test", {
+        method: "POST",
+      });
       toast(
-        r.sent ? "Test sent. It should arrive in a moment." : "Added to your inbox. Push isn't on for any device yet.",
+        r.sent
+          ? "Test sent. It should arrive in a moment."
+          : "Added to your inbox. Push isn't on for any device yet.",
       );
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : "Couldn't send a test.", "alert");
+      toast(
+        e instanceof ApiError ? e.message : "Couldn't send a test.",
+        "alert",
+      );
     } finally {
       setBusy("");
     }
@@ -60,7 +85,13 @@ export default function NotificationSection() {
   return (
     <Section title="Notifications" footer={footer}>
       <div className="list icons">
-        <Row icon="inbox" iconBg="var(--accent)" title="Inbox" chevron to="/notifications" />
+        <Row
+          icon="inbox"
+          iconBg="var(--accent)"
+          title="Inbox"
+          chevron
+          to="/notifications"
+        />
       </div>
       <div className="list mt12">
         {state === null ? (
@@ -87,7 +118,9 @@ export default function NotificationSection() {
                       : t("Off")
             }
             checked={state === "on"}
-            disabled={busy === "toggle" || state === "unsupported" || state === "denied"}
+            disabled={
+              busy === "toggle" || state === "unsupported" || state === "denied"
+            }
             onChange={(v) => {
               if (busy || state === "unsupported" || state === "denied") return;
               void toggle(v);
@@ -95,13 +128,20 @@ export default function NotificationSection() {
           />
         )}
         {state === "on" && (
-          <button type="button" className="row" onClick={test} disabled={!!busy}>
+          <button
+            type="button"
+            className="row"
+            onClick={test}
+            disabled={!!busy}
+          >
             <span className="grow">
               <span className="title" style={{ color: "var(--accent-press)" }}>
                 {t("Send a test notification")}
               </span>
             </span>
-            <span className="end">{busy === "test" && <Spinner size={18} />}</span>
+            <span className="end">
+              {busy === "test" && <Spinner size={18} />}
+            </span>
           </button>
         )}
       </div>

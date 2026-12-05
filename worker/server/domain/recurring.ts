@@ -18,7 +18,9 @@ import { notify } from "./notifications.ts";
 type RecurringRow = typeof recurringExpenses.$inferSelect;
 
 /** The first date each rule logged an expense for (its anchor day), or nothing for a rule that never ran. */
-export async function firstLogged(ids: number[]): Promise<Map<number, { first: string; last: string; count: number }>> {
+export async function firstLogged(
+  ids: number[],
+): Promise<Map<number, { first: string; last: string; count: number }>> {
   const out = new Map<number, { first: string; last: string; count: number }>();
   if (!ids.length) return out;
   const rows = await db
@@ -31,7 +33,9 @@ export async function firstLogged(ids: number[]): Promise<Map<number, { first: s
     .from(expenses)
     .where(inArray(expenses.recurringId, ids))
     .groupBy(expenses.recurringId);
-  for (const r of rows) if (r.id != null) out.set(r.id, { first: r.first, last: r.last, count: Number(r.count) });
+  for (const r of rows)
+    if (r.id != null)
+      out.set(r.id, { first: r.first, last: r.last, count: Number(r.count) });
   return out;
 }
 
@@ -45,8 +49,17 @@ const asFrequency = (f: string): Frequency =>
  * Logs every due period of one rule and moves `next_date` on, in one atomic batch. The update is guarded by the
  * `next_date` it started from, so a second run at the same moment changes nothing (and its inserts are no-ops).
  */
-async function runRule(rule: RecurringRow, today: string, first?: string): Promise<number> {
-  const { dates, next } = duePeriods(rule.nextDate, asFrequency(rule.frequency), today, anchorDay(rule, first));
+async function runRule(
+  rule: RecurringRow,
+  today: string,
+  first?: string,
+): Promise<number> {
+  const { dates, next } = duePeriods(
+    rule.nextDate,
+    asFrequency(rule.frequency),
+    today,
+    anchorDay(rule, first),
+  );
   if (!dates.length) return 0;
   const values = dates.map((date) => ({
     propertyId: rule.propertyId,
@@ -60,11 +73,20 @@ async function runRule(rule: RecurringRow, today: string, first?: string): Promi
     period: date.slice(0, 7),
   }));
   const [inserted] = await db.batch([
-    db.insert(expenses).values(values).onConflictDoNothing().returning({ id: expenses.id }),
+    db
+      .insert(expenses)
+      .values(values)
+      .onConflictDoNothing()
+      .returning({ id: expenses.id }),
     db
       .update(recurringExpenses)
       .set({ nextDate: next })
-      .where(and(eq(recurringExpenses.id, rule.id), eq(recurringExpenses.nextDate, rule.nextDate))),
+      .where(
+        and(
+          eq(recurringExpenses.id, rule.id),
+          eq(recurringExpenses.nextDate, rule.nextDate),
+        ),
+      ),
   ]);
   return inserted.length;
 }
@@ -74,7 +96,11 @@ async function runRule(rule: RecurringRow, today: string, first?: string): Promi
  * period. Returns the number of rows created. `onlyId` limits the run to one rule (used after saving it, so a rule
  * whose first date is today or already past shows its expense straight away).
  */
-export async function generateRecurringExpenses(ownerId: string, today = todayIST(), onlyId?: number): Promise<number> {
+export async function generateRecurringExpenses(
+  ownerId: string,
+  today = todayIST(),
+  onlyId?: number,
+): Promise<number> {
   const f = await flow(ownerId, "recurring_expenses");
   if (!f.enabled) return 0;
   const where = and(

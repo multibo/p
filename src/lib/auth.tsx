@@ -1,6 +1,22 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { api, ApiError, clearCache, restoreSnapshot } from "./api";
-import { browserStore, clearLaunch, hasAuthParams, keepStorage, readMe, writeMe } from "./sync/launch";
+import {
+  browserStore,
+  clearLaunch,
+  hasAuthParams,
+  keepStorage,
+  readMe,
+  writeMe,
+} from "./sync/launch";
 import { isStandalone } from "./ui/install";
 import { setLocale } from "./i18n";
 import { startOutbox, stopOutbox } from "./sync/outbox";
@@ -21,7 +37,8 @@ interface Me {
   } | null;
   ownerName?: string;
 }
-type Status = "loading" | "signedOut" | "setup" | "ready" | "error" | "signOutPending";
+type Status =
+  "loading" | "signedOut" | "setup" | "ready" | "error" | "signOutPending";
 interface AuthState {
   status: Status;
   me: Me | null;
@@ -50,7 +67,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    * Reset links always take the normal path.
    */
   const [boot] = useState(() => {
-    if (browserStore.getItem(SIGN_OUT_KEY) || hasAuthParams(window.location.hash, window.location.search)) return null;
+    if (
+      browserStore.getItem(SIGN_OUT_KEY) ||
+      hasAuthParams(window.location.hash, window.location.search)
+    )
+      return null;
     const remembered = readMe<Me>(browserStore);
     if (!remembered?.profile) return null;
     restoreSnapshot(remembered.user.id);
@@ -78,8 +99,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (signOutRequest.current) return signOutRequest.current;
     signOutRequest.current = (async () => {
       try {
-        await import("./push").then((m) => m.disablePush()).catch(() => undefined);
-        const result = await api<{ ok: boolean }>("/api/auth/signout", { method: "POST" });
+        await import("./push")
+          .then((m) => m.disablePush())
+          .catch(() => undefined);
+        const result = await api<{ ok: boolean }>("/api/auth/signout", {
+          method: "POST",
+        });
         if (result?.ok !== true) throw new Error("Sign-out was not confirmed.");
         browserStore.removeItem(SIGN_OUT_KEY);
         pending.current = false;
@@ -122,7 +147,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         put(null);
         setStatus("signedOut");
       } else if (!meRef.current) {
-        setError(e instanceof Error ? e.message : "Couldn't load your account.");
+        setError(
+          e instanceof Error ? e.message : "Couldn't load your account.",
+        );
         setStatus("error");
       }
       // Otherwise we're offline or the server hiccuped: keep showing what the last session left; the next
@@ -185,7 +212,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [finishSignOut, put]);
 
   const value = useMemo(
-    () => ({ status, me, error, notice, recovery, refresh, signOut, signedIn, clearRecovery: () => setRecovery("") }),
+    () => ({
+      status,
+      me,
+      error,
+      notice,
+      recovery,
+      refresh,
+      signOut,
+      signedIn,
+      clearRecovery: () => setRecovery(""),
+    }),
     [status, me, error, notice, recovery, refresh, signOut, signedIn],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

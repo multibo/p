@@ -1,0 +1,7 @@
+# Supabase CLI settings for pOS. Only needed if you use the CLI (`supabase link`, `supabase db push`); the app itself
+# reads DATABASE_URL and `npm run db:migrate` applies the same files in supabase/migrations/.
+project_id = "pos"
+
+[db]
+# Postgres major version used by `supabase start` (local stack). Match your hosted project.
+major_version = 17

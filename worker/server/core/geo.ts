@@ -3,14 +3,15 @@
  * (`x-vercel-ip-city`, `x-vercel-ip-country-region`, `x-vercel-ip-country`). It comes from the IP address, so it's only a hint for spotting an
  * unfamiliar device ("Pune, India"), never proof of where someone is. Pure: no bindings, no database.
  */
-export interface CfGeo {
+export interface RequestGeo {
   city?: unknown;
   region?: unknown;
   country?: unknown;
 }
 
 const MAX = 80;
-const part = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 40) : "");
+const part = (v: unknown) =>
+  typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 40) : "";
 
 let countries: Intl.DisplayNames | null | undefined;
 function countryName(code: string): string {
@@ -26,7 +27,7 @@ function countryName(code: string): string {
 }
 
 /** "Pune, India"; "Maharashtra, India" without a city; "India" with only a country; "" when nothing is known. */
-export function locationLabel(cf: CfGeo | null | undefined): string {
+export function locationLabel(cf: RequestGeo | null | undefined): string {
   if (!cf) return "";
   const country = countryName(part(cf.country).toUpperCase());
   const place = part(cf.city) || part(cf.region);

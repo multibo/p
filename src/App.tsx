@@ -10,15 +10,29 @@ import {
   type LazyExoticComponent,
   type ReactNode,
 } from "react";
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
+import {
+  BrowserRouter,
+  Link,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router";
 import { AuthProvider, useAuth } from "./lib/auth";
-import { prefetch, useApi } from "./lib/api";
+import { clearCache, prefetch, useApi } from "./lib/api";
 import { tr, useT } from "./lib/i18n";
 import { onOutboxSent, useOutbox } from "./lib/sync/outbox";
 import { readPendingInvite } from "./lib/invite";
 import { features } from "./lib/features";
 import type { Dashboard } from "./lib/types";
-import { SkeletonPage, TabBar, ToastProvider, useToast, type Tab } from "./components/kit";
+import {
+  SkeletonPage,
+  TabBar,
+  ToastProvider,
+  useToast,
+  type Tab,
+} from "./components/kit";
 import { I } from "./components/icons";
 import { QuickSearch } from "./components/QuickSearch";
 import { Tour } from "./components/Tour";
@@ -42,6 +56,7 @@ const ResetPassword = L(() => import("./screens/auth/ResetPassword"));
 
 const OwnerHome = L(() => import("./screens/owner/Home"));
 const Rent = L(() => import("./screens/owner/Rent"));
+const RentCalendar = L(() => import("./screens/owner/RentCalendar"));
 const Round = L(() => import("./screens/owner/Round"));
 const Tenants = L(() => import("./screens/owner/Tenants"));
 const TenantDetail = L(() => import("./screens/owner/TenantDetail"));
@@ -73,28 +88,41 @@ const ScanUnit = L(() => import("./screens/shared/ScanUnit"));
 const VerifyReceipt = L(() => import("./screens/public/VerifyReceipt"));
 const Legal = lazy(() => import("./screens/public/Legal"));
 const WhatsNew = lazy(() => import("./screens/public/WhatsNew"));
-const Cards = lazy(() => import("./screens/public/Cards"));
 const Units = L(() => import("./screens/staff/Units"));
 const ScanPayment = L(() => import("./screens/owner/ScanPayment"));
 
 /* Advanced tools: the real screen when its flag is on, otherwise the locked "Coming soon" preview. */
 const Receipts = L(() =>
-  features.receipts ? import("./screens/tools/Documents") : import("./screens/tools/locked/Receipts"),
+  features.receipts
+    ? import("./screens/tools/Documents")
+    : import("./screens/tools/locked/Receipts"),
 );
 const Meters = L(() =>
-  features.meterReadings ? import("./screens/tools/Meters") : import("./screens/tools/locked/Meters"),
+  features.meterReadings
+    ? import("./screens/tools/Meters")
+    : import("./screens/tools/locked/Meters"),
 );
 const Automations = L(() =>
-  features.automations ? import("./screens/tools/Automations") : import("./screens/tools/locked/Automations"),
+  features.automations
+    ? import("./screens/tools/Automations")
+    : import("./screens/tools/locked/Automations"),
 );
 const Reports = L(() =>
-  features.reports ? import("./screens/tools/Reports") : import("./screens/tools/locked/Reports"),
+  features.reports
+    ? import("./screens/tools/Reports")
+    : import("./screens/tools/locked/Reports"),
 );
 
 function Splash() {
   return (
     <div className="splash" role="status" aria-busy="true">
-      <img src="/icons/icon.svg" alt="" className="app-icon" width={76} height={76} />
+      <img
+        src="/icons/icon.svg"
+        alt=""
+        className="app-icon"
+        width={76}
+        height={76}
+      />
       <span className="vh">{tr("Loading pOS")}</span>
     </div>
   );
@@ -132,7 +160,10 @@ function RouteAnnouncer() {
       first.current = false;
       return;
     }
-    const timer = setTimeout(() => setText(document.title.replace(/ · pOS$/, "")), 400);
+    const timer = setTimeout(
+      () => setText(document.title.replace(/ · pOS$/, "")),
+      400,
+    );
     return () => clearTimeout(timer);
   }, [pathname]);
   return (
@@ -147,7 +178,12 @@ function SkipLink() {
   const t = useT();
   const { pathname } = useLocation();
   // The public receipt check and the legal pages bring their own.
-  if (pathname.startsWith("/verify") || pathname === "/privacy" || pathname === "/terms") return null;
+  if (
+    pathname.startsWith("/verify") ||
+    pathname === "/privacy" ||
+    pathname === "/terms"
+  )
+    return null;
   return (
     <a
       className="skip-link"
@@ -171,10 +207,14 @@ function UpdatedToast() {
   const nav = useNavigate();
   useEffect(() => {
     if (takeUpdatedFlag())
-      toast(tr("pOS was updated to {v}", { v: `v${__APP_VERSION__}` }), "check", {
-        label: tr("What's new"),
-        run: () => nav("/whats-new"),
-      });
+      toast(
+        tr("pOS was updated to {v}", { v: `v${__APP_VERSION__}` }),
+        "check",
+        {
+          label: tr("What's new"),
+          run: () => nav("/whats-new"),
+        },
+      );
   }, [toast, nav]);
   return null;
 }
@@ -184,7 +224,12 @@ function OutboxSentToast() {
   const toast = useToast();
   useEffect(() => {
     const off = onOutboxSent((n) =>
-      toast(n === 1 ? tr("Your saved entry was sent") : tr("{n} saved entries were sent", { n }), "cloudUp"),
+      toast(
+        n === 1
+          ? tr("Your saved entry was sent")
+          : tr("{n} saved entries were sent", { n }),
+        "cloudUp",
+      ),
     );
     return () => {
       off();
@@ -216,7 +261,9 @@ function FullError({
     <main className="full-error">
       <InfoCard
         art={offline ? "offline" : art}
-        eyebrow={offline ? "Connection" : art === "security" ? "Security" : "pOS"}
+        eyebrow={
+          offline ? "Connection" : art === "security" ? "Security" : "pOS"
+        }
         title={offline ? "You're offline" : (title ?? "pOS couldn't start")}
         text={
           offline && showOfflineHint
@@ -238,7 +285,10 @@ function FullError({
 }
 
 /** Catches render errors and failed lazy-loaded screens (an old tab after a new deploy) instead of showing a blank page. */
-class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+class ErrorBoundary extends Component<
+  { children: ReactNode },
+  { failed: boolean }
+> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
@@ -252,7 +302,18 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
       <FullError
         title="Something went wrong"
         message="pOS hit an unexpected problem. Reloading usually fixes it."
-        retry={() => window.location.reload()}
+        retry={async () => {
+          clearCache();
+          if ("serviceWorker" in navigator) {
+            await navigator.serviceWorker
+              .getRegistrations()
+              .then((regs) =>
+                Promise.all(regs.map((r) => r.update().catch(() => undefined))),
+              )
+              .catch(() => undefined);
+          }
+          window.location.reload();
+        }}
         art="warning"
       />
     );
@@ -265,16 +326,26 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean
  * screen early when a finger lands on (or a mouse moves over) its tab, together with the API data it shows first, so
  * by the time the finger lifts the next screen usually has both its code and its numbers.
  */
-function usePrefetchTabs(screens: Record<string, Screen>, data: Record<string, string[]> = {}) {
+function usePrefetchTabs(
+  screens: Record<string, Screen>,
+  data: Record<string, string[]> = {},
+) {
   useEffect(() => {
-    const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    const c = (
+      navigator as Navigator & {
+        connection?: { saveData?: boolean; effectiveType?: string };
+      }
+    ).connection;
     if (c?.saveData || /2g/.test(c?.effectiveType ?? "")) return;
     const idle = (cb: () => void) =>
-      "requestIdleCallback" in window ? requestIdleCallback(cb, { timeout: 4000 }) : setTimeout(cb, 1200);
+      "requestIdleCallback" in window
+        ? requestIdleCallback(cb, { timeout: 4000 })
+        : setTimeout(cb, 1200);
     const timer = setTimeout(
       () =>
         idle(() => {
-          for (const s of Object.values(screens)) void s.preload().catch(() => undefined);
+          for (const s of Object.values(screens))
+            void s.preload().catch(() => undefined);
         }),
       2500,
     );
@@ -333,9 +404,14 @@ const STAFF_SCREENS: Record<string, Screen> = {
 function ownerTabs(d?: Dashboard): Tab[] {
   return [
     { to: "/", label: "Home", icon: "home", end: true },
-    { to: "/rent", label: "Rent", icon: "rupee", badge: d?.awaiting.length },
+    { to: "/rent", label: "Rent", icon: "rupee", badge: d?.awaiting?.length },
     { to: "/tenants", label: "Tenants", icon: "people" },
-    { to: "/requests", label: "Requests", icon: "wrench", badge: d?.openRequestCount },
+    {
+      to: "/requests",
+      label: "Requests",
+      icon: "wrench",
+      badge: d?.openRequestCount,
+    },
     { to: "/more", label: "More", icon: "more" },
   ];
 }
@@ -349,7 +425,9 @@ const STAFF_TABS: Tab[] = [
   { to: "/", label: "Today", icon: "home", end: true },
   { to: "/requests", label: "Requests", icon: "wrench" },
   { to: "/units", label: "Units", icon: "building" },
-  ...(features.meterReadings ? [{ to: "/meters", label: "Meters", icon: "gauge" } as Tab] : []),
+  ...(features.meterReadings
+    ? [{ to: "/meters", label: "Meters", icon: "gauge" } as Tab]
+    : []),
   { to: "/expenses", label: "Expenses", icon: "wallet" },
 ];
 
@@ -358,7 +436,9 @@ function useShowTabs() {
   const { pathname } = useLocation();
   return (
     !/^\/(requests|tenants)\/\d+/.test(pathname) &&
-    !/^\/(join|settings|notifications|outbox|u|verify|lease|statements|scan|collect)(\/|$)/.test(pathname) &&
+    !/^\/(join|settings|notifications|outbox|u|verify|lease|statements|scan|collect)(\/|$)/.test(
+      pathname,
+    ) &&
     !/^\/more\/(recurring|backup|statements|qr)/.test(pathname)
   );
 }
@@ -400,6 +480,7 @@ function OwnerApp() {
         <Routes>
           <Route path="/" element={<OwnerHome />} />
           <Route path="/rent" element={<Rent />} />
+          <Route path="/rent/calendar" element={<RentCalendar />} />
           <Route path="/scan" element={<ScanPayment />} />
           <Route path="/collect" element={<Round />} />
           <Route path="/tenants" element={<Tenants />} />
@@ -482,7 +563,9 @@ function StaffApp() {
           <Route path="/requests/:id" element={<RequestDetail />} />
           <Route path="/units" element={<Units />} />
           <Route path="/tenants/:id" element={<TenantDetail />} />
-          {features.meterReadings && <Route path="/meters" element={<Meters />} />}
+          {features.meterReadings && (
+            <Route path="/meters" element={<Meters />} />
+          )}
           <Route path="/expenses" element={<Expenses />} />
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/outbox" element={<Outbox />} />
@@ -512,9 +595,13 @@ function Gate() {
         <Legal kind={pathname === "/privacy" ? "privacy" : "terms"} />
       </Suspense>
     );
-  // App updates and the card gallery are public too: they need no account data.
-  if (pathname === "/whats-new" || pathname === "/cards")
-    return <Suspense fallback={<Splash />}>{pathname === "/cards" ? <Cards /> : <WhatsNew />}</Suspense>;
+  // App updates are public too: they need no account data.
+  if (pathname === "/whats-new")
+    return (
+      <Suspense fallback={<Splash />}>
+        <WhatsNew />
+      </Suspense>
+    );
   if (status === "loading") return <Splash />;
   if (status === "signOutPending")
     return (
@@ -547,7 +634,10 @@ function Gate() {
           <Route path="/verify" element={<VerifyReceipt />} />
           <Route path="/verify/:code" element={<VerifyReceipt />} />
           <Route path="/u/:code" element={<ScanUnit />} />
-          <Route path="*" element={status === "signedOut" ? <Welcome /> : <Onboarding />} />
+          <Route
+            path="*"
+            element={status === "signedOut" ? <Welcome /> : <Onboarding />}
+          />
         </Routes>
       </Suspense>
     );

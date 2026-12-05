@@ -1,185 +1,117 @@
-# Deploy pOS to Vercel and Supabase
+# Deploying pOS 1.0.0 on Vercel with Supabase
 
-This project is deployed on **Vercel** with **Supabase Postgres**. The Vercel build creates one
-Node.js API function and a static PWA; it does not require D1, Cloudflare, or another database.
+pOS runs as one Vercel project: the React app is served from Vercel's CDN and a single Node.js function
+(`worker/vercel.ts`) answers the API, link previews and the daily cron. All data, including attached photos, lives in a
+Supabase Postgres database. Nothing else is needed.
 
-## 1. Supabase setup
+## 1. Create the Supabase project
 
-1. Create or select a Supabase project.
-2. In Supabase, open **Project Settings -> Database -> Connection string**.
-3. Copy the **pooling / Supavisor** URI using transaction mode, port `6543`, for
-   `DATABASE_URL`.
-4. Optionally copy the direct URI, port `5432`, for `DATABASE_URL_UNPOOLED`.
-5. Do not expose either database URI in the client or commit it to Git.
+1. Create a project at [supabase.com](https://supabase.com). Pick the region nearest your users (for India:
+   `ap-south-1`, Mumbai).
+2. Open **Project Settings → Database → Connection string** and copy two URIs:
+   - **Transaction pooler** (port `6543`): this is `DATABASE_URL`, used by the app on Vercel.
+   - **Session pooler** or **Direct connection** (port `5432`): this is `DATABASE_URL_UNPOOLED`, used by migrations,
+     backups and other scripts.
+3. pOS does not use Supabase's Data API (REST/GraphQL), Auth or Storage. Every table has row level security on with
+   no policies, and the `anon` / `authenticated` roles have no grants, so the anon key exposes nothing. You can also
+   turn the Data API off under **Project Settings → Data API**.
 
-Apply the SQL migrations from the repository:
+## 2. Apply the migrations
 
 ```bash
-cp .env.example .env.local
-# Set DATABASE_URL and, when available, DATABASE_URL_UNPOOLED in .env.local
+cp .env.example .env.local     # then fill in DATABASE_URL and DATABASE_URL_UNPOOLED
 npm ci
-npm run db:migrate
-npm run db:status
-npm run backup
+npm run db:migrate             # applies supabase/migrations/*.sql once each
+npm run db:status              # lists every migration and whether it is applied
 ```
 
-The migration command applies every SQL file in `supabase/migrations/` that has not already
-been recorded. `supabase db push` is also valid if the Supabase CLI is used. Run migrations
-before deploying a schema-dependent build.
+`supabase db push` (Supabase CLI, after `supabase link --project-ref <ref>`; `supabase/config.toml` is already in
+the repo) applies the same files; the two methods agree on what is already applied.
 
-## 2. Vercel project setup
+## 3. Create the Vercel project
 
-1. Import `multibo/p` in Vercel.
-2. Keep these project settings:
+1. Import the Git repository in Vercel. `vercel.json` already sets the install command (`npm ci`) and the build
+   command (`npm run build:vercel`). Leave the framework preset on **Other**.
+2. Add the environment variables (**Project Settings → Environment Variables**) for Production (and Preview if you
+   use preview deployments with a separate database):
 
-   - Framework preset: **Other**
-   - Root directory: repository root
-   - Install command: `npm ci`
-   - Build command: `npm run build:vercel`
+   | Name | Required | Notes |
+   | --- | --- | --- |
+   | `DATABASE_URL` | yes | Supabase transaction pooler URI (port 6543) |
+   | `CRON_SECRET` | yes | `openssl rand -hex 32`; Vercel Cron sends it to `/api/cron/daily` |
+   | `APP_URL` | recommended | e.g. `https://pos.example.com`, used in invite, receipt and reset links |
+   | `FUNCTION_REGION` | recommended | Vercel region next to the database, e.g. `bom1` for Mumbai |
+   | `RESEND_API_KEY`, `EMAIL_FROM` | optional | "Forgot password?" emails |
+   | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | optional | push keys (generated automatically if unset) |
+   | `AI_GATEWAY_API_KEY` | optional | only outside Vercel; on Vercel the AI Gateway uses the deployment's OIDC token |
+   | `VITE_CONTACT_EMAIL` | optional | contact address on /privacy and /terms |
 
-3. Set **Node.js 22.x** or the version in `.nvmrc` for project builds. The API runtime is
-   generated as Node.js 24 by `scripts/vercel-output.mjs`.
-4. Deployments can use Preview and Production environments separately. Production is the
-   environment used for the production domain.
+   The **Supabase integration** from the Vercel Marketplace works too: it sets `POSTGRES_URL` and
+   `POSTGRES_URL_NON_POOLING`, which pOS reads when `DATABASE_URL` is not set.
+3. Deploy. The build writes `.vercel/output` (Vercel Build Output API v3, `scripts/vercel-output.mjs`): static files,
+   the API function with the region and maximum duration you set, the routes and the daily cron at 00:30 UTC
+   (06:00 IST).
 
-The repository already contains `vercel.json` and `scripts/vercel-output.mjs`. The build
-script outputs:
-
-- static PWA files in Vercel's CDN
-- one Hono API function at `/api/*`
-- link-preview responses for `/`, `/join/*`, `/verify/*`, and `/u/*`
-- a daily cron at `00:30 UTC` (`06:00 IST`)
-
-## 3. Required environment variables
-
-Set these in **Vercel -> Project -> Settings -> Environment Variables**:
-
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `DATABASE_URL` | Yes | Supabase pooled Postgres URI, transaction mode, port `6543` |
-| `DATABASE_URL_UNPOOLED` | Recommended | Direct Supabase URI, port `5432`, for migrations and backups |
-| `APP_URL` | Yes | Public HTTPS origin, for example `https://app.example.com` |
-| `CRON_SECRET` | Yes | Random secret used to authorize `/api/cron/daily` |
-
-Generate `CRON_SECRET` with:
+## 4. Check the deployment
 
 ```bash
-openssl rand -hex 32
+vercel env pull .env.local     # production settings, to check them locally
+npm run doctor                 # settings, database reachability, pending migrations
+npm run smoke -- https://your-app.vercel.app
 ```
 
-Set `APP_URL` separately for Preview deployments if previews need correct absolute preview
-URLs. Vercel will use the request origin when `APP_URL` is omitted, but an explicit production
-origin is strongly recommended.
+The smoke test is read-only: health (it prints the version the deployment runs, `1.0.0`), the app shell and its
+security headers, link previews, the manifest, the service worker cache rules and the CSRF guard. You can also open
+`https://your-app/api/health` directly: `{"ok":true,"db":true,"version":"1.0.0"}`.
 
-For each variable, select at least the **Production** environment. Add **Preview** where
-appropriate.
+## Notes
 
-## 4. Optional environment variables
+- **AI features.** On Vercel, the photo readers (payment screenshots, meters, bills) and the assistant use the
+  Vercel AI Gateway with no key to manage. Turn them off with `AI=off`. With no AI configured, people type the
+  details in and the assistant uses its built-in templates.
+- **Daily cycle.** Vercel Cron calls `GET /api/cron/daily`. Workspaces run three at a time (`DAILY_CONCURRENCY`).
+  With many workspaces, raise `FUNCTION_MAX_DURATION` (up to 300 seconds on Hobby with Fluid compute). Re-run one
+  workspace by hand:
+  `curl -H "Authorization: Bearer $CRON_SECRET" "https://your-app/api/cron/daily?owner=<id>"`.
+- **Backups.** `npm run backup` writes the whole database to `backups/` (sign-in data included, so store it
+  encrypted). Owners can also download their own workspace in the app (More → Backup & restore).
+- **Locked-out owner without email set up:** `npm run reset-link -- owner@example.com` prints a one-time reset link.
+- **Custom domain.** Add it in Vercel, then set `APP_URL` to it and redeploy, so share links and link-preview images
+  use the domain.
 
-| Variable | Purpose |
-| --- | --- |
-| `SIGNING_SECRET` | Signs photo URLs. Generated and stored in the database when omitted |
-| `DATABASE_POOL_MAX` | Maximum postgres.js pool size for a function instance; default `5` |
-| `SUPABASE_URL` | Optional Supabase project URL |
-| `SUPABASE_PUBLISHABLE_KEY` | Optional browser-safe Supabase publishable key |
-| `SUPABASE_SECRET_KEY` | Optional server-only Supabase secret key; never expose this in the browser or Git |
-| `SUPABASE_JWKS_URL` | Optional Supabase JWKS endpoint for validating Supabase-issued tokens |
-| `RESEND_API_KEY` | Resend API key for password-reset email |
-| `EMAIL_FROM` | Verified sender such as `pOS <rent@example.com>` |
-| `SIGNUPS` | Set to `closed` to require an invite for account creation |
-| `VAPID_PUBLIC_KEY` | Web-push public key |
-| `VAPID_PRIVATE_KEY` | Web-push private key |
-| `AI_GATEWAY_API_KEY` | AI Gateway key if not using Vercel OIDC |
-| `AI_MODEL` | Default text model |
-| `AI_TIMEOUT_MS` | AI request timeout |
-| `ASSISTANT_AI` | Set `off` to disable assistant AI |
-| `ASSISTANT_AI_MODEL` | Assistant model |
-| `PROOF_AI`, `BILL_AI`, `METER_AI` | Set `off` to disable individual AI features |
-| `PROOF_AI_MODEL`, `BILL_AI_MODEL`, `METER_AI_MODEL` | Feature-specific models |
-| `FUNCTION_REGION` | Build-time Vercel region, for example `bom1` |
-| `FUNCTION_MAX_DURATION` | API function maximum seconds; default `60` |
-| `CRON_SCHEDULE` | Build-time cron schedule in UTC; default `30 0 * * *` |
+## Production checklist
 
-When deploying on Vercel, AI Gateway requests can authenticate with the deployment OIDC token;
-`AI_GATEWAY_API_KEY` is optional in that mode.
+Supabase
 
-## 5. Custom domain and DNS
+- [ ] Project in the region nearest your users, on a plan with daily backups (Pro adds point-in-time recovery).
+- [ ] `npm run db:status` shows every migration applied.
+- [ ] **Project Settings → Data API** turned off, or left on knowing the anon key can read nothing (RLS on, no grants).
+- [ ] **Database → Settings → SSL enforcement** on (pOS always connects with TLS).
+- [ ] Optional: **Network restrictions** limited to what needs direct access. Vercel functions don't have fixed IPs
+      unless you use Vercel Secure Compute, so leave the pooler reachable for them.
+- [ ] The database password is long and random, and only stored in Vercel and your password manager.
 
-1. Add the custom domain in **Vercel -> Project -> Settings -> Domains**.
-2. Follow Vercel's DNS instructions.
-3. Set `APP_URL` to the final HTTPS canonical origin.
-4. Redeploy after changing `APP_URL`, because preview tags and links consume it at runtime.
-5. Verify HTTPS and redirect behavior from the final domain.
+Vercel
 
-## 6. Pre-deploy verification
+- [ ] Production variables set: `DATABASE_URL` (port 6543), `CRON_SECRET` (32+ random bytes), `APP_URL` (your
+      domain), `FUNCTION_REGION` (next to the database). Run `vercel env pull .env.local && npm run doctor`.
+- [ ] Preview deployments use a separate database (a second Supabase project or a branch), or none, never production.
+- [ ] Custom domain added, `APP_URL` set to it, redeployed.
+- [ ] **Cron Jobs** shows `/api/cron/daily`. After the first night, its log shows a 200.
+- [ ] `SIGNUPS=closed` if only you (and the people you invite) should use this deployment.
+- [ ] Optional: `RESEND_API_KEY` and `EMAIL_FROM` (with the sending domain verified in Resend) for password-reset
+      emails; `VITE_CONTACT_EMAIL` for the privacy and terms pages.
 
-Run locally:
+After every deploy
 
-```bash
-npm run deploy:check
-```
+- [ ] `npm run smoke -- https://your-domain` passes and reports the expected version.
+- [ ] An uptime monitor watches `https://your-domain/api/health` (it answers 503 when Postgres is unreachable).
 
-This runs:
+## Updating and rolling back
 
-- TypeScript validation
-- Prettier validation
-- 236 or more unit/API tests
-- Vite production build
-- Vercel Build Output generation
-
-Before approving a production deployment, confirm:
-
-- `npm run db:status` shows no pending migrations.
-- `npm run smoke -- https://<production-domain>` passes against the deployed app.
-- Signup, sign-in, invite, payment, and receipt flows work.
-- The domain and `APP_URL` are identical.
-- Supabase RLS and migration checks are applied.
-
-The read-only smoke command is safe for production. A write smoke test may create a throwaway
-user and is therefore only for local or staging:
-
-```bash
-npm run smoke -- http://localhost:8787 --write
-```
-
-## 7. Deploy
-
-From a linked Vercel project:
-
-```bash
-npm run deploy:check
-vercel deploy --prod
-```
-
-Or push to `main`; Vercel Git integration will build the commit if the project is connected.
-GitHub Actions also verifies every push and pull request.
-
-After deployment:
-
-```bash
-npm run smoke -- https://<production-domain>
-```
-
-Then inspect Vercel Runtime Logs and verify the `CRON_SECRET`-protected daily cron.
-
-## 8. Rollback
-
-1. Open **Vercel -> Deployments**.
-2. Select the last known-good deployment.
-3. Use **Promote to Production** or redeploy that commit.
-4. Database migrations are not automatically rolled back. If a migration was incompatible,
-   restore the prior migration through a reviewed SQL patch and retain database backups.
-
-## 9. Troubleshooting
-
-- **Build fails with a missing database setting:** database variables are runtime variables;
-  migrations and smoke tests need `DATABASE_URL`, but ordinary PWA builds do not.
-- **Database connections exhaust:** use the Supavisor pooled URI on port `6543`, not a direct
-  URI on port `5432`, and reduce `DATABASE_POOL_MAX`.
-- **Daily cron returns 401:** verify `CRON_SECRET` in Vercel and redeploy the cron build.
-- **Link previews show the wrong domain:** set `APP_URL` to the canonical HTTPS origin and
-  redeploy.
-- **Password reset email is unavailable:** configure `RESEND_API_KEY` and a verified
-  `EMAIL_FROM`.
-- **CSP blocks a browser resource:** add only the specific resource origin to
-  `vercel-headers.json`; do not broadly disable CSP.
+- **Order:** apply migrations first (`npm run db:migrate`), then deploy the code. Keep each migration compatible
+  with the release still running (CONTRIBUTING.md), so there is no downtime window.
+- **Rollback:** in Vercel, promote the previous deployment (**Deployments → … → Promote to Production**). Migrations
+  are not rolled back, which is why they have to stay compatible with the release before them.
+- **Restore data:** Supabase's backups restore the whole database in place. `npm run backup -- --restore <file> --yes`
+  loads a backup made with `npm run backup` into an empty, migrated database (a new Supabase project, for example).

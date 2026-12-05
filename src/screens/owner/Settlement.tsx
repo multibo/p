@@ -2,7 +2,12 @@ import { useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 import { api, ApiError, invalidate, sharePdf, useApi } from "../../lib/api";
 import { dateLabel, rupees, todayISO } from "../../lib/format";
-import type { SettlementDeduction, SettlementInfo, SettlementResponse, TenantDetailResponse } from "../../lib/types";
+import type {
+  SettlementDeduction,
+  SettlementInfo,
+  SettlementResponse,
+  TenantDetailResponse,
+} from "../../lib/types";
 import {
   Empty,
   ErrorState,
@@ -41,8 +46,12 @@ export default function Settlement() {
   const [params] = useSearchParams();
   const tenantId = Number(id);
   // Without ?tenancy= (an old link), use the tenant's current tenancy.
-  const detail = useApi<TenantDetailResponse>(params.get("tenancy") ? null : `/api/tenants/${tenantId}`);
-  const current = detail.data?.tenancies.find((t) => t.status === "active") ?? detail.data?.tenancies[0];
+  const detail = useApi<TenantDetailResponse>(
+    params.get("tenancy") ? null : `/api/tenants/${tenantId}`,
+  );
+  const current =
+    detail.data?.tenancies?.find((t) => t.status === "active") ??
+    detail.data?.tenancies?.[0];
   const tenancyId = Number(params.get("tenancy")) || current?.id || 0;
   const key = tenancyId ? `/api/tenancies/${tenancyId}/settlement` : null;
   const { data, error, loading, reload } = useApi<SettlementResponse>(key);
@@ -50,7 +59,11 @@ export default function Settlement() {
   if (!params.get("tenancy") && detail.data && !current)
     return (
       <Page title="Move-out" back tabs={false}>
-        <Empty icon="key" title="No tenancy" text="This tenant has no tenancy to settle." />
+        <Empty
+          icon="key"
+          title="No tenancy"
+          text="This tenant has no tenancy to settle."
+        />
       </Page>
     );
   if (error)
@@ -65,7 +78,14 @@ export default function Settlement() {
         <SkeletonPage variant="detail" />
       </Page>
     );
-  return <SettlementView data={data} tenancyId={tenancyId} tenantId={tenantId} cacheKey={key!} />;
+  return (
+    <SettlementView
+      data={data}
+      tenancyId={tenancyId}
+      tenantId={tenantId}
+      cacheKey={key!}
+    />
+  );
 }
 
 function SettlementView({
@@ -83,14 +103,21 @@ function SettlementView({
   const toast = useToast();
   const { tenancy: tn, settlement: s } = data;
   const [moveOut, setMoveOut] = useState(data.suggestedMoveOut);
-  const [busy, setBusy] = useState<"" | "start" | "finalize" | "pdf" | "delete">("");
+  const [busy, setBusy] = useState<
+    "" | "start" | "finalize" | "pdf" | "delete"
+  >("");
   const [confirmFinal, setConfirmFinal] = useState(false);
   const [adding, setAdding] = useState(false);
   const [refunding, setRefunding] = useState(false);
   const [err, setErr] = useState("");
 
   function refresh() {
-    invalidate(cacheKey, `/api/tenancies/${tenancyId}/lease`, `/api/tenants/${tenantId}`, "/api/workspace");
+    invalidate(
+      cacheKey,
+      `/api/tenancies/${tenancyId}/lease`,
+      `/api/tenants/${tenantId}`,
+      "/api/workspace",
+    );
     refreshRent();
   }
 
@@ -99,11 +126,15 @@ function SettlementView({
     setBusy("start");
     setErr("");
     try {
-      await api(`/api/tenancies/${tenancyId}/settlement`, { body: { moveOutDate: moveOut } });
+      await api(`/api/tenancies/${tenancyId}/settlement`, {
+        body: { moveOutDate: moveOut },
+      });
       refresh();
       toast("Settlement started");
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "Couldn't start the settlement.");
+      setErr(
+        e instanceof ApiError ? e.message : "Couldn't start the settlement.",
+      );
     } finally {
       setBusy("");
     }
@@ -113,10 +144,15 @@ function SettlementView({
     setMoveOut(d);
     if (!s || s.status !== "draft" || !d || d === s.moveOutDate) return;
     try {
-      await api(`/api/tenancies/${tenancyId}/settlement`, { body: { moveOutDate: d } });
+      await api(`/api/tenancies/${tenancyId}/settlement`, {
+        body: { moveOutDate: d },
+      });
       refresh();
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : "Couldn't change the date.", "alert");
+      toast(
+        e instanceof ApiError ? e.message : "Couldn't change the date.",
+        "alert",
+      );
     }
   }
 
@@ -124,10 +160,15 @@ function SettlementView({
     if (!s) return;
     setBusy("delete");
     try {
-      await api(`/api/settlements/${s.id}/deductions/${d.id}`, { method: "DELETE" });
+      await api(`/api/settlements/${s.id}/deductions/${d.id}`, {
+        method: "DELETE",
+      });
       refresh();
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : "Couldn't remove the deduction.", "alert");
+      toast(
+        e instanceof ApiError ? e.message : "Couldn't remove the deduction.",
+        "alert",
+      );
     } finally {
       setBusy("");
     }
@@ -138,7 +179,10 @@ function SettlementView({
     if (!confirmFinal) return setConfirmFinal(true);
     setBusy("finalize");
     try {
-      const r = await api<{ appliedMonths: number }>(`/api/settlements/${s.id}/finalize`, { method: "POST" });
+      const r = await api<{ appliedMonths: number }>(
+        `/api/settlements/${s.id}/finalize`,
+        { method: "POST" },
+      );
       refresh();
       toast(
         r.appliedMonths
@@ -146,7 +190,10 @@ function SettlementView({
           : "Settlement is final",
       );
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : "Couldn't finalise the settlement.", "alert");
+      toast(
+        e instanceof ApiError ? e.message : "Couldn't finalise the settlement.",
+        "alert",
+      );
     } finally {
       setBusy("");
       setConfirmFinal(false);
@@ -163,17 +210,29 @@ function SettlementView({
         "Deposit settlement",
       );
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : "Couldn't prepare the statement.", "alert");
+      toast(
+        e instanceof ApiError ? e.message : "Couldn't prepare the statement.",
+        "alert",
+      );
     } finally {
       setBusy("");
     }
   }
 
-  const figures = s ?? (data.preview ? { ...data.preview, deductions: [], deductionTotal: 0, refundAmount: 0 } : null);
+  const figures =
+    s ??
+    (data.preview
+      ? { ...data.preview, deductions: [], deductionTotal: 0, refundAmount: 0 }
+      : null);
   const final = s?.status === "final";
 
   return (
-    <Page title="Move-out" eyebrow={`${tn.tenantName} · ${tn.unitLabel}`} back tabs={false}>
+    <Page
+      title="Move-out"
+      eyebrow={`${tn.tenantName} · ${tn.unitLabel}`}
+      back
+      tabs={false}
+    >
       <Section>
         <div className={`banner ${final ? "blue" : "purple"}`}>
           <I.wallet />
@@ -188,16 +247,21 @@ function SettlementView({
             <span>
               {final
                 ? tx("Finalised {value}. The numbers can no longer change.", {
-                    value: s!.finalizedAt ? dateLabel(s!.finalizedAt, true) : "",
+                    value: s!.finalizedAt
+                      ? dateLabel(s!.finalizedAt, true)
+                      : "",
                   })
                 : s
                   ? tx(
                       "The numbers follow the ledger until you finalise. Add deductions for damage or anything else owed.",
                     )
-                  : tx("{propertyName}. Lived here since {date}. Start a settlement to work out the deposit refund.", {
-                      propertyName: tn.propertyName,
-                      date: dateLabel(tn.startDate, true),
-                    })}
+                  : tx(
+                      "{propertyName}. Lived here since {date}. Start a settlement to work out the deposit refund.",
+                      {
+                        propertyName: tn.propertyName,
+                        date: dateLabel(tn.startDate, true),
+                      },
+                    )}
             </span>
           </div>
         </div>
@@ -208,7 +272,12 @@ function SettlementView({
           {final ? (
             <Row title="Moved out" value={dateLabel(s!.moveOutDate, true)} />
           ) : (
-            <Field label="Move-out date" type="date" value={moveOut} onChange={changeDate} />
+            <Field
+              label="Move-out date"
+              type="date"
+              value={moveOut}
+              onChange={changeDate}
+            />
           )}
         </div>
         {!s && (
@@ -219,10 +288,16 @@ function SettlementView({
             </button>
             {tn.status === "active" && (
               <div className="t-foot c2 mt8">
-                {tx("Starting schedules the move-out on {value}. Rent is billed until then{value2}.", {
-                  value: moveOut ? dateLabel(moveOut, true) : tx("this date"),
-                  value2: moveOut && moveOut < todayISO() ? tx(", and the tenancy ends on the next rent cycle") : "",
-                })}
+                {tx(
+                  "Starting schedules the move-out on {value}. Rent is billed until then{value2}.",
+                  {
+                    value: moveOut ? dateLabel(moveOut, true) : tx("this date"),
+                    value2:
+                      moveOut && moveOut < todayISO()
+                        ? tx(", and the tenancy ends on the next rent cycle")
+                        : "",
+                  },
+                )}
               </div>
             )}
           </>
@@ -234,7 +309,11 @@ function SettlementView({
       {s && (
         <Section
           title="Deductions"
-          action={!final ? <button onClick={() => setAdding(true)}>{tx("Add")}</button> : undefined}
+          action={
+            !final ? (
+              <button onClick={() => setAdding(true)}>{tx("Add")}</button>
+            ) : undefined
+          }
           footer={
             !final
               ? tx(
@@ -247,7 +326,8 @@ function SettlementView({
             <div className="card tight t-sub c2 center-text">
               {tx("No deductions.")}{" "}
               {!final &&
-                (figures!.outstandingRent > 0 || figures!.pendingUtilities > 0) &&
+                (figures!.outstandingRent > 0 ||
+                  figures!.pendingUtilities > 0) &&
                 tx("Add the unpaid rent and bills below.")}
             </div>
           ) : (
@@ -262,7 +342,9 @@ function SettlementView({
                     !final ? (
                       <button
                         className="circle-btn plain"
-                        aria-label={tx("Remove {description}", { description: d.description })}
+                        aria-label={tx("Remove {description}", {
+                          description: d.description,
+                        })}
                         disabled={busy === "delete"}
                         onClick={() => removeDeduction(d)}
                       >
@@ -281,12 +363,17 @@ function SettlementView({
       {s && (
         <Section>
           <div className="btn-row">
-            <button className="btn tinted md" onClick={statement} disabled={!!busy}>
+            <button
+              className="btn tinted md"
+              onClick={statement}
+              disabled={!!busy}
+            >
               {busy === "pdf" ? (
                 <Spinner />
               ) : (
                 <>
-                  <I.receipt /> {final ? tx("Statement (PDF)") : tx("Draft PDF")}
+                  <I.receipt />{" "}
+                  {final ? tx("Statement (PDF)") : tx("Draft PDF")}
                 </>
               )}
             </button>
@@ -320,7 +407,9 @@ function SettlementView({
               {tx("Refund paid by {value}{value2}{value3}.", {
                 value: s.refundMethod.toUpperCase(),
                 value2: s.refundRef ? ` · ${s.refundRef}` : "",
-                value3: s.refundPaidOn ? ` on ${dateLabel(s.refundPaidOn, true)}` : "",
+                value3: s.refundPaidOn
+                  ? ` on ${dateLabel(s.refundPaidOn, true)}`
+                  : "",
               })}
             </div>
           )}
@@ -329,11 +418,31 @@ function SettlementView({
 
       {s && (
         <>
-          <Sheet open={adding} onClose={() => setAdding(false)} title="Add deduction">
-            {adding && <DeductionForm settlement={s} onClose={() => setAdding(false)} onDone={refresh} />}
+          <Sheet
+            open={adding}
+            onClose={() => setAdding(false)}
+            title="Add deduction"
+          >
+            {adding && (
+              <DeductionForm
+                settlement={s}
+                onClose={() => setAdding(false)}
+                onDone={refresh}
+              />
+            )}
           </Sheet>
-          <Sheet open={refunding} onClose={() => setRefunding(false)} title="Refund paid">
-            {refunding && <RefundForm settlement={s} onClose={() => setRefunding(false)} onDone={refresh} />}
+          <Sheet
+            open={refunding}
+            onClose={() => setRefunding(false)}
+            title="Refund paid"
+          >
+            {refunding && (
+              <RefundForm
+                settlement={s}
+                onClose={() => setRefunding(false)}
+                onDone={refresh}
+              />
+            )}
           </Sheet>
         </>
       )}
@@ -347,7 +456,12 @@ function Figures({
 }: {
   f: Pick<
     SettlementInfo,
-    "depositHeld" | "outstandingRent" | "pendingUtilities" | "advanceUnused" | "deductionTotal" | "refundAmount"
+    | "depositHeld"
+    | "outstandingRent"
+    | "pendingUtilities"
+    | "advanceUnused"
+    | "deductionTotal"
+    | "refundAmount"
   >;
   settlement: SettlementInfo | null;
 }) {
@@ -362,14 +476,26 @@ function Figures({
         </div>
         <div className="stat">
           <div className={`k ${owes ? "c-red" : "c-green"}`}>
-            {settlement ? (owes ? tx("Tenant owes") : tx("Refund")) : tx("Refund")}
+            {settlement
+              ? owes
+                ? tx("Tenant owes")
+                : tx("Refund")
+              : tx("Refund")}
           </div>
-          <div className="v">{settlement ? rupees(Math.abs(f.refundAmount)) : "—"}</div>
+          <div className="v">
+            {settlement ? rupees(Math.abs(f.refundAmount)) : "—"}
+          </div>
         </div>
       </div>
       <div className="list mt12">
-        <Row title="Unpaid rent up to move-out" value={<span className="num">{rupees(f.outstandingRent)}</span>} />
-        <Row title="Unpaid utility bills" value={<span className="num">{rupees(f.pendingUtilities)}</span>} />
+        <Row
+          title="Unpaid rent up to move-out"
+          value={<span className="num">{rupees(f.outstandingRent)}</span>}
+        />
+        <Row
+          title="Unpaid utility bills"
+          value={<span className="num">{rupees(f.pendingUtilities)}</span>}
+        />
         {f.advanceUnused > 0 && (
           <Row
             title="Rent paid for months after move-out"
@@ -377,14 +503,22 @@ function Figures({
             value={<span className="num">+{rupees(f.advanceUnused)}</span>}
           />
         )}
-        {settlement && <Row title="Deductions" value={<span className="num">−{rupees(f.deductionTotal)}</span>} />}
+        {settlement && (
+          <Row
+            title="Deductions"
+            value={<span className="num">−{rupees(f.deductionTotal)}</span>}
+          />
+        )}
       </div>
       {settlement && (
         <div className="t-foot c2 mt8">
           {tx("Refund = deposit {amount} − deductions {amount2}{value}.", {
             amount: rupees(f.depositHeld),
             amount2: rupees(f.deductionTotal),
-            value: f.advanceUnused > 0 ? ` + unused advance ${rupees(f.advanceUnused)}` : "",
+            value:
+              f.advanceUnused > 0
+                ? ` + unused advance ${rupees(f.advanceUnused)}`
+                : "",
           })}
         </div>
       )}
@@ -393,16 +527,31 @@ function Figures({
 }
 
 /** One-tap deductions for the unpaid rent and utilities the server found, when they aren't added yet. */
-function QuickDeductions({ settlement: s, onDone }: { settlement: SettlementInfo; onDone: () => void }) {
+function QuickDeductions({
+  settlement: s,
+  onDone,
+}: {
+  settlement: SettlementInfo;
+  onDone: () => void;
+}) {
   const toast = useToast();
   const [busy, setBusy] = useState("");
-  const has = (k: SettlementDeduction["kind"]) => s.deductions.some((d) => d.kind === k);
+  const has = (k: SettlementDeduction["kind"]) =>
+    s.deductions.some((d) => d.kind === k);
   const items = [
     !has("rent") && s.outstandingRent > 0
-      ? { kind: "rent" as const, amount: s.outstandingRent, description: "Unpaid rent up to move-out" }
+      ? {
+          kind: "rent" as const,
+          amount: s.outstandingRent,
+          description: "Unpaid rent up to move-out",
+        }
       : null,
     !has("utility") && s.pendingUtilities > 0
-      ? { kind: "utility" as const, amount: s.pendingUtilities, description: "Unpaid electricity and water bills" }
+      ? {
+          kind: "utility" as const,
+          amount: s.pendingUtilities,
+          description: "Unpaid electricity and water bills",
+        }
       : null,
   ].filter((x) => x !== null);
   if (!items.length) return null;
@@ -413,7 +562,10 @@ function QuickDeductions({ settlement: s, onDone }: { settlement: SettlementInfo
       await api(`/api/settlements/${s.id}/deductions`, { body: it });
       onDone();
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : "Couldn't add the deduction.", "alert");
+      toast(
+        e instanceof ApiError ? e.message : "Couldn't add the deduction.",
+        "alert",
+      );
     } finally {
       setBusy("");
     }
@@ -422,8 +574,15 @@ function QuickDeductions({ settlement: s, onDone }: { settlement: SettlementInfo
   return (
     <div className="chips" style={{ margin: "10px 0 0", padding: "2px 0 4px" }}>
       {items.map((it) => (
-        <button key={it.kind} type="button" className="chip" disabled={!!busy} onClick={() => add(it)}>
-          {busy === it.kind ? <Spinner size={14} /> : <I.plus />} {KIND_LABEL[it.kind]} {rupees(it.amount)}
+        <button
+          key={it.kind}
+          type="button"
+          className="chip"
+          disabled={!!busy}
+          onClick={() => add(it)}
+        >
+          {busy === it.kind ? <Spinner size={14} /> : <I.plus />}{" "}
+          {KIND_LABEL[it.kind]} {rupees(it.amount)}
         </button>
       ))}
     </div>
@@ -472,7 +631,9 @@ function DeductionForm({
           label="For"
           value={kind}
           onChange={setKind}
-          options={(Object.keys(KIND_LABEL) as SettlementDeduction["kind"][]).map((k) => ({
+          options={(
+            Object.keys(KIND_LABEL) as SettlementDeduction["kind"][]
+          ).map((k) => ({
             value: k,
             label: KIND_LABEL[k],
           }))}
@@ -484,7 +645,13 @@ function DeductionForm({
           placeholder="e.g. Broken window, repainting"
           maxLength={160}
         />
-        <Field label="Amount" value={amount} onChange={setAmount} inputMode="numeric" prefix="₹" />
+        <Field
+          label="Amount"
+          value={amount}
+          onChange={setAmount}
+          inputMode="numeric"
+          prefix="₹"
+        />
       </div>
       <FormError text={err} />
       <button className="btn mt12" onClick={save} disabled={busy}>
@@ -512,10 +679,14 @@ function RefundForm({
   const [err, setErr] = useState("");
 
   async function save() {
+    if (paidOn > todayISO())
+      return setErr("The refund date can't be in the future.");
     setBusy(true);
     setErr("");
     try {
-      await api(`/api/settlements/${settlement.id}/refund`, { body: { method, ref: ref.trim(), paidOn } });
+      await api(`/api/settlements/${settlement.id}/refund`, {
+        body: { method, ref: ref.trim(), paidOn },
+      });
       onDone();
       toast(`Refund of ${rupees(settlement.refundAmount)} recorded`);
       onClose();
@@ -527,7 +698,9 @@ function RefundForm({
   }
 
   return (
-    <Section title={tx("Refund {amount}", { amount: rupees(settlement.refundAmount) })}>
+    <Section
+      title={tx("Refund {amount}", { amount: rupees(settlement.refundAmount) })}
+    >
       <Segmented
         label="Paid by"
         value={method}
@@ -539,9 +712,20 @@ function RefundForm({
         ]}
       />
       <div className="list mt12">
-        <Field label="Paid on" type="date" value={paidOn} onChange={setPaidOn} />
+        <Field
+          label="Paid on"
+          type="date"
+          value={paidOn}
+          onChange={setPaidOn}
+        />
         {method !== "cash" && (
-          <Field label="Reference" value={ref} onChange={setRef} placeholder="UTR or transaction ID" maxLength={60} />
+          <Field
+            label="Reference"
+            value={ref}
+            onChange={setRef}
+            placeholder="UTR or transaction ID"
+            maxLength={60}
+          />
         )}
       </div>
       <FormError text={err} />

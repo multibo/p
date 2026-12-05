@@ -1,7 +1,14 @@
 import { useState } from "react";
 import { useAuth } from "../../../lib/auth";
 import { api, ApiError } from "../../../lib/api";
-import { getLocale, LOCALES, setLocale, useLocale, useT, type Locale } from "../../../lib/i18n";
+import {
+  getLocale,
+  LOCALES,
+  setLocale,
+  useLocale,
+  useT,
+  type Locale,
+} from "../../../lib/i18n";
 import { Section, Segmented, useToast } from "../../../components/kit";
 
 /**
@@ -41,9 +48,16 @@ export default function LanguageSection() {
   return (
     <Section
       title={t("Language")}
-      footer={t("Screens, buttons and messages use this language. Receipts and statements stay in English.")}
+      footer={t(
+        "Screens, buttons and messages use this language. Receipts and statements stay in English.",
+      )}
     >
-      <Segmented label={t("Language")} value={locale} onChange={choose} options={LOCALES} />
+      <Segmented
+        label={t("Language")}
+        value={locale}
+        onChange={choose}
+        options={LOCALES}
+      />
     </Section>
   );
 }

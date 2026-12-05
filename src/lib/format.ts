@@ -1,5 +1,6 @@
 const inr = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
-export const rupees = (n: number | undefined | null) => `₹${inr.format(n ?? 0)}`;
+export const rupees = (n: number | undefined | null) =>
+  `₹${inr.format(n ?? 0)}`;
 
 /** Parse a rent or deposit field without silently turning mistyped amounts into zero. */
 export function parseRentAmount(input: string, minimum = 0): number | null {
@@ -10,7 +11,20 @@ export function parseRentAmount(input: string, minimum = 0): number | null {
   return rounded >= minimum && rounded <= 100_000_000 ? rounded : null;
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 const MONTHS_LONG = [
   "January",
   "February",
@@ -38,7 +52,9 @@ export function dateLabel(d: string | null | undefined, withYear = false) {
   return `${day} ${MONTHS[m - 1]}${withYear ? ` ${y}` : ""}`;
 }
 export function todayISO() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(
+    new Date(),
+  );
 }
 export function daysFromToday(d: string) {
   return Math.round((Date.parse(d) - Date.parse(todayISO())) / 86400000);
@@ -56,17 +72,27 @@ export function relTime(iso: string | Date) {
  * How recently someone in the workspace used pOS, for the owner's people list: "Active 3h ago",
  * "Active 12 Nov 2025 · signed out" when no device is signed in any more, "Not signed in" when never seen.
  */
-export function activityLabel(lastActiveAt: string | null | undefined, devices: number) {
+export function activityLabel(
+  lastActiveAt: string | null | undefined,
+  devices: number,
+) {
   if (!lastActiveAt) return devices ? "Signed in" : "Not signed in";
   const r = relTime(lastActiveAt);
-  const when = r === "Just now" ? "Active just now" : /ago$/.test(r) ? `Active ${r}` : `Last active ${r}`;
+  const when =
+    r === "Just now"
+      ? "Active just now"
+      : /ago$/.test(r)
+        ? `Active ${r}`
+        : `Last active ${r}`;
   return devices ? when : `${when} · signed out`;
 }
 export function greeting() {
   const h = Number(
-    new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Kolkata" }).format(
-      new Date(),
-    ),
+    new Intl.DateTimeFormat("en-GB", {
+      hour: "numeric",
+      hourCycle: "h23",
+      timeZone: "Asia/Kolkata",
+    }).format(new Date()),
   );
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 }
@@ -83,9 +109,21 @@ export function firstName(n: string) {
 }
 export function initials(n: string) {
   const parts = (n || "?").replace(/&/g, " ").split(/\s+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
+  return (
+    (parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")
+  ).toUpperCase();
 }
-const AV = ["#ff9f0a", "#30b0c7", "#5856d6", "#34c759", "#ff2d55", "#af52de", "#007aff", "#a2845e", "#00c7be"];
+const AV = [
+  "#ff9f0a",
+  "#30b0c7",
+  "#5856d6",
+  "#34c759",
+  "#ff2d55",
+  "#af52de",
+  "#007aff",
+  "#a2845e",
+  "#00c7be",
+];
 export function avatarColor(n: string) {
   let h = 0;
   for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -102,15 +140,30 @@ export function phoneLabel(p: string | null | undefined) {
   const raw = (p ?? "").trim();
   const d = raw.replace(/\D/g, "");
   const local =
-    d.length === 12 && d.startsWith("91") ? d.slice(2) : d.length === 11 && d.startsWith("0") ? d.slice(1) : d;
-  return local.length === 10 ? `+91 ${local.slice(0, 5)} ${local.slice(5)}` : raw;
+    d.length === 12 && d.startsWith("91")
+      ? d.slice(2)
+      : d.length === 11 && d.startsWith("0")
+        ? d.slice(1)
+        : d;
+  return local.length === 10
+    ? `+91 ${local.slice(0, 5)} ${local.slice(5)}`
+    : raw;
 }
 
 /** "Part of ₹30,000 · Nov 2026 – Jan 2027": one month's share of a multi-month payment. */
-export function batchNote(b: { amount: number; months: number; from: string; to: string } | null | undefined) {
+export function batchNote(
+  b:
+    | { amount: number; months: number; from: string; to: string }
+    | null
+    | undefined,
+) {
   if (!b || b.months < 2) return "";
   const span =
-    b.from && b.to ? (b.from === b.to ? monthLabel(b.from) : `${monthLabel(b.from)} – ${monthLabel(b.to)}`) : "";
+    b.from && b.to
+      ? b.from === b.to
+        ? monthLabel(b.from)
+        : `${monthLabel(b.from)} – ${monthLabel(b.to)}`
+      : "";
   return `Part of ${rupees(b.amount)} for ${b.months} months${span ? ` · ${span}` : ""}`;
 }
 

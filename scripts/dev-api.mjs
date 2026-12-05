@@ -25,34 +25,43 @@ import { FUNCTION_ROUTES } from "./vercel-output.mjs";
 
 const args = process.argv.slice(2);
 const portArg = args.indexOf("--port");
-const port = Number(portArg >= 0 ? args[portArg + 1] : process.env.PORT) || 8787;
+const port =
+  Number(portArg >= 0 ? args[portArg + 1] : process.env.PORT) || 8787;
 
 loadEnv();
 process.env.CRON_SECRET ||= "dev-cron-secret";
-process.env.APP_URL ||= `http://localhost:${port}`;
 
 const { setClient } = await import("../worker/db/index.ts");
 const { handle, reloadShell } = await import("../worker/vercel.ts");
 
 let stopDb = async () => {};
 if (process.env.DATABASE_URL) {
-  console.log("Database: DATABASE_URL (migrations are applied with `npm run db:migrate`).");
+  console.log(
+    "Database: DATABASE_URL (migrations are applied with `npm run db:migrate`).",
+  );
 } else {
   const dataDir = join(root, ".pglite");
-  if (args.includes("--fresh")) rmSync(dataDir, { recursive: true, force: true });
+  if (args.includes("--fresh"))
+    rmSync(dataDir, { recursive: true, force: true });
   const { startLocalPg } = await import("../tests/helpers/pg.ts");
   const pg = await startLocalPg({ dataDir, migrate: false });
   await migrate(pg.sql, (line) => console.log(`  ${line}`));
   setClient(pg.sql);
   stopDb = pg.stop;
-  console.log("Database: local Postgres in .pglite/ (set DATABASE_URL to use Supabase instead).");
+  console.log(
+    "Database: local Postgres in .pglite/ (set DATABASE_URL to use Supabase instead).",
+  );
 }
 
 const dist = join(root, "dist");
 if (!existsSync(join(dist, "index.html")))
-  console.log("dist/ has no build yet: the API works, the app pages need `npm run build` (or use `npm run dev`).");
+  console.log(
+    "dist/ has no build yet: the API works, the app pages need `npm run build` (or use `npm run dev`).",
+  );
 
-const rules = JSON.parse(readFileSync(join(root, "vercel-headers.json"), "utf8")).map((r) => ({
+const rules = JSON.parse(
+  readFileSync(join(root, "vercel-headers.json"), "utf8"),
+).map((r) => ({
   re: new RegExp(`^${r.source}$`),
   headers: r.headers,
 }));
@@ -86,27 +95,44 @@ function staticFile(pathname) {
   return existsSync(file) && statSync(file).isFile() ? file : null;
 }
 
+const PREVIEW_CLEANUP_SW = `self.addEventListener("install",()=>self.skipWaiting());self.addEventListener("activate",(e)=>{e.waitUntil((async()=>{const ks=await caches.keys();await Promise.all(ks.map((k)=>caches.delete(k)));await self.registration.unregister();const cs=await self.clients.matchAll({type:"window"});for(const c of cs)c.navigate(c.url);})());});`;
+
 async function app(request) {
   const url = new URL(request.url);
   let res;
-  if (routes.some((re) => re.test(url.pathname))) {
+  if (url.pathname === "/sw.js") {
+    res = new Response(request.method === "HEAD" ? null : PREVIEW_CLEANUP_SW, {
+      headers: {
+        "content-type": "text/javascript; charset=utf-8",
+        "cache-control": "no-cache",
+      },
+    });
+  } else if (routes.some((re) => re.test(url.pathname))) {
     reloadShell();
     res = await handle(request);
   } else {
-    const file = staticFile(url.pathname) ?? (url.pathname.startsWith("/api/") ? null : staticFile("/index.html"));
+    const file =
+      staticFile(url.pathname) ??
+      (url.pathname.startsWith("/api/") ? null : staticFile("/index.html"));
     res = file
       ? new Response(request.method === "HEAD" ? null : readFileSync(file), {
-          headers: { "content-type": TYPES[extname(file)] ?? "application/octet-stream" },
+          headers: {
+            "content-type": TYPES[extname(file)] ?? "application/octet-stream",
+          },
         })
       : new Response("Not found", { status: 404 });
   }
   const out = new Response(res.body, res);
-  for (const r of rules) if (r.re.test(url.pathname)) for (const h of r.headers) out.headers.set(h.key, h.value);
+  for (const r of rules)
+    if (r.re.test(url.pathname))
+      for (const h of r.headers) out.headers.set(h.key, h.value);
   return out;
 }
 
 const server = createServer(getRequestListener(app));
-server.listen(port, () => console.log(`pOS is running on http://localhost:${port}`));
+server.listen(port, "0.0.0.0", () =>
+  console.log(`pOS is running on http://0.0.0.0:${port}`),
+);
 
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, async () => {

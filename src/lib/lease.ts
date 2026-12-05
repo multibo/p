@@ -24,7 +24,11 @@ export function termLine(t: Pick<LeaseTerm, "rent" | "startDate" | "endDate">) {
 
 /** One line on where the lease stands, for the owner and the tenant. */
 export function leaseStatusText(
-  tn: { state?: LeaseState; endDate: string | null; moveOutDate?: string | null },
+  tn: {
+    state?: LeaseState;
+    endDate: string | null;
+    moveOutDate?: string | null;
+  },
   you = false,
 ) {
   const state = tn.state ?? "active";
@@ -39,5 +43,7 @@ export function leaseStatusText(
     return `The lease ends in ${d} ${d === 1 ? "day" : "days"}, on ${dateLabel(tn.endDate, true)}.`;
   }
   if (state === "ended") return "This tenancy has ended.";
-  return tn.endDate ? `Runs until ${dateLabel(tn.endDate, true)}.` : "No end date set. It runs month to month.";
+  return tn.endDate
+    ? `Runs until ${dateLabel(tn.endDate, true)}.`
+    : "No end date set. It runs month to month.";
 }

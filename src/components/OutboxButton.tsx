@@ -22,7 +22,9 @@ export function OutboxButton() {
       className="circle-btn glass"
       style={{ position: "relative" }}
       aria-label={
-        bad ? t("Waiting to sync, {n} need attention", { n }) : t("Waiting to sync, {n} on this phone", { n })
+        bad
+          ? t("Waiting to sync, {n} need attention", { n })
+          : t("Waiting to sync, {n} on this phone", { n })
       }
       onClick={() => {
         haptic();
@@ -30,7 +32,9 @@ export function OutboxButton() {
       }}
     >
       <I.cloudUp />
-      <span className={`bell-badge outbox-badge ${bad ? "bad" : ""}`}>{n > 9 ? "9+" : n}</span>
+      <span className={`bell-badge outbox-badge ${bad ? "bad" : ""}`}>
+        {n > 9 ? "9+" : n}
+      </span>
     </button>
   );
 }
@@ -38,9 +42,18 @@ export function OutboxButton() {
 type NoteKind = Extract<OutboxKind, "meter" | "request" | "expense">;
 
 const NOTE: Record<NoteKind, { one: string; many: string }> = {
-  meter: { one: "1 reading saved on this phone", many: "{n} readings saved on this phone" },
-  request: { one: "1 request saved on this phone", many: "{n} requests saved on this phone" },
-  expense: { one: "1 expense saved on this phone", many: "{n} expenses saved on this phone" },
+  meter: {
+    one: "1 reading saved on this phone",
+    many: "{n} readings saved on this phone",
+  },
+  request: {
+    one: "1 request saved on this phone",
+    many: "{n} requests saved on this phone",
+  },
+  expense: {
+    one: "1 expense saved on this phone",
+    many: "{n} expenses saved on this phone",
+  },
 };
 
 /** A tappable note at the top of the meter, request and expense screens about entries of that kind still waiting. */
@@ -53,10 +66,16 @@ export function OutboxNote({ kind }: { kind: NoteKind }) {
   const n = mine.length;
   return (
     <div className="section">
-      <button type="button" className={`outbox-note ${bad ? "bad" : ""}`} onClick={() => nav("/outbox")}>
+      <button
+        type="button"
+        className={`outbox-note ${bad ? "bad" : ""}`}
+        onClick={() => nav("/outbox")}
+      >
         {bad ? <I.alert /> : <I.cloudUp />}
         <span className="grow">
-          <b style={{ display: "block" }}>{n === 1 ? t(NOTE[kind].one) : t(NOTE[kind].many, { n })}</b>
+          <b style={{ display: "block" }}>
+            {n === 1 ? t(NOTE[kind].one) : t(NOTE[kind].many, { n })}
+          </b>
           <span className="c2">
             {bad
               ? t("{n} need your attention before they can be sent", { n: bad })

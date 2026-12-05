@@ -2,7 +2,11 @@ import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { api, ApiError, invalidate, useApi } from "../../lib/api";
 import { parseRentAmount, rupees } from "../../lib/format";
-import type { WorkspaceProperty, WorkspaceResponse, WorkspaceUnit } from "../../lib/types";
+import type {
+  WorkspaceProperty,
+  WorkspaceResponse,
+  WorkspaceUnit,
+} from "../../lib/types";
 import {
   Avatar,
   Empty,
@@ -24,13 +28,18 @@ import { useT } from "../../lib/i18n";
 
 const TYPES = ["1RK", "1BHK", "2BHK", "3BHK", "Studio", "Shop", "Other"];
 
-type Edit = { kind: "property"; p?: WorkspaceProperty } | { kind: "unit"; propertyId: number; u?: WorkspaceUnit };
+type Edit =
+  | { kind: "property"; p?: WorkspaceProperty }
+  | { kind: "unit"; propertyId: number; u?: WorkspaceUnit };
 
 export default function Properties() {
   const tx = useT();
-  const { data, error, loading, reload } = useApi<WorkspaceResponse>("/api/workspace");
+  const { data, error, loading, reload } =
+    useApi<WorkspaceResponse>("/api/workspace");
   const [params, setParams] = useSearchParams();
-  const [edit, setEdit] = useState<Edit | null>(params.get("new") === "1" ? { kind: "property" } : null);
+  const [edit, setEdit] = useState<Edit | null>(
+    params.get("new") === "1" ? { kind: "property" } : null,
+  );
   const nav = useNavigate();
 
   const close = () => {
@@ -52,21 +61,34 @@ export default function Properties() {
             })
           : undefined
       }
-      right={<NavButton icon="plus" label="Add property" accent onClick={() => setEdit({ kind: "property" })} />}
+      right={
+        <NavButton
+          icon="plus"
+          label="Add property"
+          accent
+          onClick={() => setEdit({ kind: "property" })}
+        />
+      }
     >
       {loading ? (
         <Section>
           <Skeleton rows={4} />
         </Section>
       ) : error || !data ? (
-        <ErrorState error={error ?? { message: "Couldn't load properties." }} retry={reload} />
+        <ErrorState
+          error={error ?? { message: "Couldn't load properties." }}
+          retry={reload}
+        />
       ) : !data.properties.length ? (
         <Empty
           icon="building"
           title="No properties yet"
           text="Add a building or house, then its flats, floors or rooms as units."
           action={
-            <button className="btn md auto" onClick={() => setEdit({ kind: "property" })}>
+            <button
+              className="btn md auto"
+              onClick={() => setEdit({ kind: "property" })}
+            >
               <I.plus /> {tx("Add property")}
             </button>
           }
@@ -76,7 +98,11 @@ export default function Properties() {
           <Section
             key={p.id}
             title={p.name}
-            action={<button onClick={() => setEdit({ kind: "property", p })}>{tx("Edit")}</button>}
+            action={
+              <button onClick={() => setEdit({ kind: "property", p })}>
+                {tx("Edit")}
+              </button>
+            }
             footer={p.address || undefined}
           >
             <div className="list">
@@ -114,7 +140,9 @@ export default function Properties() {
                   </span>
                   <span className="end">
                     <span className="stack">
-                      <span className="num w6">{rupees(u.tenancy?.rent ?? u.baseRent)}</span>
+                      <span className="num w6">
+                        {rupees(u.tenancy?.rent ?? u.baseRent)}
+                      </span>
                       {u.tenancy ? (
                         <span className="pill green">{tx("Let")}</span>
                       ) : (
@@ -125,7 +153,11 @@ export default function Properties() {
                   </span>
                 </button>
               ))}
-              <button type="button" className="row" onClick={() => setEdit({ kind: "unit", propertyId: p.id })}>
+              <button
+                type="button"
+                className="row"
+                onClick={() => setEdit({ kind: "unit", propertyId: p.id })}
+              >
                 <span
                   className="icon-sq"
                   style={{
@@ -159,7 +191,9 @@ export default function Properties() {
                 : tx("New unit")
         }
       >
-        {edit?.kind === "property" && <PropertyForm key={edit.p?.id ?? "new"} p={edit.p} onDone={close} />}
+        {edit?.kind === "property" && (
+          <PropertyForm key={edit.p?.id ?? "new"} p={edit.p} onDone={close} />
+        )}
         {edit?.kind === "unit" && (
           <UnitForm
             key={edit.u?.id ?? `new${edit.propertyId}`}
@@ -190,11 +224,21 @@ function useSave() {
     setErr("");
     try {
       await fn();
-      invalidate("/api/workspace", "/api/dashboard", "/api/ledger", "/api/tenants", "/api/expenses");
+      invalidate(
+        "/api/workspace",
+        "/api/dashboard",
+        "/api/ledger",
+        "/api/tenants",
+        "/api/expenses",
+      );
       toast(done);
       return true;
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "That didn't work. Please try again.");
+      setErr(
+        e instanceof ApiError
+          ? e.message
+          : "That didn't work. Please try again.",
+      );
       return false;
     } finally {
       setBusy("");
@@ -203,13 +247,19 @@ function useSave() {
   return { busy, err, setErr, run };
 }
 
-function PropertyForm({ p, onDone }: { p?: WorkspaceProperty; onDone: () => void }) {
+function PropertyForm({
+  p,
+  onDone,
+}: {
+  p?: WorkspaceProperty;
+  onDone: () => void;
+}) {
   const tx = useT();
   const [name, setName] = useState(p?.name ?? "");
   const [address, setAddress] = useState(p?.address ?? "");
   const [confirm, setConfirm] = useState(false);
   const s = useSave();
-  const hasTenants = !!p?.units.some((u) => u.tenancy);
+  const hasTenants = !!p?.units?.some((u) => u.tenancy);
 
   async function save() {
     if (!name.trim()) return s.setErr("Give the property a name.");
@@ -217,8 +267,13 @@ function PropertyForm({ p, onDone }: { p?: WorkspaceProperty; onDone: () => void
       "save",
       () =>
         p
-          ? api(`/api/properties/${p.id}`, { method: "PATCH", body: { name: name.trim(), address: address.trim() } })
-          : api("/api/properties", { body: { name: name.trim(), address: address.trim() } }),
+          ? api(`/api/properties/${p.id}`, {
+              method: "PATCH",
+              body: { name: name.trim(), address: address.trim() },
+            })
+          : api("/api/properties", {
+              body: { name: name.trim(), address: address.trim() },
+            }),
       p ? "Property saved" : "Property added",
     );
     if (ok) onDone();
@@ -226,12 +281,25 @@ function PropertyForm({ p, onDone }: { p?: WorkspaceProperty; onDone: () => void
   async function remove() {
     if (!p) return;
     if (!confirm) return setConfirm(true);
-    if (await s.run("del", () => api(`/api/properties/${p.id}`, { method: "DELETE" }), "Property deleted")) onDone();
+    if (
+      await s.run(
+        "del",
+        () => api(`/api/properties/${p.id}`, { method: "DELETE" }),
+        "Property deleted",
+      )
+    )
+      onDone();
   }
 
   return (
     <>
-      <Section footer={p ? undefined : tx("Next, add its units: flats, floors or rooms you rent out.")}>
+      <Section
+        footer={
+          p
+            ? undefined
+            : tx("Next, add its units: flats, floors or rooms you rent out.")
+        }
+      >
         <div className="list">
           <Field
             label="Name"
@@ -253,12 +321,22 @@ function PropertyForm({ p, onDone }: { p?: WorkspaceProperty; onDone: () => void
         </div>
         <FormError text={s.err} />
         <button className="btn mt16" onClick={save} disabled={!!s.busy}>
-          {s.busy === "save" ? <Spinner /> : p ? tx("Save") : tx("Add property")}
+          {s.busy === "save" ? (
+            <Spinner />
+          ) : p ? (
+            tx("Save")
+          ) : (
+            tx("Add property")
+          )}
         </button>
       </Section>
       {p && (
         <Section>
-          <button className="btn danger" onClick={remove} disabled={!!s.busy || hasTenants}>
+          <button
+            className="btn danger"
+            onClick={remove}
+            disabled={!!s.busy || hasTenants}
+          >
             {s.busy === "del" ? (
               <Spinner />
             ) : confirm ? (
@@ -269,11 +347,16 @@ function PropertyForm({ p, onDone }: { p?: WorkspaceProperty; onDone: () => void
               </>
             )}
           </button>
-          <div className="confirm-text" style={{ color: hasTenants ? "var(--label-2)" : undefined }}>
+          <div
+            className="confirm-text"
+            style={{ color: hasTenants ? "var(--label-2)" : undefined }}
+          >
             {hasTenants
               ? tx("End the active tenancies before deleting this property.")
               : confirm
-                ? tx("This removes its units, rent history, requests and expenses.")
+                ? tx(
+                    "This removes its units, rent history, requests and expenses.",
+                  )
                 : ""}
           </div>
         </Section>
@@ -310,7 +393,9 @@ function UnitForm({
     const ok = await s.run(
       "save",
       () =>
-        u ? api(`/api/units/${u.id}`, { method: "PATCH", body }) : api("/api/units", { body: { ...body, propertyId } }),
+        u
+          ? api(`/api/units/${u.id}`, { method: "PATCH", body })
+          : api("/api/units", { body: { ...body, propertyId } }),
       u ? "Unit saved" : "Unit added",
     );
     if (ok) onDone();
@@ -318,7 +403,14 @@ function UnitForm({
   async function remove() {
     if (!u) return;
     if (!confirm) return setConfirm(true);
-    if (await s.run("del", () => api(`/api/units/${u.id}`, { method: "DELETE" }), "Unit deleted")) onDone();
+    if (
+      await s.run(
+        "del",
+        () => api(`/api/units/${u.id}`, { method: "DELETE" }),
+        "Unit deleted",
+      )
+    )
+      onDone();
   }
 
   return (
@@ -326,14 +418,22 @@ function UnitForm({
       {u?.tenancy ? (
         <Section>
           <div className="list">
-            <button type="button" className="row" onClick={() => onTenant(u.tenancy!.tenantId)}>
+            <button
+              type="button"
+              className="row"
+              onClick={() => onTenant(u.tenancy!.tenantId)}
+            >
               <Avatar name={u.tenancy.tenantName} />
               <span className="grow">
                 <span className="title" style={{ display: "block" }}>
                   {u.tenancy.tenantName}
                 </span>
                 <span className="sub" style={{ display: "block" }}>
-                  {tx("Current tenant{value}", { value: u.tenancy.rent ? ` · ${rupees(u.tenancy.rent)}/month` : "" })}
+                  {tx("Current tenant{value}", {
+                    value: u.tenancy.rent
+                      ? ` · ${rupees(u.tenancy.rent)}/month`
+                      : "",
+                  })}
                 </span>
               </span>
               <span className="end">
@@ -359,13 +459,29 @@ function UnitForm({
             maxLength={40}
             autoFocus={!u}
           />
-          <Field label="Usual rent" value={rent} onChange={setRent} inputMode="numeric" prefix="₹" placeholder="0" />
+          <Field
+            label="Usual rent"
+            value={rent}
+            onChange={setRent}
+            inputMode="numeric"
+            prefix="₹"
+            placeholder="0"
+          />
         </div>
       </Section>
       <Section title="Type">
-        <div className="chips" style={{ flexWrap: "wrap", margin: 0, padding: 0 }}>
+        <div
+          className="chips"
+          style={{ flexWrap: "wrap", margin: 0, padding: 0 }}
+        >
           {TYPES.map((t) => (
-            <button key={t} type="button" className="chip" aria-pressed={type === t} onClick={() => setType(t)}>
+            <button
+              key={t}
+              type="button"
+              className="chip"
+              aria-pressed={type === t}
+              onClick={() => setType(t)}
+            >
               {t}
             </button>
           ))}
@@ -389,7 +505,11 @@ function UnitForm({
             )}
           </button>
           {confirm && (
-            <div className="confirm-text">{tx("This also removes the unit's past rent history and requests.")}</div>
+            <div className="confirm-text">
+              {tx(
+                "This also removes the unit's past rent history and requests.",
+              )}
+            </div>
           )}
         </Section>
       )}

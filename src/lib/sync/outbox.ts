@@ -24,7 +24,8 @@ import { api, ApiError, invalidate } from "../api";
 import { tr } from "../i18n";
 import { compressImage, uploadPhoto } from "../photo";
 
-export type OutboxKind = "meter" | "request" | "expense" | "tenant" | "comment" | "requestUpdate";
+export type OutboxKind =
+  "meter" | "request" | "expense" | "tenant" | "comment" | "requestUpdate";
 /** queued: waiting for a connection · syncing: being sent · failed: will retry · attention: the server refused it. */
 export type OutboxState = "queued" | "syncing" | "failed" | "attention";
 
@@ -52,20 +53,25 @@ export interface OutboxEntry {
 }
 
 /** Where each kind is sent. A comment's path names its request, so it is given with the entry (`commentPath`). */
-const PATHS: Record<Exclude<OutboxKind, "comment" | "requestUpdate">, string> = {
+const PATHS: Record<
+  Exclude<OutboxKind, "comment" | "requestUpdate">,
+  string
+> = {
   meter: "/api/meters",
   request: "/api/requests",
   expense: "/api/expenses",
   tenant: "/api/tenants",
 };
 /** POST path for a comment on request `id`. */
-export const commentPath = (id: number | string) => `/api/requests/${id}/comments`;
+export const commentPath = (id: number | string) =>
+  `/api/requests/${id}/comments`;
 /**
  * POST path for a status/priority/assignee change on request `id`. Send `baseStatus` (the status on screen when the
  * change was made): if someone else moved the request on meanwhile, the server answers 409 `code: "conflict"` and the
  * entry waits in the outbox as "needs attention" instead of overwriting their change.
  */
-export const requestUpdatePath = (id: number | string) => `/api/requests/${id}/update`;
+export const requestUpdatePath = (id: number | string) =>
+  `/api/requests/${id}/update`;
 const REFRESH: Record<OutboxKind, string[]> = {
   meter: ["/api/meters", "/api/automations", "/api/ledger", "/api/dashboard"],
   request: ["/api/requests", "/api/dashboard", "/api/tenants"],
@@ -88,13 +94,16 @@ const REFRESH: Record<OutboxKind, string[]> = {
 
 function pathFor(input: { kind: OutboxKind; path?: string }): string {
   if (input.kind === "comment") {
-    const ok = !!input.path && /^\/api\/requests\/\d+\/comments$/.test(input.path);
+    const ok =
+      !!input.path && /^\/api\/requests\/\d+\/comments$/.test(input.path);
     if (!ok) throw new Error("outbox: a comment needs its request's path");
     return input.path as string;
   }
   if (input.kind === "requestUpdate") {
-    const ok = !!input.path && /^\/api\/requests\/\d+\/update$/.test(input.path);
-    if (!ok) throw new Error("outbox: a request update needs its request's path");
+    const ok =
+      !!input.path && /^\/api\/requests\/\d+\/update$/.test(input.path);
+    if (!ok)
+      throw new Error("outbox: a request update needs its request's path");
     return input.path as string;
   }
   return PATHS[input.kind];
@@ -124,8 +133,10 @@ function openDb(): Promise<IDBDatabase | null> {
       const req = indexedDB.open(DB_NAME, DB_VERSION);
       req.onupgradeneeded = () => {
         const db = req.result;
-        if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: "key" });
-        if (!db.objectStoreNames.contains(META)) db.createObjectStore(META, { keyPath: "id" });
+        if (!db.objectStoreNames.contains(STORE))
+          db.createObjectStore(STORE, { keyPath: "key" });
+        if (!db.objectStoreNames.contains(META))
+          db.createObjectStore(META, { keyPath: "id" });
       };
       req.onsuccess = () => {
         // A newer version of the app (another tab) is upgrading: let it, and reopen on next use.
@@ -165,7 +176,13 @@ function tx<T>(
 async function dbAll(): Promise<OutboxEntry[]> {
   const db = await openDb();
   if (!db) return [...memory.values()];
-  return (await tx<OutboxEntry[]>(STORE, "readonly", (s) => s.getAll() as IDBRequest<OutboxEntry[]>)) ?? [];
+  return (
+    (await tx<OutboxEntry[]>(
+      STORE,
+      "readonly",
+      (s) => s.getAll() as IDBRequest<OutboxEntry[]>,
+    )) ?? []
+  );
 }
 async function dbPut(e: OutboxEntry) {
   if (!(await openDb())) return void memory.set(e.key, e);
@@ -173,7 +190,8 @@ async function dbPut(e: OutboxEntry) {
 }
 /** Writes a change to an entry only if it is still stored: the service worker may have sent it meanwhile. */
 async function dbUpdate(e: OutboxEntry) {
-  if (!(await openDb())) return void (memory.has(e.key) && memory.set(e.key, e));
+  if (!(await openDb()))
+    return void (memory.has(e.key) && memory.set(e.key, e));
   await tx(STORE, "readwrite", (s) => {
     const cur = s.get(e.key);
     cur.onsuccess = () => {
@@ -241,7 +259,9 @@ async function save(key: string, patch: Partial<OutboxEntry>) {
   if (!cur) return;
   const next = { ...cur, ...patch };
   setEntries(entries.map((e) => (e.key === key ? next : e)));
-  await dbUpdate(next).catch((err) => console.error("outbox: couldn't save", err));
+  await dbUpdate(next).catch((err) =>
+    console.error("outbox: couldn't save", err),
+  );
 }
 
 /**
@@ -255,7 +275,11 @@ async function reloadFromDb(me: string, underLock: boolean) {
   setEntries(
     all
       .filter((e) => e.uid === me)
-      .map((e) => (underLock && e.state === "syncing" ? { ...e, state: "queued" as const } : e)),
+      .map((e) =>
+        underLock && e.state === "syncing"
+          ? { ...e, state: "queued" as const }
+          : e,
+      ),
   );
 }
 
@@ -271,7 +295,9 @@ type SyncRegistration = ServiceWorkerRegistration & {
 
 /** The browser can send waiting entries after pOS is closed (Chromium browsers: Chrome, Edge, Samsung Internet). */
 export const backgroundSyncSupported =
-  typeof window !== "undefined" && "serviceWorker" in navigator && "SyncManager" in window;
+  typeof window !== "undefined" &&
+  "serviceWorker" in navigator &&
+  "SyncManager" in window;
 
 let swReady: Promise<SyncRegistration> | null = null;
 /** "unknown" until this page has registered or removed it: a periodic sync from an earlier visit may still be on. */
@@ -293,7 +319,9 @@ function syncInBackground() {
         if (periodic !== "on" && reg.periodicSync) {
           periodic = "on";
           // Chrome only grants this to installed apps and picks the real interval itself (often about a day).
-          await reg.periodicSync.register(PERIODIC_TAG, { minInterval: 6 * 60 * 60_000 });
+          await reg.periodicSync.register(PERIODIC_TAG, {
+            minInterval: 6 * 60 * 60_000,
+          });
         }
       } else if (periodic !== "off") {
         periodic = "off";
@@ -337,29 +365,40 @@ function onChannel(ev: MessageEvent) {
 }
 
 /** Runs `fn` while holding the lock the service worker takes too; browsers without Web Locks just run it. */
-function withLock(fn: () => Promise<number>): Promise<number> {
-  return typeof navigator !== "undefined" && navigator.locks ? navigator.locks.request(LOCK, fn) : fn();
+async function withLock(fn: () => Promise<number>): Promise<number> {
+  return typeof navigator !== "undefined" && navigator.locks
+    ? await navigator.locks.request(LOCK, fn)
+    : fn();
 }
 
 /* ---- Sending ---- */
 
 /** Network trouble, a busy or failing server: worth another try later. */
-const retryable = (e: ApiError) => e.status === 0 || e.status === 408 || e.status === 429 || e.status >= 500;
+const retryable = (e: ApiError) =>
+  e.status === 0 || e.status === 408 || e.status === 429 || e.status >= 500;
 /** 5s, 10s, 20s … up to 10 minutes. */
-const backoff = (attempts: number) => Math.min(10 * 60_000, 5_000 * 2 ** Math.max(0, attempts - 1));
+const backoff = (attempts: number) =>
+  Math.min(10 * 60_000, 5_000 * 2 ** Math.max(0, attempts - 1));
 
 const newClientKey = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
     : `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
 
-function withPhotos(kind: OutboxKind, body: Record<string, unknown>, keys: string[]) {
+function withPhotos(
+  kind: OutboxKind,
+  body: Record<string, unknown>,
+  keys: string[],
+) {
   if (!keys.length) return body;
   if (kind === "request") {
-    const had = Array.isArray(body.photoKeys) ? (body.photoKeys as string[]) : [];
+    const had = Array.isArray(body.photoKeys)
+      ? (body.photoKeys as string[])
+      : [];
     return { ...body, photoKeys: [...had, ...keys].slice(0, 6) };
   }
-  if ((kind === "meter" || kind === "comment") && !body.photoKey) return { ...body, photoKey: keys[0] };
+  if ((kind === "meter" || kind === "comment") && !body.photoKey)
+    return { ...body, photoKey: keys[0] };
   return body;
 }
 
@@ -370,7 +409,9 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 function schedule() {
   clearTimeout(timer);
   timer = undefined;
-  const waits = entries.filter((e) => e.state === "failed" || e.state === "queued").map((e) => e.nextAt);
+  const waits = entries
+    .filter((e) => e.state === "failed" || e.state === "queued")
+    .map((e) => e.nextAt);
   if (!uid || !waits.length) return;
   const wait = Math.max(1_000, Math.min(...waits) - Date.now());
   timer = setTimeout(() => void syncOutbox(), wait);
@@ -385,23 +426,33 @@ async function sendOne(e: OutboxEntry): Promise<"sent" | "stop" | "next"> {
       const blob = left[0];
       try {
         const type = blob.type || "image/jpeg";
-        const up = await uploadPhoto(new File([blob], type === "image/png" ? "photo.png" : "photo.jpg", { type }));
+        const up = await uploadPhoto(
+          new File([blob], type === "image/png" ? "photo.png" : "photo.jpg", {
+            type,
+          }),
+        );
         photoKeys = [...photoKeys, up.key];
       } catch (err) {
         // A photo the server refuses (wrong type, too big) is left out rather than holding up the entry.
-        if (!(err instanceof ApiError) || retryable(err) || err.status === 401) throw err;
+        if (!(err instanceof ApiError) || retryable(err) || err.status === 401)
+          throw err;
       }
       left.shift();
       await save(e.key, { photos: [...left], photoKeys });
     }
-    await api(e.path, { body: { ...withPhotos(e.kind, e.body, photoKeys), clientKey: e.key } });
+    await api(e.path, {
+      body: { ...withPhotos(e.kind, e.body, photoKeys), clientKey: e.key },
+    });
     entries = entries.filter((x) => x.key !== e.key);
     emit();
-    await dbDelete(e.key).catch((err) => console.error("outbox: couldn't remove", err));
+    await dbDelete(e.key).catch((err) =>
+      console.error("outbox: couldn't remove", err),
+    );
     invalidate(...(REFRESH[e.kind] ?? []));
     return "sent";
   } catch (err) {
-    const ae = err instanceof ApiError ? err : new ApiError("Something went wrong.", 0);
+    const ae =
+      err instanceof ApiError ? err : new ApiError("Something went wrong.", 0);
     if (ae.status === 401) {
       await save(e.key, {
         state: "failed",
@@ -412,11 +463,21 @@ async function sendOne(e: OutboxEntry): Promise<"sent" | "stop" | "next"> {
     }
     if (retryable(ae)) {
       const attempts = e.attempts + 1;
-      await save(e.key, { state: "failed", attempts, nextAt: Date.now() + backoff(attempts), error: ae.message });
+      await save(e.key, {
+        state: "failed",
+        attempts,
+        nextAt: Date.now() + backoff(attempts),
+        error: ae.message,
+      });
       // No connection at all: the rest would fail the same way, so wait for the next chance.
       return ae.status === 0 ? "stop" : "next";
     }
-    await save(e.key, { state: "attention", error: ae.message, code: ae.code, attempts: e.attempts + 1 });
+    await save(e.key, {
+      state: "attention",
+      error: ae.message,
+      code: ae.code,
+      attempts: e.attempts + 1,
+    });
     return "next";
   }
 }
@@ -441,7 +502,9 @@ async function syncOutbox(): Promise<void> {
       // The service worker or another tab may have sent or changed entries since this page last looked.
       await reloadFromDb(me, true);
       let n = 0;
-      const due = entries.filter((e) => e.state !== "attention" && e.nextAt <= Date.now());
+      const due = entries.filter(
+        (e) => e.state !== "attention" && e.nextAt <= Date.now(),
+      );
       for (const e of due) {
         if (uid !== me) break; // signed out meanwhile
         const r = await sendOne(e);
@@ -466,7 +529,8 @@ async function syncOutbox(): Promise<void> {
       // Hidden or offline, this page's timer may never fire again, so the browser takes over. With nothing left
       // waiting, the same call stops the periodic sync.
       const away = document.visibilityState === "hidden" || !navigator.onLine;
-      if (away || !entries.some((e) => e.state !== "attention")) syncInBackground();
+      if (away || !entries.some((e) => e.state !== "attention"))
+        syncInBackground();
     }
   }
 }
@@ -506,7 +570,11 @@ export async function startOutbox(userId: string) {
   if (uid !== userId) return;
   // An entry left "syncing" by a closed app is simply due again.
   setEntries(
-    all.filter((e) => e.uid === userId).map((e) => (e.state === "syncing" ? { ...e, state: "queued" as const } : e)),
+    all
+      .filter((e) => e.uid === userId)
+      .map((e) =>
+        e.state === "syncing" ? { ...e, state: "queued" as const } : e,
+      ),
   );
   addEventListener("online", onOnline);
   addEventListener("pageshow", onPageShow);
@@ -552,7 +620,9 @@ interface QueueInput {
 async function enqueue(input: QueueInput): Promise<OutboxEntry> {
   if (!uid) throw new ApiError("Sign in again to save this.", 401);
   const photos = await Promise.all(
-    (input.photos ?? []).map((p) => (p instanceof File ? compressImage(p).catch(() => p) : Promise.resolve(p))),
+    (input.photos ?? []).map((p) =>
+      p instanceof File ? compressImage(p).catch(() => p) : Promise.resolve(p),
+    ),
   );
   const e: OutboxEntry = {
     key: input.key ?? newClientKey(),
@@ -586,12 +656,20 @@ type SendResult<T> = { queued: false; data: T } | { queued: true };
  * connection.
  * A refusal from the server (a wrong number, a missing field) is thrown as usual, so the form can show it.
  */
-export async function sendOrQueue<T>(input: QueueInput): Promise<SendResult<T>> {
+export async function sendOrQueue<T>(
+  input: QueueInput,
+): Promise<SendResult<T>> {
   const key = input.key ?? newClientKey();
-  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  const offline =
+    typeof navigator !== "undefined" && navigator.onLine === false;
   if (!offline && !input.photos?.length) {
     try {
-      return { queued: false, data: await api<T>(pathFor(input), { body: { ...input.body, clientKey: key } }) };
+      return {
+        queued: false,
+        data: await api<T>(pathFor(input), {
+          body: { ...input.body, clientKey: key },
+        }),
+      };
     } catch (e) {
       if (!(e instanceof ApiError) || !retryable(e)) throw e;
       // It may have reached the server: the same key makes the later retry return that row instead of a new one.
@@ -604,7 +682,10 @@ export async function sendOrQueue<T>(input: QueueInput): Promise<SendResult<T>> 
 /* ---- Actions from the outbox screen ---- */
 
 /** Tries an entry again now, optionally changing what is sent (e.g. confirming an unusual meter reading). */
-export async function retryEntry(key: string, bodyPatch?: Record<string, unknown>) {
+export async function retryEntry(
+  key: string,
+  bodyPatch?: Record<string, unknown>,
+) {
   const cur = entries.find((e) => e.key === key);
   if (!cur) return;
   await save(key, {
@@ -629,7 +710,9 @@ export async function discardEntry(key: string) {
 
 /** Tries everything that isn't waiting on the person, now. */
 export async function retryAll() {
-  const keys = entries.filter((e) => e.state === "failed" || e.state === "queued").map((e) => e.key);
+  const keys = entries
+    .filter((e) => e.state === "failed" || e.state === "queued")
+    .map((e) => e.key);
   for (const key of keys) await save(key, { nextAt: 0 });
   await syncOutbox();
 }

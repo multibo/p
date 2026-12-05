@@ -1,7 +1,7 @@
 /**
- * The pOS assistant (Workers AI on the server, worker/server/domain/assistant.ts). Every answer comes with `source`:
+ * The pOS assistant (AI Gateway on the server, worker/server/domain/assistant.ts). Every answer comes with `source`:
  * "ai" text is a draft to check before sending; "template" text was written by pOS from the numbers alone.
- * When Workers AI is off, slow or over its daily allowance, the server answers from the templates, so these calls
+ * When AI is off, slow or over its daily allowance, the server answers from the templates, so these calls
  * only fail for the usual reasons (offline, signed out, not found).
  */
 import { api } from "./api";
@@ -35,21 +35,41 @@ export interface ReportAnswerReply {
   link: string;
 }
 
-const lang = (l?: AssistantLang): AssistantLang => l ?? (getLocale() === "hi" ? "hi" : "en");
+const lang = (l?: AssistantLang): AssistantLang =>
+  l ?? (getLocale() === "hi" ? "hi" : "en");
 
 export const assistantStatus = () => api<{ ai: boolean }>("/api/assistant");
 
-export const draftReminder = (chargeId: number, opts: { tone: ReminderTone; lang?: AssistantLang; ai?: boolean }) =>
+export const draftReminder = (
+  chargeId: number,
+  opts: { tone: ReminderTone; lang?: AssistantLang; ai?: boolean },
+) =>
   api<ReminderDraft>("/api/assistant/reminder", {
-    body: { chargeId, tone: opts.tone, lang: lang(opts.lang), ai: opts.ai ?? true },
+    body: {
+      chargeId,
+      tone: opts.tone,
+      lang: lang(opts.lang),
+      ai: opts.ai ?? true,
+    },
   });
 
-export const summarizeRequest = (requestId: number, opts: { lang?: AssistantLang; ai?: boolean } = {}) =>
+export const summarizeRequest = (
+  requestId: number,
+  opts: { lang?: AssistantLang; ai?: boolean } = {},
+) =>
   api<RequestSummaryReply>(`/api/assistant/request/${requestId}`, {
     body: { lang: lang(opts.lang), ai: opts.ai ?? true },
   });
 
-export const askReports = (question: string, opts: { lang?: AssistantLang; propertyId?: number; ai?: boolean } = {}) =>
+export const askReports = (
+  question: string,
+  opts: { lang?: AssistantLang; propertyId?: number; ai?: boolean } = {},
+) =>
   api<ReportAnswerReply>("/api/assistant/ask", {
-    body: { question, lang: lang(opts.lang), propertyId: opts.propertyId, ai: opts.ai ?? true },
+    body: {
+      question,
+      lang: lang(opts.lang),
+      propertyId: opts.propertyId,
+      ai: opts.ai ?? true,
+    },
   });

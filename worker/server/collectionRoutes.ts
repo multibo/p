@@ -1,11 +1,39 @@
 import type { Hono } from "hono";
-import { and, eq, inArray } from "drizzle-orm";
-import { activityLog, charges, collectionNotes, db } from "../db/index.ts";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import {
+  activityLog,
+  chargeAdjustments,
+  charges,
+  collectionNotes,
+  db,
+} from "../db/index.ts";
 import { actorOf, roles, type Env } from "./core/auth.ts";
 import { body } from "./core/http.ts";
-import { addDays, cleanDate, cleanInt, cleanStr, oneOf, todayIST } from "./core/util.ts";
-import { ensureCharges, loadLedger, loadWorkspace, logActivity } from "./domain/data.ts";
-import { buildRound, followUpsFor, NOTE_KINDS, notesFor, todaysWork } from "./domain/collections.ts";
+import {
+  addDays,
+  cleanDate,
+  cleanInt,
+  cleanStr,
+  oneOf,
+  todayIST,
+} from "./core/util.ts";
+import {
+  ensureCharges,
+  insertPaymentIfDue,
+  loadLedger,
+  loadWorkspace,
+  lockCharge,
+  logActivity,
+  syncChargeStatus,
+} from "./domain/data.ts";
+import { afterPaymentConfirmed } from "./domain/automations.ts";
+import {
+  buildRound,
+  followUpsFor,
+  NOTE_KINDS,
+  notesFor,
+  todaysWork,
+} from "./domain/collections.ts";
 
 /*
  * Rent collection: follow-ups on a month's rent and the daily collection round (worker/server/domain/collections.ts).
@@ -16,6 +44,8 @@ import { buildRound, followUpsFor, NOTE_KINDS, notesFor, todaysWork } from "./do
  *   DELETE /api/followups/:id              owner   removes a follow-up logged by mistake
  *   POST   /api/charges/bulk/followups     owner   { ids, kind, note?, promiseOn?, followUpOn? } the same note on many
  *   POST   /api/charges/bulk/reminded      owner   { ids } logs a WhatsApp reminder on each
+ *   POST   /api/charges/bulk/paid          owner   { ids, paidOn?, note? } marks unpaid months paid in cash
+ *   POST   /api/charges/bulk/waive-fees    owner   { ids, reason } waives unwaived late fees across selected months
  */
 
 const MAX_BULK = 100;
@@ -42,17 +72,26 @@ function readNote(b: Record<string, unknown>, today: string): Input | string {
     promiseOn = cleanDate(b.promiseOn);
     if (!promiseOn) return "Pick the date they promised to pay.";
     if (promiseOn < today) return "A promise date can't be in the past.";
-    if (promiseOn > limit) return "Pick a promise date within the next four months.";
-    const given = b.promiseAmount !== undefined && b.promiseAmount !== null && b.promiseAmount !== "";
+    if (promiseOn > limit)
+      return "Pick a promise date within the next four months.";
+    const given =
+      b.promiseAmount !== undefined &&
+      b.promiseAmount !== null &&
+      b.promiseAmount !== "";
     promiseAmount = given ? cleanInt(b.promiseAmount, 1) : null;
     if (given && promiseAmount === null) return "Enter a valid amount.";
   }
   let followUpOn: string | null = null;
-  if (b.followUpOn !== undefined && b.followUpOn !== null && b.followUpOn !== "") {
+  if (
+    b.followUpOn !== undefined &&
+    b.followUpOn !== null &&
+    b.followUpOn !== ""
+  ) {
     followUpOn = cleanDate(b.followUpOn);
     if (!followUpOn) return "Pick a valid follow-up date.";
     if (followUpOn < today) return "A follow-up date can't be in the past.";
-    if (followUpOn > limit) return "Pick a follow-up date within the next four months.";
+    if (followUpOn > limit)
+      return "Pick a follow-up date within the next four months.";
   }
   if (kind === "snooze" && !followUpOn) return "Pick when to follow up.";
   if (kind === "note" && !note) return "Write a note.";
@@ -63,11 +102,15 @@ function readNote(b: Record<string, unknown>, today: string): Input | string {
 async function ownedCharges(ownerId: string, ids: number[]) {
   const ws = await loadWorkspace(ownerId);
   const tenancyIds = ws.tenancyRows.map((t) => t.id);
+  // A bad id in the URL (`/charges/abc/...`) is "not found", not a database error.
+  ids = ids.filter((id) => Number.isSafeInteger(id) && id > 0);
   if (!ids.length || !tenancyIds.length) return { ws, ids: [] as number[] };
   const rows = await db
     .select({ id: charges.id })
     .from(charges)
-    .where(and(inArray(charges.id, ids), inArray(charges.tenancyId, tenancyIds)));
+    .where(
+      and(inArray(charges.id, ids), inArray(charges.tenancyId, tenancyIds)),
+    );
   return { ws, ids: rows.map((r) => r.id) };
 }
 
@@ -83,15 +126,22 @@ export function registerCollectionRoutes(api: Hono<Env>) {
     const a = actorOf(c);
     const b = await body(c);
     const asked = readIds(b.ids);
-    if (!asked) return c.json({ error: "Select between 1 and 100 months." }, 400);
+    if (!asked)
+      return c.json({ error: "Select between 1 and 100 months." }, 400);
     // A promise amount only makes sense for one month; in bulk it is always "the whole balance".
     const input = readNote({ ...b, promiseAmount: null }, todayIST());
     if (typeof input === "string") return c.json({ error: input }, 400);
     const { ids } = await ownedCharges(a.ownerId, asked);
-    if (ids.length !== asked.length) return c.json({ error: "Some of these months couldn't be found." }, 404);
-    await db
-      .insert(collectionNotes)
-      .values(ids.map((chargeId) => ({ ...input, ownerId: a.ownerId, chargeId, createdBy: a.id })));
+    if (ids.length !== asked.length)
+      return c.json({ error: "Some of these months couldn't be found." }, 404);
+    await db.insert(collectionNotes).values(
+      ids.map((chargeId) => ({
+        ...input,
+        ownerId: a.ownerId,
+        chargeId,
+        createdBy: a.id,
+      })),
+    );
     await logActivity(a.id, `followup_${input.kind}`, "charges", ids.length);
     return c.json({ ok: true, count: ids.length });
   });
@@ -99,13 +149,158 @@ export function registerCollectionRoutes(api: Hono<Env>) {
   api.post("/charges/bulk/reminded", roles("owner"), async (c) => {
     const a = actorOf(c);
     const asked = readIds((await body(c)).ids);
-    if (!asked) return c.json({ error: "Select between 1 and 100 months." }, 400);
+    if (!asked)
+      return c.json({ error: "Select between 1 and 100 months." }, 400);
     const { ids } = await ownedCharges(a.ownerId, asked);
     if (ids.length)
-      await db
-        .insert(activityLog)
-        .values(ids.map((id) => ({ actorId: a.id, action: "remind", entity: "charge", entityId: String(id) })));
+      await db.insert(activityLog).values(
+        ids.map((id) => ({
+          actorId: a.id,
+          action: "remind",
+          entity: "charge",
+          entityId: String(id),
+        })),
+      );
     return c.json({ ok: true, count: ids.length });
+  });
+
+  api.post("/charges/bulk/paid", roles("owner"), async (c) => {
+    const a = actorOf(c);
+    const b = await body(c);
+    const asked = readIds(b.ids);
+    if (!asked)
+      return c.json({ error: "Select between 1 and 100 months." }, 400);
+    const today = todayIST();
+    const rawDate =
+      b.paidOn !== undefined && b.paidOn !== null && b.paidOn !== ""
+        ? cleanDate(b.paidOn)
+        : today;
+    if (!rawDate) return c.json({ error: "Pick a valid date." }, 400);
+    if (rawDate > today)
+      return c.json({ error: "Received date can't be in the future." }, 400);
+    const note = cleanStr(b.note, 200);
+    const { ids } = await ownedCharges(a.ownerId, asked);
+    if (ids.length !== asked.length)
+      return c.json({ error: "Some of these months couldn't be found." }, 404);
+
+    const paymentIds: number[] = [];
+    let skipped = 0;
+    let total = 0;
+    for (const id of ids) {
+      const live = await lockCharge(db, id);
+      if (!live || live.balance <= 0 || live.pending > 0) {
+        skipped++;
+        continue;
+      }
+      const paymentId = await insertPaymentIfDue(
+        {
+          chargeId: id,
+          amount: live.balance,
+          method: "cash",
+          utr: "",
+          status: "confirmed",
+          recordedBy: a.id,
+          paidOn: rawDate,
+          note,
+        },
+        { noPending: true },
+      );
+      if (paymentId === null) {
+        skipped++;
+        continue;
+      }
+      await syncChargeStatus(id);
+      await afterPaymentConfirmed(a.ownerId, paymentId);
+      paymentIds.push(paymentId);
+      total += live.balance;
+    }
+    if (!paymentIds.length) {
+      return c.json(
+        { error: "None of the selected months can be marked paid right now." },
+        409,
+      );
+    }
+    await logActivity(a.id, "bulk_paid", "charges", paymentIds.length);
+    return c.json({
+      ok: true,
+      count: paymentIds.length,
+      skipped,
+      total,
+      paymentIds,
+    });
+  });
+
+  api.post("/charges/bulk/waive-fees", roles("owner"), async (c) => {
+    const a = actorOf(c);
+    const b = await body(c);
+    const asked = readIds(b.ids);
+    if (!asked)
+      return c.json({ error: "Select between 1 and 100 months." }, 400);
+    const reason = cleanStr(b.reason, 200);
+    if (!reason)
+      return c.json({ error: "Say why the fees are being waived." }, 400);
+    const { ids } = await ownedCharges(a.ownerId, asked);
+    if (ids.length !== asked.length)
+      return c.json({ error: "Some of these months couldn't be found." }, 404);
+
+    const fees = await db
+      .select()
+      .from(chargeAdjustments)
+      .where(
+        and(
+          eq(chargeAdjustments.ownerId, a.ownerId),
+          eq(chargeAdjustments.kind, "late_fee"),
+          inArray(chargeAdjustments.chargeId, ids),
+          isNull(chargeAdjustments.waivedAt),
+        ),
+      )
+      .orderBy(chargeAdjustments.chargeId, chargeAdjustments.id);
+
+    let waived = 0;
+    let skippedPaid = 0;
+    let amount = 0;
+    const touched = new Set<number>();
+    const now = new Date();
+    for (const fee of fees) {
+      try {
+        const done = await db
+          .update(chargeAdjustments)
+          .set({ waivedAt: now, waivedBy: a.id, waiveReason: reason })
+          .where(
+            and(
+              eq(chargeAdjustments.id, fee.id),
+              eq(chargeAdjustments.ownerId, a.ownerId),
+              isNull(chargeAdjustments.waivedAt),
+            ),
+          )
+          .returning({ id: chargeAdjustments.id });
+        if (done.length) {
+          waived++;
+          amount += fee.amount;
+          touched.add(fee.chargeId);
+        }
+      } catch (e) {
+        if (
+          /pos:fee_already_paid/.test(
+            String((e as Error)?.message ?? e) +
+              String((e as Error)?.cause ?? ""),
+          )
+        ) {
+          skippedPaid++;
+          continue;
+        }
+        throw e;
+      }
+    }
+    for (const chargeId of touched) await syncChargeStatus(chargeId);
+    if (waived > 0) await logActivity(a.id, "bulk_waive", "late_fees", waived);
+    return c.json({
+      ok: true,
+      waived,
+      skippedPaid,
+      amount,
+      charges: touched.size,
+    });
   });
   api.get("/collections/round", roles("owner"), async (c) => {
     const a = actorOf(c);
@@ -116,7 +311,9 @@ export function registerCollectionRoutes(api: Hono<Env>) {
     const follow = await followUpsFor(a.ownerId, rows);
     const { queue, later } = buildRound(rows, follow, today);
     const done = await todaysWork(a.ownerId, rows, today);
-    return c.json({ today, queue, later, done }, 200, { "cache-control": "private, no-store" });
+    return c.json({ today, queue, later, done }, 200, {
+      "cache-control": "private, no-store",
+    });
   });
 
   api.get("/charges/:id/followups", roles("owner"), async (c) => {
@@ -124,9 +321,13 @@ export function registerCollectionRoutes(api: Hono<Env>) {
     const id = Number(c.req.param("id"));
     const { ws, ids } = await ownedCharges(a.ownerId, [id]);
     if (!ids.length) return c.json({ error: "Charge not found." }, 404);
-    const [row] = await loadLedger(ws).then((rs) => rs.filter((r) => r.id === id));
+    const [row] = await loadLedger(ws).then((rs) =>
+      rs.filter((r) => r.id === id),
+    );
     const notes = await notesFor(a.ownerId, id);
-    const summary = row ? ((await followUpsFor(a.ownerId, [row])).get(id) ?? null) : null;
+    const summary = row
+      ? ((await followUpsFor(a.ownerId, [row])).get(id) ?? null)
+      : null;
     return c.json({ notes, summary });
   });
 
@@ -150,7 +351,9 @@ export function registerCollectionRoutes(api: Hono<Env>) {
     const id = Number(c.req.param("id"));
     const gone = await db
       .delete(collectionNotes)
-      .where(and(eq(collectionNotes.id, id), eq(collectionNotes.ownerId, a.ownerId)))
+      .where(
+        and(eq(collectionNotes.id, id), eq(collectionNotes.ownerId, a.ownerId)),
+      )
       .returning({ id: collectionNotes.id });
     if (!gone.length) return c.json({ error: "Follow-up not found." }, 404);
     return c.json({ ok: true });

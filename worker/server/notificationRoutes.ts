@@ -27,7 +27,9 @@ async function unreadCount(userId: string) {
   const [r] = await db
     .select({ n: count() })
     .from(notifications)
-    .where(and(eq(notifications.recipientId, userId), isNull(notifications.readAt)));
+    .where(
+      and(eq(notifications.recipientId, userId), isNull(notifications.readAt)),
+    );
   return Number(r?.n ?? 0);
 }
 
@@ -72,10 +74,18 @@ export function registerNotificationRoutes(api: Hono<Env>) {
     const a = actorOf(c);
     const b = await body(c);
     const ids = Array.isArray(b.ids)
-      ? [...new Set(b.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 200)
+      ? [
+          ...new Set(
+            b.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0),
+          ),
+        ].slice(0, 200)
       : null;
-    if (ids && !ids.length) return c.json({ ok: true, unread: await unreadCount(a.id) });
-    const mine = and(eq(notifications.recipientId, a.id), isNull(notifications.readAt));
+    if (ids && !ids.length)
+      return c.json({ ok: true, unread: await unreadCount(a.id) });
+    const mine = and(
+      eq(notifications.recipientId, a.id),
+      isNull(notifications.readAt),
+    );
     await db
       .update(notifications)
       .set({ readAt: new Date() })
@@ -94,19 +104,36 @@ export function registerNotificationRoutes(api: Hono<Env>) {
     const a = actorOf(c);
     const b = await body(c);
     const endpoint = typeof b.endpoint === "string" ? b.endpoint.trim() : "";
-    const keys = (b.keys && typeof b.keys === "object" ? b.keys : {}) as Record<string, unknown>;
+    const keys = (b.keys && typeof b.keys === "object" ? b.keys : {}) as Record<
+      string,
+      unknown
+    >;
     const p256dh = typeof keys.p256dh === "string" ? keys.p256dh.trim() : "";
     const auth = typeof keys.auth === "string" ? keys.auth.trim() : "";
-    let ok = endpoint.length > 0 && endpoint.length <= 1000 && isPushEndpoint(endpoint);
+    let ok =
+      endpoint.length > 0 &&
+      endpoint.length <= 1000 &&
+      isPushEndpoint(endpoint);
     // An uncompressed P-256 point is 87 base64url characters; the auth secret is 16 bytes (22 characters).
     ok &&= B64URL.test(p256dh) && p256dh.length >= 80 && p256dh.length <= 100;
     ok &&= B64URL.test(auth) && auth.length >= 16 && auth.length <= 44;
-    if (!ok) return c.json({ error: "This browser sent a push subscription pOS can't use." }, 400);
+    if (!ok)
+      return c.json(
+        { error: "This browser sent a push subscription pOS can't use." },
+        400,
+      );
     const userAgent = (c.req.header("user-agent") ?? "").slice(0, 200);
     // One row per browser: signing in as someone else on the same browser moves the subscription to them.
     await db
       .insert(pushSubscriptions)
-      .values({ userId: a.id, ownerId: a.ownerId, endpoint, p256dh, auth, userAgent })
+      .values({
+        userId: a.id,
+        ownerId: a.ownerId,
+        endpoint,
+        p256dh,
+        auth,
+        userAgent,
+      })
       .onConflictDoUpdate({
         target: pushSubscriptions.endpoint,
         set: { userId: a.id, ownerId: a.ownerId, p256dh, auth, userAgent },
@@ -121,7 +148,12 @@ export function registerNotificationRoutes(api: Hono<Env>) {
     if (!endpoint) return c.json({ error: "No subscription given." }, 400);
     const gone = await db
       .delete(pushSubscriptions)
-      .where(and(eq(pushSubscriptions.endpoint, endpoint), eq(pushSubscriptions.userId, a.id)))
+      .where(
+        and(
+          eq(pushSubscriptions.endpoint, endpoint),
+          eq(pushSubscriptions.userId, a.id),
+        ),
+      )
       .returning({ id: pushSubscriptions.id });
     return c.json({ ok: true, removed: gone.length });
   });
@@ -129,14 +161,20 @@ export function registerNotificationRoutes(api: Hono<Env>) {
   /** A test notification to yourself: an inbox row, pushed right away to every browser you've turned push on in. */
   api.post("/push/test", everyone, async (c) => {
     const a = actorOf(c);
-    const [{ n }] = await db.select({ n: count() }).from(pushSubscriptions).where(eq(pushSubscriptions.userId, a.id));
+    const [{ n }] = await db
+      .select({ n: count() })
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.userId, a.id));
     await notify([
       {
         ownerId: a.ownerId,
         recipientId: a.id,
         kind: "push_test",
         title: "Notifications are on",
-        body: cleanStr("This is how pOS will tell you about payments, requests and leases.", 200),
+        body: cleanStr(
+          "This is how pOS will tell you about payments, requests and leases.",
+          200,
+        ),
         url: "/notifications",
         dedupe: `push_test:${Date.now()}`,
       },

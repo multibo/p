@@ -18,19 +18,26 @@ export function dayLabel(d: string, today = todayISO()) {
   if (d === today) return tr("Today");
   if (d === addDaysISO(today, 1)) return tr("Tomorrow");
   if (d === addDaysISO(today, -1)) return tr("Yesterday");
-  const wd = new Intl.DateTimeFormat("en-IN", { weekday: "short", timeZone: "UTC" }).format(new Date(d));
+  const wd = new Intl.DateTimeFormat("en-IN", {
+    weekday: "short",
+    timeZone: "UTC",
+  }).format(new Date(d));
   return `${tr(wd)} ${dateLabel(d)}`;
 }
 
 /** The next date (after today) that falls on day `n` of a month: salary days, "I'll pay on the 10th". */
 function nextDayOfMonth(today: string, n: number) {
   const [y, m, d] = today.split("-").map(Number);
-  const pick = d < n ? new Date(Date.UTC(y, m - 1, n)) : new Date(Date.UTC(y, m, n));
+  const pick =
+    d < n ? new Date(Date.UTC(y, m - 1, n)) : new Date(Date.UTC(y, m, n));
   return pick.toISOString().slice(0, 10);
 }
 
 /** One-tap promise and follow-up dates: the next few days and the usual salary days. */
-export function quickDates(today = todayISO(), withToday = true): { value: string; label: string }[] {
+export function quickDates(
+  today = todayISO(),
+  withToday = true,
+): { value: string; label: string }[] {
   const out: { value: string; label: string }[] = [];
   const add = (value: string, label: string) => {
     if (!out.some((o) => o.value === value)) out.push({ value, label });
@@ -56,13 +63,19 @@ export function followBadge(
   if (!f) return null;
   switch (f.state) {
     case "broken":
-      return { text: tr("Promise missed · {date}", { date: dateLabel(f.promiseOn) }), tone: "red", icon: "alert" };
+      return {
+        text: tr("Promise missed · {date}", { date: dateLabel(f.promiseOn) }),
+        tone: "red",
+        icon: "alert",
+      };
     case "promised":
       return {
         text:
           f.promiseOn === today
             ? tr("Promised today")
-            : tr("Promised {date}", { date: dayLabel(f.promiseOn ?? today, today) }),
+            : tr("Promised {date}", {
+                date: dayLabel(f.promiseOn ?? today, today),
+              }),
         tone: "purple",
         icon: "calendar",
       };
@@ -70,27 +83,42 @@ export function followBadge(
       return { text: tr("Follow up today"), tone: "orange", icon: "bell" };
     case "waiting":
       return {
-        text: tr("On hold till {date}", { date: dayLabel(f.followUpOn ?? today, today) }),
+        text: tr("On hold till {date}", {
+          date: dayLabel(f.followUpOn ?? today, today),
+        }),
         tone: "gray",
         icon: "clock",
       };
   }
   if (f.lastKind === "remind" && f.remindedAt)
-    return { text: tr("Reminded {when}", { when: ago(f.remindedAt) }), tone: "blue", icon: "chat" };
+    return {
+      text: tr("Reminded {when}", { when: ago(f.remindedAt) }),
+      tone: "blue",
+      icon: "chat",
+    };
   return null;
 }
 
 /** "today", "yesterday", "3 days ago" for a timestamp. */
 export function ago(iso: string, today = todayISO()) {
-  const d = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(iso));
+  const d = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+  }).format(new Date(iso));
   const days = Math.round((Date.parse(today) - Date.parse(d)) / 86_400_000);
   if (days <= 0) return tr("today");
   if (days === 1) return tr("yesterday");
   return tr("{n} days ago", { n: days });
 }
 
-export const KIND: Record<FollowKind | "remind", { label: string; icon: IconName; tone: string }> = {
-  promise: { label: "Promised to pay", icon: "calendar", tone: "var(--purple-fill)" },
+export const KIND: Record<
+  FollowKind | "remind",
+  { label: string; icon: IconName; tone: string }
+> = {
+  promise: {
+    label: "Promised to pay",
+    icon: "calendar",
+    tone: "var(--purple-fill)",
+  },
   call: { label: "Spoke to them", icon: "phone", tone: "var(--accent-fill)" },
   no_answer: { label: "No answer", icon: "phone", tone: "var(--gray-text)" },
   visit: { label: "Visited", icon: "home", tone: "var(--indigo)" },
@@ -101,7 +129,16 @@ export const KIND: Record<FollowKind | "remind", { label: string; icon: IconName
 
 /** The WhatsApp message that fits: a heads-up before the due date, a nudge after a missed promise, or the reminder. */
 export function smartReminder(
-  r: Pick<LedgerRow, "tenantName" | "month" | "balance" | "dueDate" | "unitLabel" | "overdue" | "followUp">,
+  r: Pick<
+    LedgerRow,
+    | "tenantName"
+    | "month"
+    | "balance"
+    | "dueDate"
+    | "unitLabel"
+    | "overdue"
+    | "followUp"
+  >,
   owner: string,
   today = todayISO(),
 ) {
@@ -116,7 +153,14 @@ export function smartReminder(
 
 /** Everything that shows follow-ups. */
 export function refreshFollowUps() {
-  invalidate("/api/ledger", "/api/dashboard", "/api/collections", "/api/charges", "/api/reminders");
+  invalidate(
+    "/api/ledger",
+    "/api/dashboard",
+    "/api/collections",
+    "/api/charges",
+    "/api/reminders",
+    "/api/tenants",
+  );
 }
 
 export interface FollowInput {

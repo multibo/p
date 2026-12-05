@@ -10,8 +10,17 @@
  */
 import { eq } from "drizzle-orm";
 import { db, insightCache } from "../../db/index.ts";
-import { buildInsights, insightAlerts, type Insight } from "../../../shared/smart/insights.ts";
-import { loadLedger, loadWorkspace, type LedgerRow, type Workspace } from "./data.ts";
+import {
+  buildInsights,
+  insightAlerts,
+  type Insight,
+} from "../../../shared/smart/insights.ts";
+import {
+  loadLedger,
+  loadWorkspace,
+  type LedgerRow,
+  type Workspace,
+} from "./data.ts";
 import { syncVersion } from "./proofs.ts";
 import { announce } from "./notifications.ts";
 import { monthOf, todayIST } from "../core/util.ts";
@@ -41,7 +50,9 @@ const slimRow = (r: LedgerRow): SlimInsightRow => ({
 });
 
 function slim(list: Insight<LedgerRow>[]): ServerInsight[] {
-  return list.map(({ rows, ...rest }) => (rows ? { ...rest, rows: rows.map(slimRow) } : rest));
+  return list.map(({ rows, ...rest }) =>
+    rows ? { ...rest, rows: rows.map(slimRow) } : rest,
+  );
 }
 
 /** How many cards are cached; Home shows the first three that the owner hasn't hidden. */
@@ -59,15 +70,28 @@ async function compute(ownerId: string, ws?: Workspace) {
   const today = todayIST();
   const month = monthOf(today);
   const rows = await loadLedger(ws ?? (await loadWorkspace(ownerId)));
-  return { today, month, rows, insights: slim(buildInsights(rows, month, today, LIMIT)) };
+  return {
+    today,
+    month,
+    rows,
+    insights: slim(buildInsights(rows, month, today, LIMIT)),
+  };
 }
 
-async function store(ownerId: string, day: string, version: number, data: ServerInsight[]) {
+async function store(
+  ownerId: string,
+  day: string,
+  version: number,
+  data: ServerInsight[],
+) {
   try {
     await db
       .insert(insightCache)
       .values({ ownerId, day, version, data, updatedAt: new Date() })
-      .onConflictDoUpdate({ target: insightCache.ownerId, set: { day, version, data, updatedAt: new Date() } });
+      .onConflictDoUpdate({
+        target: insightCache.ownerId,
+        set: { day, version, data, updatedAt: new Date() },
+      });
   } catch (e) {
     // A cache that can't be written only costs a recomputation next time.
     console.error("insight cache write failed", e);
@@ -75,13 +99,25 @@ async function store(ownerId: string, day: string, version: number, data: Server
 }
 
 /** The workspace's insight cards, from the cache when nothing has changed since they were worked out today. */
-export async function workspaceInsights(ownerId: string, opts: { fresh?: boolean } = {}): Promise<InsightSet> {
+export async function workspaceInsights(
+  ownerId: string,
+  opts: { fresh?: boolean } = {},
+): Promise<InsightSet> {
   const day = todayIST();
   const version = await syncVersion(ownerId);
   if (!opts.fresh) {
-    const [hit] = await db.select().from(insightCache).where(eq(insightCache.ownerId, ownerId));
+    const [hit] = await db
+      .select()
+      .from(insightCache)
+      .where(eq(insightCache.ownerId, ownerId));
     if (hit && hit.day === day && hit.version === version)
-      return { day, month: monthOf(day), version, cached: true, insights: hit.data as ServerInsight[] };
+      return {
+        day,
+        month: monthOf(day),
+        version,
+        cached: true,
+        insights: hit.data as ServerInsight[],
+      };
   }
   const r = await compute(ownerId);
   await store(ownerId, day, version, r.insights);
@@ -102,7 +138,10 @@ export async function runInsightAlerts(ownerId: string): Promise<number> {
     alerts.map((a) => ({
       ownerId,
       recipientId: ownerId,
-      kind: a.kind === "dueTomorrow" ? ("insight_due" as const) : ("insight_late" as const),
+      kind:
+        a.kind === "dueTomorrow"
+          ? ("insight_due" as const)
+          : ("insight_late" as const),
       title: a.title,
       body: a.body,
       url: `/tenants/${a.row.tenantId}`,

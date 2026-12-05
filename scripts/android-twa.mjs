@@ -32,10 +32,14 @@ let origin;
 try {
   origin = new URL((process.env.APP_URL || "").trim()).origin;
 } catch {
-  fail("set APP_URL to the app's address, e.g. APP_URL=https://pos.example.com");
+  fail(
+    "set APP_URL to the app's address, e.g. APP_URL=https://pos.example.com",
+  );
 }
 const host = new URL(origin).host;
-const packageId = (process.env.ANDROID_PACKAGE || "").trim() || `app.pos.${host.split(".")[0].replace(/\W/g, "")}.twa`;
+const packageId =
+  (process.env.ANDROID_PACKAGE || "").trim() ||
+  `app.pos.${host.split(".")[0].replace(/\W/g, "")}.twa`;
 
 const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
 const existing = existsSync(out) ? JSON.parse(await readFile(out, "utf8")) : {};
@@ -75,11 +79,25 @@ const twa = {
     action: "/share-target",
     method: "POST",
     enctype: "multipart/form-data",
-    params: { title: "title", text: "text", files: [{ name: "file", accept: ["image/*"] }] },
+    params: {
+      title: "title",
+      text: "text",
+      files: [{ name: "file", accept: ["image/*"] }],
+    },
   },
   shortcuts: [
-    { name: "Scan a payment", shortName: "Scan", url: "/scan", chosenIconUrl: `${origin}/icons/icon-192.png` },
-    { name: "Rent", shortName: "Rent", url: "/rent", chosenIconUrl: `${origin}/icons/icon-192.png` },
+    {
+      name: "Scan a payment",
+      shortName: "Scan",
+      url: "/scan",
+      chosenIconUrl: `${origin}/icons/icon-192.png`,
+    },
+    {
+      name: "Rent",
+      shortName: "Rent",
+      url: "/rent",
+      chosenIconUrl: `${origin}/icons/icon-192.png`,
+    },
   ],
 };
 
@@ -89,14 +107,22 @@ console.log(`wrote android/twa-manifest.json (${packageId} → ${host})`);
 
 const sha = (process.env.ANDROID_SHA256 || "").trim().toUpperCase();
 if (sha) {
-  if (!/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(sha)) fail("ANDROID_SHA256 must look like AB:CD:… (32 pairs)");
+  if (!/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(sha))
+    fail("ANDROID_SHA256 must look like AB:CD:… (32 pairs)");
   const links = [
     {
       relation: ["delegate_permission/common.handle_all_urls"],
-      target: { namespace: "android_app", package_name: twa.packageId, sha256_cert_fingerprints: [sha] },
+      target: {
+        namespace: "android_app",
+        package_name: twa.packageId,
+        sha256_cert_fingerprints: [sha],
+      },
     },
   ];
   await mkdir(join(root, "public", ".well-known"), { recursive: true });
-  await writeFile(join(root, "public", ".well-known", "assetlinks.json"), `${JSON.stringify(links, null, 2)}\n`);
+  await writeFile(
+    join(root, "public", ".well-known", "assetlinks.json"),
+    `${JSON.stringify(links, null, 2)}\n`,
+  );
   console.log("wrote public/.well-known/assetlinks.json");
 }

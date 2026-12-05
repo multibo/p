@@ -1,4 +1,12 @@
-import { and, count, eq, getTableColumns, getTableName, inArray, sql } from "drizzle-orm";
+import {
+  and,
+  count,
+  eq,
+  getTableColumns,
+  getTableName,
+  inArray,
+  sql,
+} from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import {
   automations,
@@ -44,8 +52,7 @@ import {
  *    go in without them and the trigger puts them back, so every total ends up exactly as it was. Meter bills only
  *    move on UPDATE, so they need no special care; the payment triggers check every confirmed payment against its
  *    month, and the credit trigger checks the advance balance never dips below zero, as each row is inserted.
- *  - Columns a backup doesn't have (a backup made before the column existed, for example one exported from the old
- *    Cloudflare D1 deployment) take their defaults.
+ *  - Columns a backup doesn't have take their defaults.
  *  - Photos aren't in a backup. Photo keys are kept only when the photo is still stored for this workspace.
  *  - Everything is written in one transaction: any failure leaves the workspace empty.
  */
@@ -57,7 +64,10 @@ export class RestoreError extends Error {}
 /** The workspace has no properties and no tenants (everything else in a backup hangs off those). */
 export async function workspaceIsEmpty(ownerId: string): Promise<boolean> {
   const [[p], [t]] = await db.batch([
-    db.select({ n: count() }).from(properties).where(eq(properties.ownerId, ownerId)),
+    db
+      .select({ n: count() })
+      .from(properties)
+      .where(eq(properties.ownerId, ownerId)),
     db.select({ n: count() }).from(tenants).where(eq(tenants.ownerId, ownerId)),
   ]);
   return (p?.n ?? 0) === 0 && (t?.n ?? 0) === 0;
@@ -93,16 +103,35 @@ type TableKey =
   | "tenancyAddons"
   | "tenancyCredits"
   | "collectionNotes";
-type Ref = "owner" | "person" | "clear" | "photo" | "photos" | { to: TableKey; optional?: boolean };
+type Ref =
+  | "owner"
+  | "person"
+  | "clear"
+  | "photo"
+  | "photos"
+  | { to: TableKey; optional?: boolean };
 
 /** Insert order matters: every table comes after the tables it points at. */
 
 const SPECS: Record<TableKey, { table: PgTable; refs: Record<string, Ref> }> = {
   properties: { table: properties, refs: { ownerId: "owner" } },
   units: { table: units, refs: { propertyId: { to: "properties" } } },
-  tenants: { table: tenants, refs: { ownerId: "owner", userId: "clear", clientKey: "clear" } },
-  tenancies: { table: tenancies, refs: { unitId: { to: "units" }, tenantId: { to: "tenants" } } },
-  leaseTerms: { table: leaseTerms, refs: { ownerId: "owner", tenancyId: { to: "tenancies" }, createdBy: "person" } },
+  tenants: {
+    table: tenants,
+    refs: { ownerId: "owner", userId: "clear", clientKey: "clear" },
+  },
+  tenancies: {
+    table: tenancies,
+    refs: { unitId: { to: "units" }, tenantId: { to: "tenants" } },
+  },
+  leaseTerms: {
+    table: leaseTerms,
+    refs: {
+      ownerId: "owner",
+      tenancyId: { to: "tenancies" },
+      createdBy: "person",
+    },
+  },
   charges: { table: charges, refs: { tenancyId: { to: "tenancies" } } },
   chargeAdjustments: {
     table: chargeAdjustments,
@@ -110,7 +139,12 @@ const SPECS: Record<TableKey, { table: PgTable; refs: Record<string, Ref> }> = {
   },
   paymentBatches: {
     table: paymentBatches,
-    refs: { ownerId: "owner", tenancyId: { to: "tenancies" }, recordedBy: "person", voidedBy: "person" },
+    refs: {
+      ownerId: "owner",
+      tenancyId: { to: "tenancies" },
+      recordedBy: "person",
+      voidedBy: "person",
+    },
   },
   payments: {
     table: payments,
@@ -123,7 +157,11 @@ const SPECS: Record<TableKey, { table: PgTable; refs: Record<string, Ref> }> = {
   },
   recurringExpenses: {
     table: recurringExpenses,
-    refs: { ownerId: "owner", propertyId: { to: "properties" }, createdBy: "person" },
+    refs: {
+      ownerId: "owner",
+      propertyId: { to: "properties" },
+      createdBy: "person",
+    },
   },
   expenses: {
     table: expenses,
@@ -146,7 +184,12 @@ const SPECS: Record<TableKey, { table: PgTable; refs: Record<string, Ref> }> = {
   },
   requestComments: {
     table: requestComments,
-    refs: { requestId: { to: "maintenanceRequests" }, authorId: "person", photoPath: "photo", clientKey: "clear" },
+    refs: {
+      requestId: { to: "maintenanceRequests" },
+      authorId: "person",
+      photoPath: "photo",
+      clientKey: "clear",
+    },
   },
   meterReadings: {
     table: meterReadings,
@@ -170,13 +213,24 @@ const SPECS: Record<TableKey, { table: PgTable; refs: Record<string, Ref> }> = {
   },
   settlements: {
     table: settlements,
-    refs: { ownerId: "owner", tenancyId: { to: "tenancies" }, finalizedBy: "person" },
+    refs: {
+      ownerId: "owner",
+      tenancyId: { to: "tenancies" },
+      finalizedBy: "person",
+    },
   },
-  settlementDeductions: { table: settlementDeductions, refs: { settlementId: { to: "settlements" } } },
+  settlementDeductions: {
+    table: settlementDeductions,
+    refs: { settlementId: { to: "settlements" } },
+  },
   automations: { table: automations, refs: { ownerId: "owner" } },
   tenancyAddons: {
     table: tenancyAddons,
-    refs: { ownerId: "owner", tenancyId: { to: "tenancies" }, createdBy: "person" },
+    refs: {
+      ownerId: "owner",
+      tenancyId: { to: "tenancies" },
+      createdBy: "person",
+    },
   },
   tenancyCredits: {
     table: tenancyCredits,
@@ -190,7 +244,11 @@ const SPECS: Record<TableKey, { table: PgTable; refs: Record<string, Ref> }> = {
   },
   collectionNotes: {
     table: collectionNotes,
-    refs: { ownerId: "owner", chargeId: { to: "charges" }, createdBy: "person" },
+    refs: {
+      ownerId: "owner",
+      chargeId: { to: "charges" },
+      createdBy: "person",
+    },
   },
 };
 
@@ -207,34 +265,59 @@ export type { TableKey };
 export type RestoreCounts = Record<TableKey, number>;
 
 /** Checks the outer shape and returns each table's rows. Shared by the restore and its preview. */
-export function readBackup(doc: unknown): { owner: Row; rows: Record<TableKey, Row[]> } {
-  if (!doc || typeof doc !== "object") throw new RestoreError("This file isn't a pOS backup.");
+export function readBackup(doc: unknown): {
+  owner: Row;
+  rows: Record<TableKey, Row[]>;
+} {
+  if (!doc || typeof doc !== "object")
+    throw new RestoreError("This file isn't a pOS backup.");
   const d = doc as Row;
   if (d.app !== "pOS") throw new RestoreError("This file isn't a pOS backup.");
-  if (d.version !== 1) throw new RestoreError("This backup was made by a newer version of pOS. Update the app first.");
-  if (!d.owner || typeof d.owner !== "object" || typeof (d.owner as Row).id !== "string")
-    throw new RestoreError("This backup has no owner, so it can't be restored.");
+  if (d.version !== 1)
+    throw new RestoreError(
+      "This backup was made by a newer version of pOS. Update the app first.",
+    );
+  if (
+    !d.owner ||
+    typeof d.owner !== "object" ||
+    typeof (d.owner as Row).id !== "string"
+  )
+    throw new RestoreError(
+      "This backup has no owner, so it can't be restored.",
+    );
   const rows = {} as Record<TableKey, Row[]>;
   let total = 0;
   for (const key of ORDER) {
     const list = d[key] ?? [];
-    if (!Array.isArray(list) || list.some((r) => !r || typeof r !== "object" || Array.isArray(r)))
+    if (
+      !Array.isArray(list) ||
+      list.some((r) => !r || typeof r !== "object" || Array.isArray(r))
+    )
       throw new RestoreError(`The backup's ${key} list is damaged.`);
     rows[key] = list as Row[];
     total += list.length;
   }
-  if (total > MAX_ROWS) throw new RestoreError("This backup is too large to restore in the app.");
+  if (total > MAX_ROWS)
+    throw new RestoreError("This backup is too large to restore in the app.");
   return { owner: d.owner as Row, rows };
 }
 
 /** One column value, checked against the column's type. Throws on anything the app would never have written. */
-type Col = { columnType: string; notNull: boolean; hasDefault: boolean; name: string };
+type Col = {
+  columnType: string;
+  notNull: boolean;
+  hasDefault: boolean;
+  name: string;
+};
 
 /** Marks a column the backup doesn't have: the row is inserted without it, so the column's default applies. */
 const SKIP = Symbol("skip");
 
 function columnValue(key: TableKey, col: Col, v: unknown): unknown {
-  const bad = () => new RestoreError(`The backup has an unexpected value in ${key}.${col.name}.`);
+  const bad = () =>
+    new RestoreError(
+      `The backup has an unexpected value in ${key}.${col.name}.`,
+    );
   if (v === undefined && col.hasDefault) return SKIP;
   if (v === null || v === undefined) {
     if (col.notNull) throw bad();
@@ -242,7 +325,12 @@ function columnValue(key: TableKey, col: Col, v: unknown): unknown {
   }
   switch (col.columnType) {
     case "PgInteger":
-      if (typeof v !== "number" || !Number.isSafeInteger(v) || Math.abs(v) > 2_147_483_647) throw bad();
+      if (
+        typeof v !== "number" ||
+        !Number.isSafeInteger(v) ||
+        Math.abs(v) > 2_147_483_647
+      )
+        throw bad();
       return v;
     case "PgDoublePrecision":
       if (typeof v !== "number" || !Number.isFinite(v)) throw bad();
@@ -251,7 +339,8 @@ function columnValue(key: TableKey, col: Col, v: unknown): unknown {
       if (typeof v !== "boolean") throw bad();
       return v;
     case "PgTimestamp": {
-      const t = typeof v === "string" || typeof v === "number" ? new Date(v) : null;
+      const t =
+        typeof v === "string" || typeof v === "number" ? new Date(v) : null;
       if (!t || Number.isNaN(t.getTime())) throw bad();
       return t;
     }
@@ -292,7 +381,10 @@ function chunks(rows: Row[]): Row[][] {
   let size = 0;
   for (const r of rows) {
     const s = JSON.stringify(r).length;
-    if (cur.length && (cur.length >= MAX_CHUNK_ROWS || size + s > MAX_CHUNK_CHARS)) {
+    if (
+      cur.length &&
+      (cur.length >= MAX_CHUNK_ROWS || size + s > MAX_CHUNK_CHARS)
+    ) {
       out.push(cur);
       cur = [];
       size = 0;
@@ -305,15 +397,21 @@ function chunks(rows: Row[]): Row[][] {
 }
 
 /** Restores `doc` into `ownerId`'s workspace, which must be empty. Returns how many rows went into each table. */
-export async function restoreBackup(ownerId: string, doc: unknown): Promise<RestoreCounts> {
+export async function restoreBackup(
+  ownerId: string,
+  doc: unknown,
+): Promise<RestoreCounts> {
   const { owner, rows } = readBackup(doc);
   if (!(await workspaceIsEmpty(ownerId)))
-    throw new RestoreError("Restore only works in an empty account. This account already has properties or tenants.");
+    throw new RestoreError(
+      "Restore only works in an empty account. This account already has properties or tenants.",
+    );
   const backupOwner = owner.id as string;
 
   // Photos still stored for this workspace (same database); any other photo key is dropped.
   const keys = new Set<string>();
-  for (const r of rows.maintenanceRequests) if (Array.isArray(r.photoKeys)) r.photoKeys.forEach((k) => keys.add(k));
+  for (const r of rows.maintenanceRequests)
+    if (Array.isArray(r.photoKeys)) r.photoKeys.forEach((k) => keys.add(k));
   for (const r of [...rows.requestComments, ...rows.meterReadings])
     if (typeof r.photoPath === "string") keys.add(r.photoPath);
   const strKeys = [...keys].filter((k): k is string => typeof k === "string");
@@ -323,7 +421,12 @@ export async function restoreBackup(ownerId: string, doc: unknown): Promise<Rest
           await db
             .select({ key: photoUploads.key })
             .from(photoUploads)
-            .where(and(inArray(photoUploads.key, strKeys), eq(photoUploads.ownerId, ownerId)))
+            .where(
+              and(
+                inArray(photoUploads.key, strKeys),
+                eq(photoUploads.ownerId, ownerId),
+              ),
+            )
         ).map((r) => r.key)
       : [],
   );
@@ -331,8 +434,14 @@ export async function restoreBackup(ownerId: string, doc: unknown): Promise<Rest
   for (const k of ORDER) {
     const seen = new Set<number>();
     for (const r of rows[k]) {
-      if (typeof r.id !== "number" || !Number.isSafeInteger(r.id) || seen.has(r.id))
-        throw new RestoreError(`The backup's ${k} list has a missing or repeated id.`);
+      if (
+        typeof r.id !== "number" ||
+        !Number.isSafeInteger(r.id) ||
+        seen.has(r.id)
+      )
+        throw new RestoreError(
+          `The backup's ${k} list has a missing or repeated id.`,
+        );
       seen.add(r.id);
     }
   }
@@ -342,11 +451,19 @@ export async function restoreBackup(ownerId: string, doc: unknown): Promise<Rest
   const lateFees = new Map<number, number>();
   const others = new Map<number, number>();
   for (const a of rows.chargeAdjustments) {
-    if (a.waivedAt != null || typeof a.chargeId !== "number" || typeof a.amount !== "number") continue;
+    if (
+      a.waivedAt != null ||
+      typeof a.chargeId !== "number" ||
+      typeof a.amount !== "number"
+    )
+      continue;
     const kind = a.kind ?? "late_fee";
-    if (kind === "late_fee") lateFees.set(a.chargeId, (lateFees.get(a.chargeId) ?? 0) + a.amount);
-    else if (kind === "charge") others.set(a.chargeId, (others.get(a.chargeId) ?? 0) + a.amount);
-    else if (kind === "discount") others.set(a.chargeId, (others.get(a.chargeId) ?? 0) - a.amount);
+    if (kind === "late_fee")
+      lateFees.set(a.chargeId, (lateFees.get(a.chargeId) ?? 0) + a.amount);
+    else if (kind === "charge")
+      others.set(a.chargeId, (others.get(a.chargeId) ?? 0) + a.amount);
+    else if (kind === "discount")
+      others.set(a.chargeId, (others.get(a.chargeId) ?? 0) - a.amount);
   }
 
   const backupOwnerSettings = owner;
@@ -354,7 +471,9 @@ export async function restoreBackup(ownerId: string, doc: unknown): Promise<Rest
   try {
     await transaction(async () => {
       // Two restores into the same account at once: the second waits here, then finds the workspace no longer empty.
-      await db.run(sql`select 1 from ${profiles} where ${profiles.id} = ${ownerId} for update`);
+      await db.run(
+        sql`select 1 from ${profiles} where ${profiles.id} = ${ownerId} for update`,
+      );
       if (!(await workspaceIsEmpty(ownerId)))
         throw new RestoreError(
           "Restore only works in an empty account. This account already has properties or tenants.",
@@ -379,16 +498,25 @@ export async function restoreBackup(ownerId: string, doc: unknown): Promise<Rest
               const value = columnValue(k, col, v);
               if (value !== SKIP) row[field] = value;
             } else if (ref === "owner") row[field] = ownerId;
-            else if (ref === "person") row[field] = v === backupOwner ? ownerId : null;
+            else if (ref === "person")
+              row[field] = v === backupOwner ? ownerId : null;
             else if (ref === "clear") row[field] = null;
-            else if (ref === "photo") row[field] = typeof v === "string" && kept.has(v) ? v : null;
-            else if (ref === "photos") row[field] = Array.isArray(v) ? v.filter((x) => kept.has(x)) : [];
+            else if (ref === "photo")
+              row[field] = typeof v === "string" && kept.has(v) ? v : null;
+            else if (ref === "photos")
+              row[field] = Array.isArray(v) ? v.filter((x) => kept.has(x)) : [];
             else if (v === null || v === undefined) {
-              if (!ref.optional) throw new RestoreError(`The backup's ${k} list has a row without its ${ref.to} link.`);
+              if (!ref.optional)
+                throw new RestoreError(
+                  `The backup's ${k} list has a row without its ${ref.to} link.`,
+                );
               row[field] = null;
             } else {
               const to = ids[ref.to].get(v as number);
-              if (to === undefined) throw new RestoreError(`The backup's ${k} list points at a missing ${ref.to} row.`);
+              if (to === undefined)
+                throw new RestoreError(
+                  `The backup's ${k} list points at a missing ${ref.to} row.`,
+                );
               row[field] = to;
             }
           }
@@ -404,22 +532,34 @@ export async function restoreBackup(ownerId: string, doc: unknown): Promise<Rest
           return row;
         });
         counts[k] = out.length;
-        if (k === "automations") await db.delete(automations).where(eq(automations.ownerId, ownerId));
-        for (const part of chunks(out)) await db.insert(table).values(part as never);
+        if (k === "automations")
+          await db.delete(automations).where(eq(automations.ownerId, ownerId));
+        for (const part of chunks(out))
+          await db.insert(table).values(part as never);
       }
       await restoreOwnerSettings(ownerId, backupOwnerSettings);
     });
   } catch (e) {
     if (e instanceof RestoreError) throw e;
     console.error("restore failed", e);
-    const msg = String((e as Error)?.message ?? e) + String((e as { cause?: unknown })?.cause ?? "");
+    const msg =
+      String((e as Error)?.message ?? e) +
+      String((e as { cause?: unknown })?.cause ?? "");
     if (msg.includes("pos:payment"))
-      throw new RestoreError("The backup's payments don't add up, so nothing was restored.");
+      throw new RestoreError(
+        "The backup's payments don't add up, so nothing was restored.",
+      );
     if (msg.includes("pos:credit") || msg.includes("pos:discount"))
-      throw new RestoreError("The backup's balances don't add up, so nothing was restored.");
+      throw new RestoreError(
+        "The backup's balances don't add up, so nothing was restored.",
+      );
     if (/duplicate key|unique constraint/i.test(msg))
-      throw new RestoreError("Something changed in the account while restoring. Nothing was restored; try again.");
-    throw new RestoreError("This backup couldn't be restored. Nothing was changed.");
+      throw new RestoreError(
+        "Something changed in the account while restoring. Nothing was restored; try again.",
+      );
+    throw new RestoreError(
+      "This backup couldn't be restored. Nothing was changed.",
+    );
   }
   return counts;
 }
@@ -427,12 +567,23 @@ export async function restoreBackup(ownerId: string, doc: unknown): Promise<Rest
 /** The owner's own settings come back too, without overwriting a UPI ID or PAN entered since. */
 async function restoreOwnerSettings(ownerId: string, owner: Row) {
   const rate = (v: unknown) =>
-    typeof v === "number" && Number.isSafeInteger(v) && v >= 0 && v <= 1_000_000 ? v : null;
+    typeof v === "number" && Number.isSafeInteger(v) && v >= 0 && v <= 1_000_000
+      ? v
+      : null;
   const [me] = await db.select().from(profiles).where(eq(profiles.id, ownerId));
   const set: Partial<typeof profiles.$inferInsert> = {};
-  if (me && !me.upiId && typeof owner.upiId === "string") set.upiId = owner.upiId.slice(0, 80);
-  if (me && !me.pan && typeof owner.pan === "string" && /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(owner.pan)) set.pan = owner.pan;
-  if (rate(owner.electricityRate) !== null) set.electricityRate = rate(owner.electricityRate)!;
+  if (me && !me.upiId && typeof owner.upiId === "string")
+    set.upiId = owner.upiId.slice(0, 80);
+  if (
+    me &&
+    !me.pan &&
+    typeof owner.pan === "string" &&
+    /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(owner.pan)
+  )
+    set.pan = owner.pan;
+  if (rate(owner.electricityRate) !== null)
+    set.electricityRate = rate(owner.electricityRate)!;
   if (rate(owner.waterRate) !== null) set.waterRate = rate(owner.waterRate)!;
-  if (Object.keys(set).length) await db.update(profiles).set(set).where(eq(profiles.id, ownerId));
+  if (Object.keys(set).length)
+    await db.update(profiles).set(set).where(eq(profiles.id, ownerId));
 }

@@ -1,13 +1,21 @@
 /* Tenant home hero: a soft accent wash that stays readable in light and dark. */
 .due-hero {
   background:
-    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 60%),
+    radial-gradient(
+      120% 90% at 100% 0%,
+      color-mix(in srgb, var(--accent) 22%, transparent),
+      transparent 60%
+    ),
     var(--bg-elevated);
   box-shadow: var(--card-shadow);
 }
 .due-hero.is-overdue {
   background:
-    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--red) 20%, transparent), transparent 60%),
+    radial-gradient(
+      120% 90% at 100% 0%,
+      color-mix(in srgb, var(--red) 20%, transparent),
+      transparent 60%
+    ),
     var(--bg-elevated);
 }
 .due-hero .due-k {
@@ -275,7 +283,11 @@
 /* "Paid ahead": upcoming months that already have money on them. */
 .ahead-card {
   background:
-    radial-gradient(120% 120% at 0% 0%, color-mix(in srgb, var(--indigo) 18%, transparent), transparent 62%),
+    radial-gradient(
+      120% 120% at 0% 0%,
+      color-mix(in srgb, var(--indigo) 18%, transparent),
+      transparent 62%
+    ),
     var(--bg-elevated);
   box-shadow: var(--card-shadow), var(--card-edge);
   border-radius: var(--r-xl);
@@ -337,4 +349,88 @@
   font-weight: 600;
   font-size: 15px;
   cursor: pointer;
+}
+
+/* On-time streak (History). */
+.streak-card {
+  background:
+    radial-gradient(
+      110% 90% at 100% 0%,
+      color-mix(in srgb, var(--green) 16%, transparent),
+      transparent 60%
+    ),
+    var(--bg-elevated);
+}
+.streak-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.streak-top .grow {
+  min-width: 0;
+}
+.streak-badge {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(160deg, var(--green), var(--green-fill));
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--green) 30%, transparent);
+}
+.streak-badge.hot {
+  background: linear-gradient(160deg, var(--orange), var(--pink));
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--orange) 34%, transparent);
+}
+.streak-badge svg {
+  width: 22px;
+  height: 22px;
+}
+.streak-title {
+  display: block;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+.streak-strip {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 4px;
+}
+.streak-strip li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+.streak-strip i {
+  display: block;
+  width: 100%;
+  max-width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: var(--fill-2);
+}
+.streak-strip .m-ontime i {
+  background: var(--green);
+}
+.streak-strip .m-late i {
+  background: var(--orange);
+}
+.streak-strip .m-overdue i {
+  background: var(--red);
+}
+.streak-strip .m-awaiting i {
+  background: var(--purple);
+}
+.streak-strip .m-open i {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--label-3);
 }

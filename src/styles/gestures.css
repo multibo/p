@@ -54,7 +54,9 @@
   translate: var(--tab-drag, 0px) 0;
   opacity: calc(1 - var(--tab-drag-p, 0) * 0.25);
 }
-:root[data-tab-drag="settling"] .page > :not(.navbar, .fab, .bulk-bar, .composer) {
+:root[data-tab-drag="settling"]
+  .page
+  > :not(.navbar, .fab, .bulk-bar, .composer) {
   transition:
     translate 0.3s var(--spring),
     opacity 0.3s ease;
@@ -141,7 +143,9 @@
   transform: scale(calc(0.6 + var(--reveal-p, 0) * 0.4));
 }
 /* A full swipe: the first action stretches across to say "let go to run". */
-.swipe-row[data-full][data-side="start"] .swipe-tray.start .swipe-act:first-child,
+.swipe-row[data-full][data-side="start"]
+  .swipe-tray.start
+  .swipe-act:first-child,
 .swipe-row[data-full][data-side="end"] .swipe-tray.end .swipe-act:first-child {
   width: 100%;
 }

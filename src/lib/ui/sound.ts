@@ -11,7 +11,16 @@
  */
 
 export type SoundName =
-  "tap" | "nav" | "toggleOn" | "toggleOff" | "open" | "close" | "success" | "money" | "warn" | "notify";
+  | "tap"
+  | "nav"
+  | "toggleOn"
+  | "toggleOff"
+  | "open"
+  | "close"
+  | "success"
+  | "money"
+  | "warn"
+  | "notify";
 
 export type SoundVolume = "soft" | "medium" | "loud";
 export interface SoundPrefs {
@@ -20,14 +29,21 @@ export interface SoundPrefs {
 }
 
 const KEY = "pos.sound";
-const LEVEL: Record<SoundVolume, number> = { soft: 0.45, medium: 0.8, loud: 1.25 };
+const LEVEL: Record<SoundVolume, number> = {
+  soft: 0.45,
+  medium: 0.8,
+  loud: 1.25,
+};
 
 export function getSound(): SoundPrefs {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) || "{}") as Partial<SoundPrefs>;
+    const raw = JSON.parse(
+      localStorage.getItem(KEY) || "{}",
+    ) as Partial<SoundPrefs>;
     return {
       on: raw.on !== false,
-      volume: raw.volume === "soft" || raw.volume === "loud" ? raw.volume : "medium",
+      volume:
+        raw.volume === "soft" || raw.volume === "loud" ? raw.volume : "medium",
     };
   } catch {
     return { on: true, volume: "medium" };
@@ -43,7 +59,12 @@ export function setSound(patch: Partial<SoundPrefs>): SoundPrefs {
   } catch {
     /* storage blocked: applies for this visit only */
   }
-  if (master && ctx) master.gain.setTargetAtTime(LEVEL[next.volume] * 0.32, ctx.currentTime, 0.02);
+  if (master && ctx)
+    master.gain.setTargetAtTime(
+      LEVEL[next.volume] * 0.32,
+      ctx.currentTime,
+      0.02,
+    );
   return next;
 }
 
@@ -53,12 +74,17 @@ let noiseBuf: AudioBuffer | null = null;
 
 function audio(): AudioContext | null {
   if (typeof window === "undefined") return null;
-  const nav = navigator as Navigator & { userActivation?: { hasBeenActive: boolean }; audioSession?: { type: string } };
+  const nav = navigator as Navigator & {
+    userActivation?: { hasBeenActive: boolean };
+    audioSession?: { type: string };
+  };
   // Before the first tap the browser would refuse (and warn); skip quietly instead.
   if (nav.userActivation && !nav.userActivation.hasBeenActive) return null;
   if (!ctx) {
     const AC =
-      window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext })
+        .webkitAudioContext;
     if (!AC) return null;
     try {
       if (nav.audioSession) nav.audioSession.type = "ambient";
@@ -92,7 +118,15 @@ type Voice = { stop: (at?: number) => void };
 function tone(
   c: AudioContext,
   out: AudioNode,
-  o: { f: number; at?: number; dur: number; gain: number; type?: OscillatorType; glide?: number; attack?: number },
+  o: {
+    f: number;
+    at?: number;
+    dur: number;
+    gain: number;
+    type?: OscillatorType;
+    glide?: number;
+    attack?: number;
+  },
 ): Voice {
   const t = c.currentTime + (o.at ?? 0);
   const osc = c.createOscillator();
@@ -119,7 +153,14 @@ function tone(
 function hiss(
   c: AudioContext,
   out: AudioNode,
-  o: { at?: number; dur: number; gain: number; from: number; to: number; q?: number },
+  o: {
+    at?: number;
+    dur: number;
+    gain: number;
+    from: number;
+    to: number;
+    q?: number;
+  },
 ): Voice {
   const t = c.currentTime + (o.at ?? 0);
   const src = c.createBufferSource();
@@ -148,11 +189,27 @@ function hiss(
 const KIT: Record<SoundName, (c: AudioContext, o: AudioNode) => Voice[]> = {
   // A soft, woody click.
   tap: (c, o) => [
-    tone(c, o, { f: 1750, glide: 900, dur: 0.035, gain: 0.32, type: "triangle", attack: 0.001 }),
+    tone(c, o, {
+      f: 1750,
+      glide: 900,
+      dur: 0.035,
+      gain: 0.32,
+      type: "triangle",
+      attack: 0.001,
+    }),
     hiss(c, o, { dur: 0.018, gain: 0.08, from: 5000, to: 3000, q: 0.8 }),
   ],
   // The tab bar and segmented controls: a lighter, higher tick.
-  nav: (c, o) => [tone(c, o, { f: 2300, glide: 1700, dur: 0.028, gain: 0.22, type: "triangle", attack: 0.001 })],
+  nav: (c, o) => [
+    tone(c, o, {
+      f: 2300,
+      glide: 1700,
+      dur: 0.028,
+      gain: 0.22,
+      type: "triangle",
+      attack: 0.001,
+    }),
+  ],
   toggleOn: (c, o) => [
     tone(c, o, { f: 720, dur: 0.06, gain: 0.26, type: "triangle" }),
     tone(c, o, { f: 1080, at: 0.05, dur: 0.08, gain: 0.24, type: "triangle" }),
@@ -166,7 +223,9 @@ const KIT: Record<SoundName, (c: AudioContext, o: AudioNode) => Voice[]> = {
     hiss(c, o, { dur: 0.2, gain: 0.12, from: 500, to: 2600, q: 0.9 }),
     tone(c, o, { f: 380, glide: 620, dur: 0.14, gain: 0.06 }),
   ],
-  close: (c, o) => [hiss(c, o, { dur: 0.16, gain: 0.1, from: 2400, to: 520, q: 0.9 })],
+  close: (c, o) => [
+    hiss(c, o, { dur: 0.16, gain: 0.1, from: 2400, to: 520, q: 0.9 }),
+  ],
   // A two-note bell: done, saved, sent.
   success: (c, o) => [
     tone(c, o, { f: 1046.5, dur: 0.32, gain: 0.26 }),
@@ -207,7 +266,8 @@ export function play(name: SoundName) {
     const c = audio();
     if (!c || !master) return;
     lastPlayed.set(name, now);
-    if (name !== "tap" && lastTap && now - lastTap.at < 60) lastTap.voices.forEach((v) => v.stop());
+    if (name !== "tap" && lastTap && now - lastTap.at < 60)
+      lastTap.voices.forEach((v) => v.stop());
     const voices = KIT[name](c, master);
     if (name === "tap") lastTap = { at: now, voices };
   } catch {
@@ -235,7 +295,9 @@ export function initSounds() {
   document.addEventListener(
     "click",
     (e) => {
-      const el = (e.target as Element | null)?.closest?.("button, a[href], [role=button], summary");
+      const el = (e.target as Element | null)?.closest?.(
+        "button, a[href], [role=button], summary",
+      );
       if (!el || (el as HTMLButtonElement).disabled) return;
       if (el.closest('.tab, .seg, .toggle-row, [data-sound="off"]')) return;
       play("tap");

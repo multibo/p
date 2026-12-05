@@ -34,21 +34,36 @@ export default function Welcome() {
     document.title = t("pOS · Rent, tenants and requests");
   }, [t]);
   return (
-    <main className="welcome page fade" style={{ paddingTop: "calc(var(--safe-t) + 36px)" }}>
+    <main
+      className="welcome page fade"
+      style={{ paddingTop: "calc(var(--safe-t) + 36px)" }}
+    >
       <div className="welcome-hero">
         <img
           className="welcome-art"
           src="/img/welcome-hero.svg"
-          alt={t("An apartment building beside a phone showing rent paid by UPI")}
+          alt={t(
+            "An apartment building beside a phone showing rent paid by UPI",
+          )}
           width={640}
           height={440}
           fetchPriority="high"
         />
-        <img className="app-icon" src="/icons/icon.svg" alt="" width={64} height={64} />
+        <img
+          className="app-icon"
+          src="/icons/icon.svg"
+          alt=""
+          width={64}
+          height={64}
+        />
         <h1 className="wordmark">
           p<i>{t("OS")}</i>
         </h1>
-        <p className="t-callout c2">{t("Your rental properties, rent and tenants, all in one calm place.")}</p>
+        <p className="t-callout c2">
+          {t(
+            "Your rental properties, rent and tenants, all in one calm place.",
+          )}
+        </p>
       </div>
       <div className="perks">
         {PERKS.map((p) => (
@@ -71,7 +86,11 @@ export default function Welcome() {
         </div>
       )}
       <AuthForm />
-      <p className="legal">{t("Tenants and staff: open the invite link the owner sent you, then enter your PIN.")}</p>
+      <p className="legal">
+        {t(
+          "Tenants and staff: open the invite link the owner sent you, then enter your PIN.",
+        )}
+      </p>
       <nav className="legal-inline" aria-label={t("Legal")}>
         <Link to="/privacy">{t("Privacy policy")}</Link>
         <Link to="/terms">{t("Terms of use")}</Link>

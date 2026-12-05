@@ -20,7 +20,9 @@ const root = join(import.meta.dirname, "../..");
 
 /** The headers of one `source` rule in vercel-headers.json. */
 function headersRule(path: string): Record<string, string> {
-  const rules = JSON.parse(readFileSync(join(root, "vercel-headers.json"), "utf8")) as {
+  const rules = JSON.parse(
+    readFileSync(join(root, "vercel-headers.json"), "utf8"),
+  ) as {
     source: string;
     headers: { key: string; value: string }[];
   }[];
@@ -34,18 +36,51 @@ test("page security headers match the /(.*) rule in vercel-headers.json", () => 
 });
 
 test("every preview path and the API run the function (scripts/vercel-output.mjs)", async () => {
-  const { FUNCTION_ROUTES } = (await import(join(root, "scripts/vercel-output.mjs"))) as {
+  const { FUNCTION_ROUTES } = (await import(
+    join(root, "scripts/vercel-output.mjs")
+  )) as {
     FUNCTION_ROUTES: string[];
   };
-  const runsFunction = (p: string) => FUNCTION_ROUTES.some((src) => new RegExp(src).test(p));
-  for (const p of ["/", "/join/abc", "/verify/1a-AbcD12", "/u/xyz", "/u/xyz/", "/api/me", "/api/cron/daily"])
+  const runsFunction = (p: string) =>
+    FUNCTION_ROUTES.some((src) => new RegExp(src).test(p));
+  for (const p of [
+    "/",
+    "/join/abc",
+    "/verify/1a-AbcD12",
+    "/u/xyz",
+    "/u/xyz/",
+    "/api/me",
+    "/api/cron/daily",
+  ])
     assert.ok(runsFunction(p), p);
-  for (const p of ["/assets/index.js", "/settings", "/join", "/img/og.jpg", "/sw.js"]) assert.ok(!runsFunction(p), p);
+  for (const p of [
+    "/assets/index.js",
+    "/settings",
+    "/join",
+    "/img/og.jpg",
+    "/sw.js",
+  ])
+    assert.ok(!runsFunction(p), p);
 });
 
 test("only the app root and single-segment join, verify and unit links get a preview", () => {
-  for (const p of ["/", "/join/abcdefgh123", "/verify/1a-AbcD12", "/u/xyz", "/u/xyz/"]) assert.ok(isPreviewPath(p), p);
-  for (const p of ["/api/me", "/join", "/join/", "/join/a/b", "/settings", "/verify"]) assert.ok(!isPreviewPath(p), p);
+  for (const p of [
+    "/",
+    "/join/abcdefgh123",
+    "/verify/1a-AbcD12",
+    "/u/xyz",
+    "/u/xyz/",
+  ])
+    assert.ok(isPreviewPath(p), p);
+  for (const p of [
+    "/api/me",
+    "/join",
+    "/join/",
+    "/join/a/b",
+    "/settings",
+    "/verify",
+  ])
+    assert.ok(!isPreviewPath(p), p);
 });
 
 test("the app root and unit links never need the database", async () => {
@@ -64,7 +99,12 @@ test("the tags are replaced once, escaped and made absolute", () => {
   const html = readFileSync(join(root, "index.html"), "utf8");
   const out = applyPreview(
     html,
-    { title: `Asha & "Co" <invite>`, description: "x".repeat(300), image: "/img/og-invite.jpg", imageAlt: "Card" },
+    {
+      title: `Asha & "Co" <invite>`,
+      description: "x".repeat(300),
+      image: "/img/og-invite.jpg",
+      imageAlt: "Card",
+    },
     "https://pos.example.in",
     "https://pos.example.in/join/abc",
   );
@@ -73,10 +113,17 @@ test("the tags are replaced once, escaped and made absolute", () => {
   assert.equal(out.match(/property="og:image"/g)?.length, 1);
   assert.equal(out.match(/name="description"/g)?.length, 1);
   assert.match(out, /<title>Asha &amp; &quot;Co&quot; &lt;invite&gt;<\/title>/);
-  assert.match(out, /property="og:image" content="https:\/\/pos\.example\.in\/img\/og-invite\.jpg"/);
+  assert.match(
+    out,
+    /property="og:image" content="https:\/\/pos\.example\.in\/img\/og-invite\.jpg"/,
+  );
   assert.match(out, /property="og:image:secure_url"/);
-  assert.match(out, /property="og:url" content="https:\/\/pos\.example\.in\/join\/abc"/);
-  const description = /name="description" content="([^"]*)"/.exec(out)?.[1] ?? "";
+  assert.match(
+    out,
+    /property="og:url" content="https:\/\/pos\.example\.in\/join\/abc"/,
+  );
+  const description =
+    /name="description" content="([^"]*)"/.exec(out)?.[1] ?? "";
   assert.ok(description.length <= 240 && description.endsWith("…"));
   // Everything else in the page (the app's scripts and the launch screen) is left alone.
   assert.match(out, /<script type="module" src="\/src\/main\.tsx"><\/script>/);

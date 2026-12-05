@@ -15,8 +15,21 @@ let backup: any;
 
 before(async () => {
   app = await startApp();
-  source = app.signIn({ id: "owner-src", email: "src@example.in", name: "Asha" });
-  assert.equal((await source.post("/api/onboard", { fullName: "Asha", seed: true, upiId: "asha@upi" })).status, 200);
+  source = app.signIn({
+    id: "owner-src",
+    email: "src@example.in",
+    name: "Asha",
+  });
+  assert.equal(
+    (
+      await source.post("/api/onboard", {
+        fullName: "Asha",
+        seed: true,
+        upiId: "asha@upi",
+      })
+    ).status,
+    200,
+  );
   // One unwaived and one waived late fee, written the way the daily cycle writes them (the trigger adds the fee).
   const [c1, c2] = await app.sql<{ id: number }>(
     "select c.id from charges c join tenancies t on t.id = c.tenancy_id join units u on u.id = t.unit_id join properties p on p.id = u.property_id where p.owner_id = 'owner-src' order by c.id limit 2",
@@ -40,7 +53,11 @@ before(async () => {
   const r = await source.get("/api/backup.json");
   assert.equal(r.status, 200);
   backup = r.body;
-  assert.ok(backup.payments.length > 0 && backup.chargeAdjustments.length === 2 && backup.meterReadings.length > 0);
+  assert.ok(
+    backup.payments.length > 0 &&
+      backup.chargeAdjustments.length === 2 &&
+      backup.meterReadings.length > 0,
+  );
 });
 
 after(async () => {
@@ -49,7 +66,10 @@ after(async () => {
 
 async function freshOwner(id: string) {
   const owner = app.signIn({ id, email: `${id}@example.in`, name: "Meera" });
-  assert.equal((await owner.post("/api/onboard", { fullName: "Meera" })).status, 200);
+  assert.equal(
+    (await owner.post("/api/onboard", { fullName: "Meera" })).status,
+    200,
+  );
   return owner;
 }
 
@@ -57,8 +77,13 @@ async function freshOwner(id: string) {
 async function ledgerView(owner: Client) {
   const r = await owner.get("/api/ledger");
   assert.equal(r.status, 200);
-  type LedgerRow = Record<"month" | "status" | "unitLabel" | "tenantName", string> &
-    Record<"amount" | "extra" | "fees" | "paid" | "balance", number> & { payments: unknown[] };
+  type LedgerRow = Record<
+    "month" | "status" | "unitLabel" | "tenantName",
+    string
+  > &
+    Record<"amount" | "extra" | "fees" | "paid" | "balance", number> & {
+      payments: unknown[];
+    };
   return (r.body.rows as LedgerRow[])
     .map(
       (x) =>
@@ -82,22 +107,43 @@ test("a backup comes back whole in a new, empty account", async () => {
   assert.deepEqual(await ledgerView(owner), await ledgerView(source));
 
   const copy = (await owner.get("/api/backup.json")).body;
-  for (const k of ["properties", "units", "tenants", "tenancies", "charges", "payments", "documents", "expenses"])
+  for (const k of [
+    "properties",
+    "units",
+    "tenants",
+    "tenancies",
+    "charges",
+    "payments",
+    "documents",
+    "expenses",
+  ])
     assert.equal(copy[k].length, backup[k].length, k);
   // Same money, new rows: no id is shared with the original workspace.
   const oldIds = new Set(backup.charges.map((c: { id: number }) => c.id));
   assert.ok(copy.charges.every((c: { id: number }) => !oldIds.has(c.id)));
-  const sum = (rows: { amount: number; fees?: number }[], f: "amount" | "fees" = "amount") =>
-    rows.reduce((s, x) => s + (x[f] ?? 0), 0);
+  const sum = (
+    rows: { amount: number; fees?: number }[],
+    f: "amount" | "fees" = "amount",
+  ) => rows.reduce((s, x) => s + (x[f] ?? 0), 0);
   assert.equal(sum(copy.charges), sum(backup.charges));
   assert.equal(sum(copy.charges, "fees"), sum(backup.charges, "fees"));
   // Tenants come back unlinked from their old accounts; the owner invites them again.
-  assert.ok(copy.tenants.every((t: { userId: string | null }) => t.userId === null));
-  assert.equal(copy.owner.upiId, "asha@upi", "an empty UPI ID is filled in from the backup");
+  assert.ok(
+    copy.tenants.every((t: { userId: string | null }) => t.userId === null),
+  );
+  assert.equal(
+    copy.owner.upiId,
+    "asha@upi",
+    "an empty UPI ID is filled in from the backup",
+  );
 
   assert.equal((await owner.get("/api/backup/status")).body.canRestore, false);
   const again = await owner.post("/api/restore", backup);
-  assert.equal(again.status, 409, "a second restore would duplicate everything");
+  assert.equal(
+    again.status,
+    409,
+    "a second restore would duplicate everything",
+  );
 });
 
 test("a workspace that already has data is never restored into", async () => {
@@ -111,12 +157,35 @@ test("a damaged or tampered backup is refused and changes nothing", async () => 
   const tries: [string, unknown][] = [
     ["not a backup", { hello: "world" }],
     ["newer version", { ...backup, version: 2 }],
-    ["missing link", { ...backup, units: backup.units.map((u: object) => ({ ...u, propertyId: 999999 })) }],
-    ["bad value", { ...backup, charges: backup.charges.map((c: object) => ({ ...c, amount: "lots" })) }],
-    ["repeated id", { ...backup, properties: [backup.properties[0], backup.properties[0]] }],
+    [
+      "missing link",
+      {
+        ...backup,
+        units: backup.units.map((u: object) => ({ ...u, propertyId: 999999 })),
+      },
+    ],
+    [
+      "bad value",
+      {
+        ...backup,
+        charges: backup.charges.map((c: object) => ({ ...c, amount: "lots" })),
+      },
+    ],
+    [
+      "repeated id",
+      { ...backup, properties: [backup.properties[0], backup.properties[0]] },
+    ],
     [
       "overpaid month",
-      { ...backup, charges: backup.charges.map((c: object) => ({ ...c, amount: 1, fees: 0, extra: 0 })) },
+      {
+        ...backup,
+        charges: backup.charges.map((c: object) => ({
+          ...c,
+          amount: 1,
+          fees: 0,
+          extra: 0,
+        })),
+      },
     ],
   ];
   for (const [what, doc] of tries) {
@@ -124,16 +193,33 @@ test("a damaged or tampered backup is refused and changes nothing", async () => 
     assert.equal(r.status, 400, what);
     assert.equal(typeof r.body.error, "string", what);
   }
-  assert.equal((await owner.get("/api/backup/status")).body.canRestore, true, "still empty after every refusal");
-  const [{ n }] = await app.sql<{ n: number }>("select count(*) as n from properties where owner_id = 'owner-bad'");
+  assert.equal(
+    (await owner.get("/api/backup/status")).body.canRestore,
+    true,
+    "still empty after every refusal",
+  );
+  const [{ n }] = await app.sql<{ n: number }>(
+    "select count(*) as n from properties where owner_id = 'owner-bad'",
+  );
   assert.equal(n, 0);
 });
 
 test("only owners can restore", async () => {
-  const staffInvite = await source.post("/api/invites", { role: "staff", name: "Raju" });
-  const staff = app.signIn({ id: "staff-r", email: "raju@example.in", name: "Raju" });
+  const staffInvite = await source.post("/api/invites", {
+    role: "staff",
+    name: "Raju",
+  });
+  const staff = app.signIn({
+    id: "staff-r",
+    email: "raju@example.in",
+    name: "Raju",
+  });
   assert.equal(
-    (await staff.post(`/api/invites/${staffInvite.body.token}/claim`, { pin: staffInvite.body.pin })).status,
+    (
+      await staff.post(`/api/invites/${staffInvite.body.token}/claim`, {
+        pin: staffInvite.body.pin,
+      })
+    ).status,
     200,
   );
   assert.equal((await staff.post("/api/restore", backup)).status, 403);

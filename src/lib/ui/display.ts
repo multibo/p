@@ -17,14 +17,22 @@ export interface DisplayPrefs {
 }
 
 const KEY = "pos.display";
-const DEFAULTS: DisplayPrefs = { theme: "auto", text: "default", contrast: false, reduceMotion: false };
+const DEFAULTS: DisplayPrefs = {
+  theme: "auto",
+  text: "default",
+  contrast: false,
+  reduceMotion: false,
+};
 
 export function getDisplay(): DisplayPrefs {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) || "{}") as Partial<DisplayPrefs>;
+    const raw = JSON.parse(
+      localStorage.getItem(KEY) || "{}",
+    ) as Partial<DisplayPrefs>;
     return {
       theme: raw.theme === "light" || raw.theme === "dark" ? raw.theme : "auto",
-      text: raw.text === "large" || raw.text === "larger" ? raw.text : "default",
+      text:
+        raw.text === "large" || raw.text === "larger" ? raw.text : "default",
       contrast: raw.contrast === true,
       reduceMotion: raw.reduceMotion === true,
     };
@@ -40,7 +48,9 @@ export function applyDisplay(p: DisplayPrefs = getDisplay()) {
   // Native controls (date pickers, selects, scrollbars) and the browser's own surfaces follow the chosen theme, not
   // only the phone's setting; with "light dark" a dark app on a light phone kept light pickers and system bars.
   const scheme = p.theme === "auto" ? "light dark" : p.theme;
-  document.querySelector('meta[name="color-scheme"]')?.setAttribute("content", scheme);
+  document
+    .querySelector('meta[name="color-scheme"]')
+    ?.setAttribute("content", scheme);
   if (p.text === "default") delete d.text;
   else d.text = p.text;
   if (p.contrast) d.contrast = "more";

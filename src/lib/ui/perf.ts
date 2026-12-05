@@ -11,7 +11,10 @@ export function getPerfPref(): PerfPref {
   }
 }
 function isLowEnd() {
-  const n = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+  const n = navigator as Navigator & {
+    deviceMemory?: number;
+    connection?: { saveData?: boolean };
+  };
   const cores = n.hardwareConcurrency ?? 8;
   const mem = n.deviceMemory ?? 8;
   return cores <= 4 || mem <= 3 || !!n.connection?.saveData;
@@ -56,13 +59,15 @@ export function haptic(kind: FeedbackKind = "tap") {
       /* not supported */
     }
   play(kind);
-  if (kind === "money") void import("./celebrate").then((m) => m.burst(lastPress()));
+  if (kind === "money")
+    void import("./celebrate").then((m) => m.burst(lastPress()));
 }
 
 /** True when motion is reduced, in the phone's settings or in pOS's own Display settings. */
 export function motionReduced(): boolean {
   return (
     document.documentElement.dataset.motion === "reduce" ||
-    (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches)
+    (typeof matchMedia === "function" &&
+      matchMedia("(prefers-reduced-motion: reduce)").matches)
   );
 }

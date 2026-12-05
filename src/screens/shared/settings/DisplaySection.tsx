@@ -1,7 +1,16 @@
 import { useState } from "react";
 import { Section, Segmented, Toggle } from "../../../components/kit";
-import { getDisplay, setDisplay, type DisplayPrefs } from "../../../lib/ui/display";
-import { getImmersivePref, immersiveSupported, setImmersivePref, type ImmersivePref } from "../../../lib/ui/chrome";
+import {
+  getDisplay,
+  setDisplay,
+  type DisplayPrefs,
+} from "../../../lib/ui/display";
+import {
+  getImmersivePref,
+  immersiveSupported,
+  setImmersivePref,
+  type ImmersivePref,
+} from "../../../lib/ui/chrome";
 import { useT } from "../../../lib/i18n";
 
 /** Theme, text size, contrast and motion. Saved on this device only; applies instantly. */

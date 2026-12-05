@@ -37,7 +37,8 @@ export function useChromeAutoHide() {
       last = y;
       // Typing: keyboard.ts already hides the tab bar; leave it alone.
       if (root().dataset.kb === "open") return;
-      const nearEnd = innerHeight + y >= document.documentElement.scrollHeight - 24;
+      const nearEnd =
+        innerHeight + y >= document.documentElement.scrollHeight - 24;
       if (y < 80 || nearEnd) {
         acc = 0;
         return set("shown");
@@ -63,7 +64,8 @@ export function useChromeAutoHide() {
 
 /** Paints the theme-color meta tag with the page background that is actually showing. */
 export function syncSystemBars() {
-  const bg = getComputedStyle(root()).getPropertyValue("--bg").trim() || "#f2f2f7";
+  const bg =
+    getComputedStyle(root()).getPropertyValue("--bg").trim() || "#f2f2f7";
   let tags = document.querySelectorAll('meta[name="theme-color"]');
   // public/theme-boot.js and index.html always provide one; make it if something removed it, so the bars never stall.
   if (!tags.length) {
@@ -73,7 +75,7 @@ export function syncSystemBars() {
     tags = document.querySelectorAll('meta[name="theme-color"]');
   }
   tags.forEach((m, i) => {
-    // Keep exactly one tag, now that it follows the theme in use instead of the phone's setting. Without `media`,
+    // Keep exactly one tag, following the theme in use rather than the phone's setting. Without `media`,
     // a phone in dark mode can't override a light theme chosen in the app (or the other way round).
     if (i > 0) return m.remove();
     m.removeAttribute("media");
@@ -106,7 +108,11 @@ export function getImmersivePref(): ImmersivePref {
   try {
     const v = localStorage.getItem(KEY);
     // "1" and "0" are the on/off values saved before Auto existed. With nothing chosen it is Auto: the bars show.
-    return v === "1" || v === "on" ? "on" : v === "0" || v === "off" ? "off" : "auto";
+    return v === "1" || v === "on"
+      ? "on"
+      : v === "0" || v === "off"
+        ? "off"
+        : "auto";
   } catch {
     return "auto";
   }
@@ -125,7 +131,8 @@ export function isTwa(): boolean {
   try {
     if (sessionStorage.getItem(TWA_KEY) === "1") return true;
     const yes =
-      document.referrer.startsWith("android-app://") || new URLSearchParams(location.search).get("source") === "twa";
+      document.referrer.startsWith("android-app://") ||
+      new URLSearchParams(location.search).get("source") === "twa";
     if (yes) sessionStorage.setItem(TWA_KEY, "1");
     return yes;
   } catch {
@@ -164,7 +171,8 @@ export function refreshImmersive() {
   const on = getImmersive();
   root().dataset.immersive = on ? "on" : "off";
   if (on) arm();
-  else if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+  else if (document.fullscreenElement)
+    void document.exitFullscreen().catch(() => {});
 }
 
 export function setImmersivePref(p: ImmersivePref) {
@@ -186,7 +194,10 @@ export function initChrome() {
   syncSystemBars();
   const resync = () => requestAnimationFrame(syncSystemBars);
   // The phone's dark mode changed while the theme is Auto.
-  matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", resync);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener?.(
+    "change",
+    resync,
+  );
   // An installed app that sat in the background while the phone's theme changed may not get the event above;
   // coming back to the foreground catches up.
   document.addEventListener("visibilitychange", () => {

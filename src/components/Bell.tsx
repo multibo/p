@@ -17,13 +17,15 @@ export function Bell() {
       className="circle-btn glass"
       data-tour="inbox"
       style={{ position: "relative" }}
-      aria-label={n ? t("Notifications, {n} unread", { n }) : t("Notifications")}
+      aria-label={
+        n ? t("Notifications, {n} unread", { n }) : t("Notifications")
+      }
       onClick={() => {
         haptic();
         nav("/notifications");
       }}
     >
-      <I.inbox />
+      <I.bell />
       {n > 0 && <span className="bell-badge">{n > 9 ? "9+" : n}</span>}
     </button>
   );

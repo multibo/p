@@ -24,7 +24,8 @@
   box-shadow: var(--glass-shadow), var(--card-edge);
   pointer-events: none;
   opacity: 0;
-  transform: translate3d(0, calc(var(--pull, 0px) - 50px), 0) scale(calc(0.55 + var(--pull-p, 0) * 0.45));
+  transform: translate3d(0, calc(var(--pull, 0px) - 50px), 0)
+    scale(calc(0.55 + var(--pull-p, 0) * 0.45));
 }
 :root[data-pull] .ptr {
   opacity: min(1, calc(var(--pull-p, 0) * 1.6));
@@ -73,7 +74,9 @@
 }
 /* Letting go: content and indicator spring to where they belong instead of jumping. */
 :root[data-pull="settling"] .page > :not(.navbar, .fab, .bulk-bar, .composer),
-:root[data-pull="refreshing"] .page > :not(.navbar, .fab, .bulk-bar, .composer) {
+:root[data-pull="refreshing"]
+  .page
+  > :not(.navbar, .fab, .bulk-bar, .composer) {
   transition: translate 0.48s var(--spring);
 }
 :root[data-pull="settling"] .ptr,

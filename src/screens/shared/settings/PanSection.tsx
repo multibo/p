@@ -2,7 +2,13 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../../../lib/auth";
 import { api, ApiError, invalidate, useApi } from "../../../lib/api";
 import type { PanResponse } from "../../../lib/types";
-import { Field, FormError, Section, Spinner, useToast } from "../../../components/kit";
+import {
+  Field,
+  FormError,
+  Section,
+  Spinner,
+  useToast,
+} from "../../../components/kit";
 import { useT } from "../../../lib/i18n";
 
 const PAN_RE = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
@@ -30,7 +36,8 @@ export default function PanSection() {
   const dirty = clean !== data.pan;
 
   async function save() {
-    if (clean && !PAN_RE.test(clean)) return setErr("Enter a valid PAN, like ABCDE1234F.");
+    if (clean && !PAN_RE.test(clean))
+      return setErr("Enter a valid PAN, like ABCDE1234F.");
     setBusy(true);
     setErr("");
     try {
@@ -52,7 +59,9 @@ export default function PanSection() {
           ? t(
               "Printed on rent receipts and statements. Tenants paying more than ₹1 lakh a year need the landlord's PAN to claim HRA.",
             )
-          : t("Printed on your rent statements. Only you and your owner can see it.")
+          : t(
+              "Printed on your rent statements. Only you and your owner can see it.",
+            )
       }
     >
       <div className="list">

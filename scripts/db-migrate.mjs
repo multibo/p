@@ -13,10 +13,15 @@ loadEnv();
 const sql = await connect();
 try {
   if (process.argv.includes("--status")) {
-    for (const m of await migrationStatus(sql)) console.log(`${m.applied ? "applied " : "PENDING "} ${m.name}`);
+    for (const m of await migrationStatus(sql))
+      console.log(`${m.applied ? "applied " : "PENDING "} ${m.name}`);
   } else {
     const applied = await migrate(sql, (line) => console.log(line));
-    console.log(applied.length ? `${applied.length} migration(s) applied.` : "The database is up to date.");
+    console.log(
+      applied.length
+        ? `${applied.length} migration(s) applied.`
+        : "The database is up to date.",
+    );
   }
 } catch (e) {
   console.error(`Migration failed: ${e.message}`);

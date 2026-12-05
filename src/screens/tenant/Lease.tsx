@@ -2,16 +2,32 @@ import { useState } from "react";
 import { ApiError, sharePdf, useApi } from "../../lib/api";
 import { dateLabel, ordinal, rupees } from "../../lib/format";
 import type { LeaseResponse } from "../../lib/types";
-import { Empty, ErrorState, Page, Row, Section, SkeletonPage, Spinner, useToast } from "../../components/kit";
+import {
+  Empty,
+  ErrorState,
+  Page,
+  Row,
+  Section,
+  SkeletonPage,
+  Spinner,
+  useToast,
+} from "../../components/kit";
 import { I } from "../../components/icons";
-import { LEASE_STATE, TERM_REASON, leaseStatusText, termLine } from "../../lib/lease";
+import {
+  LEASE_STATE,
+  TERM_REASON,
+  leaseStatusText,
+  termLine,
+} from "../../lib/lease";
 import "../../styles/tenant.css";
 import { useT } from "../../lib/i18n";
 
 /** The tenant's lease: current terms, history of renewals and rent changes, and the final deposit settlement. Route: /lease */
 export default function Lease() {
   const tx = useT();
-  const { data, error, loading, reload } = useApi<{ lease: LeaseResponse | null }>("/api/tenant/lease");
+  const { data, error, loading, reload } = useApi<{
+    lease: LeaseResponse | null;
+  }>("/api/tenant/lease");
   const toast = useToast();
   const [busy, setBusy] = useState(false);
 
@@ -24,13 +40,20 @@ export default function Lease() {
   if (error || !data)
     return (
       <Page title="My lease" back tabs={false}>
-        <ErrorState error={error ?? { message: "Couldn't load your lease." }} retry={reload} />
+        <ErrorState
+          error={error ?? { message: "Couldn't load your lease." }}
+          retry={reload}
+        />
       </Page>
     );
   if (!data.lease)
     return (
       <Page title="My lease" back tabs={false}>
-        <Empty icon="key" title="No lease yet" text="Your owner hasn't linked a tenancy to your account." />
+        <Empty
+          icon="key"
+          title="No lease yet"
+          text="Your owner hasn't linked a tenancy to your account."
+        />
       </Page>
     );
 
@@ -47,7 +70,10 @@ export default function Lease() {
         "Deposit settlement",
       );
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : "Couldn't prepare the statement.", "alert");
+      toast(
+        e instanceof ApiError ? e.message : "Couldn't prepare the statement.",
+        "alert",
+      );
     } finally {
       setBusy(false);
     }
@@ -56,7 +82,9 @@ export default function Lease() {
   return (
     <Page title="My lease" back tabs={false}>
       <Section>
-        <div className={`banner ${tn.state === "holdover" || tn.state === "ending" ? "orange" : "blue"}`}>
+        <div
+          className={`banner ${tn.state === "holdover" || tn.state === "ending" ? "orange" : "blue"}`}
+        >
           <I.key />
           <div className="grow">
             <b>
@@ -78,7 +106,12 @@ export default function Lease() {
             title="Monthly rent"
             value={<span className="num">{rupees(tn.rent)}</span>}
           />
-          <Row icon="calendar" iconBg="var(--orange)" title="Due day" value={`${ordinal(tn.dueDay)} of each month`} />
+          <Row
+            icon="calendar"
+            iconBg="var(--orange)"
+            title="Due day"
+            value={`${ordinal(tn.dueDay)} of each month`}
+          />
           <Row
             icon="wallet"
             iconBg="var(--indigo)"
@@ -111,7 +144,10 @@ export default function Lease() {
               : undefined
           }
         >
-          <div className="summary-card" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+          <div
+            className="summary-card"
+            style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}
+          >
             <div className="stat">
               <div className="k">{tx("Deposit held")}</div>
               <div className="v">{rupees(s.depositHeld)}</div>
@@ -149,7 +185,11 @@ export default function Lease() {
               />
             )}
           </div>
-          <button className="btn tinted md mt12" onClick={statement} disabled={busy}>
+          <button
+            className="btn tinted md mt12"
+            onClick={statement}
+            disabled={busy}
+          >
             {busy ? (
               <Spinner />
             ) : (
@@ -161,7 +201,10 @@ export default function Lease() {
         </Section>
       )}
 
-      <Section title="History" footer="Every renewal and rent change your owner makes is kept here.">
+      <Section
+        title="History"
+        footer="Every renewal and rent change your owner makes is kept here."
+      >
         <div className="list">
           {[...terms].reverse().map((t) => (
             <Row

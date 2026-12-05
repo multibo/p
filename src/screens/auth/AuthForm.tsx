@@ -9,7 +9,8 @@ import { useT } from "../../lib/i18n";
 type Mode = "signin" | "signup";
 
 function message(e: unknown): string {
-  if (e instanceof ApiError) return e.message || "Something went wrong. Please try again.";
+  if (e instanceof ApiError)
+    return e.message || "Something went wrong. Please try again.";
   return "Couldn't reach pOS. Check your connection.";
 }
 
@@ -46,15 +47,25 @@ export default function AuthForm({
     setInfo("");
     if (!email.includes("@")) return setError("Enter your email address.");
     if (password.length < (mode === "signup" ? 8 : 1))
-      return setError(mode === "signup" ? "Use a password with at least 8 characters." : "Enter your password.");
+      return setError(
+        mode === "signup"
+          ? "Use a password with at least 8 characters."
+          : "Enter your password.",
+      );
     if (mode === "signup" && !name.trim()) return setError("Enter your name.");
     setBusy(true);
     try {
-      const invite = window.location.pathname.startsWith("/join/") ? window.location.pathname.split("/")[2] : "";
+      const invite = window.location.pathname.startsWith("/join/")
+        ? window.location.pathname.split("/")[2]
+        : "";
       // The password is stretched here, in the browser, so the server's share of the work stays tiny.
       const key = await loginKey(email, password);
-      if (mode === "signin") await api("/api/auth/signin", { body: { email: email.trim(), key } });
-      else await api("/api/auth/signup", { body: { email: email.trim(), key, name: name.trim(), invite } });
+      if (mode === "signin")
+        await api("/api/auth/signin", { body: { email: email.trim(), key } });
+      else
+        await api("/api/auth/signup", {
+          body: { email: email.trim(), key, name: name.trim(), invite },
+        });
       await signedIn();
     } catch (err) {
       setError(message(err));
@@ -65,7 +76,8 @@ export default function AuthForm({
 
   const forgot = async () => {
     setError("");
-    if (!email.includes("@")) return setError("Enter your email above, then tap Forgot password.");
+    if (!email.includes("@"))
+      return setError("Enter your email above, then tap Forgot password.");
     try {
       await api("/api/auth/forgot", { body: { email: email.trim() } });
       setInfo("If that email has a pOS account, a reset link is on its way.");
@@ -96,7 +108,13 @@ export default function AuthForm({
       />
       <div className="list">
         {mode === "signup" && (
-          <Field label="Name" value={name} onChange={setName} placeholder="Your full name" autoComplete="name" />
+          <Field
+            label="Name"
+            value={name}
+            onChange={setName}
+            placeholder="Your full name"
+            autoComplete="name"
+          />
         )}
         <Field
           label="Email"
@@ -125,7 +143,13 @@ export default function AuthForm({
         </div>
       )}
       <button className="btn" type="submit" disabled={busy}>
-        {busy ? <Spinner /> : mode === "signin" ? t("Sign in") : t("Create account")}
+        {busy ? (
+          <Spinner />
+        ) : mode === "signin" ? (
+          t("Sign in")
+        ) : (
+          t("Create account")
+        )}
       </button>
       {mode === "signin" && cfg?.email && (
         <button

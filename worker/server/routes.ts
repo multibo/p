@@ -1,5 +1,17 @@
 import { Hono, type Context } from "hono";
-import { and, count, eq, gt, inArray, desc, isNull, lt, max, or, sql } from "drizzle-orm";
+import {
+  and,
+  count,
+  eq,
+  gt,
+  inArray,
+  desc,
+  isNull,
+  lt,
+  max,
+  or,
+  sql,
+} from "drizzle-orm";
 import {
   db,
   profiles,
@@ -15,10 +27,17 @@ import {
   expenses,
   sessions,
   users,
+  transaction,
 } from "../db/index.ts";
 import { rateLimit } from "./core/rateLimit.ts";
 import { actorOf, requireUser, roles, type Env } from "./core/auth.ts";
-import { canCommentOnRequest, canReadLedger, canReadRequest, canReadTenant, type Actor } from "./core/access.ts";
+import {
+  canCommentOnRequest,
+  canReadLedger,
+  canReadRequest,
+  canReadTenant,
+  type Actor,
+} from "./core/access.ts";
 import {
   activeTenancyByUnit,
   ensureCharges,
@@ -34,7 +53,14 @@ import {
   type Workspace,
 } from "./domain/data.ts";
 import { seedWorkspace } from "./domain/seed.ts";
-import { body, ownedPhotoKeys, savePhoto, secret, signKeys, validPhotoKey } from "./core/http.ts";
+import {
+  body,
+  ownedPhotoKeys,
+  savePhoto,
+  secret,
+  signKeys,
+  validPhotoKey,
+} from "./core/http.ts";
 import { getPhoto } from "./core/storage.ts";
 import { readUpload } from "./core/upload.ts";
 import { cronDaily, registerToolRoutes } from "./toolRoutes.ts";
@@ -45,17 +71,42 @@ import { bumpSync } from "./domain/proofs.ts";
 import { registerLeaseRoutes } from "./leaseRoutes.ts";
 import { registerBillingRoutes } from "./billingRoutes.ts";
 import { registerNotificationRoutes } from "./notificationRoutes.ts";
-import { registerDocumentRoutes, registerPublicDocumentRoutes } from "./documentRoutes.ts";
+import {
+  registerDocumentRoutes,
+  registerPublicDocumentRoutes,
+} from "./documentRoutes.ts";
 import { registerExportRoutes } from "./exportRoutes.ts";
-import { assistantThrottle, registerSmartRoutes, SLOW_DOWN } from "./smartRoutes.ts";
+import {
+  assistantThrottle,
+  registerSmartRoutes,
+  SLOW_DOWN,
+} from "./smartRoutes.ts";
 import { registerCollectionRoutes } from "./collectionRoutes.ts";
 import { buildRound, followUpsFor } from "./domain/collections.ts";
 import { cleanLang, requestSummary } from "./domain/assistant.ts";
-import { deleteRejectedBatch, ownedBatch, settleBatch, voidBatch } from "./domain/payments.ts";
+import {
+  deleteRejectedBatch,
+  ownedBatch,
+  settleBatch,
+  voidBatch,
+} from "./domain/payments.ts";
 import { afterPaymentConfirmed } from "./domain/automations.ts";
-import { leaseState, recordRevision, repriceMoveOutMonth } from "./domain/leases.ts";
-import { announce, paymentNotice, workspaceManagers, type NotifyInput } from "./domain/notifications.ts";
-import { isClientKeyConflict, KEY_TAKEN, offlineKey } from "./core/idempotency.ts";
+import {
+  leaseState,
+  recordRevision,
+  repriceMoveOutMonth,
+} from "./domain/leases.ts";
+import {
+  announce,
+  paymentNotice,
+  workspaceManagers,
+  type NotifyInput,
+} from "./domain/notifications.ts";
+import {
+  isClientKeyConflict,
+  KEY_TAKEN,
+  offlineKey,
+} from "./core/idempotency.ts";
 import {
   addDays,
   cleanDate,
@@ -71,6 +122,7 @@ import {
   verifyPin,
   verifySignature,
 } from "./core/util.ts";
+import { APP_VERSION } from "./core/version.ts";
 
 const api = new Hono<Env>().basePath("/api");
 
@@ -80,7 +132,9 @@ const PIN_LIMIT = 5;
 const LOCKED = "Too many wrong PINs. Ask for a new invite.";
 
 function tenancyIdsForTenant(ws: Workspace, a: Actor) {
-  return ws.tenancyRows.filter((t) => a.tenantIds.includes(t.tenantId)).map((t) => t.id);
+  return ws.tenancyRows
+    .filter((t) => a.tenantIds.includes(t.tenantId))
+    .map((t) => t.id);
 }
 
 /* ---------- public ---------- */
@@ -89,10 +143,10 @@ function tenancyIdsForTenant(ws: Workspace, a: Actor) {
 api.get("/health", async (c) => {
   try {
     await db.run(sql`select 1`);
-    return c.json({ ok: true, db: true });
+    return c.json({ ok: true, db: true, version: APP_VERSION });
   } catch (e) {
     console.error("health: database check failed", e);
-    return c.json({ ok: false, db: false }, 503);
+    return c.json({ ok: false, db: false, version: APP_VERSION }, 503);
   }
 });
 
@@ -112,7 +166,10 @@ api.get("/invites/:token/info", async (c) => {
     const [u] = await db.select().from(units).where(eq(units.id, inv.unitId));
     if (u) {
       unitLabel = u.label;
-      const [p] = await db.select().from(properties).where(eq(properties.id, u.propertyId));
+      const [p] = await db
+        .select()
+        .from(properties)
+        .where(eq(properties.id, u.propertyId));
       propertyName = p?.name ?? "";
     }
   }
@@ -124,17 +181,35 @@ api.get("/invites/:token/info", async (c) => {
         : inv.attempts >= PIN_LIMIT
           ? "locked"
           : "valid";
-  return c.json({ role: inv.role, name: inv.name, ownerName: owner?.fullName ?? "", unitLabel, propertyName, state });
+  return c.json({
+    role: inv.role,
+    name: inv.name,
+    ownerName: owner?.fullName ?? "",
+    unitLabel,
+    propertyName,
+    state,
+  });
 });
 
 api.get("/photos/:key", async (c) => {
   const key = c.req.param("key");
-  if (!(await verifySignature(await secret(), key, c.req.query("exp") ?? "", c.req.query("sig") ?? ""))) {
+  if (
+    !(await verifySignature(
+      await secret(),
+      key,
+      c.req.query("exp") ?? "",
+      c.req.query("sig") ?? "",
+    ))
+  ) {
     return c.text("Link expired", 403);
   }
   const blob = await getPhoto(key);
   if (!blob) return c.text("Not found", 404);
-  const type = key.endsWith(".png") ? "image/png" : key.endsWith(".webp") ? "image/webp" : "image/jpeg";
+  const type = key.endsWith(".png")
+    ? "image/png"
+    : key.endsWith(".webp")
+      ? "image/webp"
+      : "image/jpeg";
   return c.body(blob, 200, {
     "content-type": type,
     "x-content-type-options": "nosniff",
@@ -157,7 +232,8 @@ async function tryPin(
     .set({ attempts: sql`${invites.attempts} + 1` })
     .where(and(eq(invites.id, inv.id), lt(invites.attempts, PIN_LIMIT)))
     .returning({ attempts: invites.attempts });
-  if (!row || row.attempts > PIN_LIMIT) return { ok: false, status: 429, error: LOCKED };
+  if (!row || row.attempts > PIN_LIMIT)
+    return { ok: false, status: 429, error: LOCKED };
   if (await verifyPin(pin, inv.pinHash)) {
     await db
       .update(invites)
@@ -169,7 +245,10 @@ async function tryPin(
   return {
     ok: false,
     status: 400,
-    error: left > 0 ? `That PIN is incorrect. ${left} ${left === 1 ? "try" : "tries"} left.` : LOCKED,
+    error:
+      left > 0
+        ? `That PIN is incorrect. ${left} ${left === 1 ? "try" : "tries"} left.`
+        : LOCKED,
   };
 }
 
@@ -182,14 +261,25 @@ api.post("/invites/:token/check", async (c) => {
     .where(eq(invites.token, c.req.param("token")))
     .limit(1);
   if (!inv) return c.json({ error: "This invite link isn't valid." }, 404);
-  if (inv.claimedBy || inv.claimedAt) return c.json({ error: "This invite has already been used." }, 410);
-  if (inv.expiresAt < new Date()) return c.json({ error: "This invite has expired. Ask for a new one." }, 410);
+  if (inv.claimedBy || inv.claimedAt)
+    return c.json({ error: "This invite has already been used." }, 410);
+  if (inv.expiresAt < new Date())
+    return c.json(
+      { error: "This invite has expired. Ask for a new one." },
+      410,
+    );
   try {
     if (!(await rateLimit(`invite-pin:${inv.id}`, 10, 15 * 60_000)))
-      return c.json({ error: "Too many PIN attempts. Wait a few minutes and try again." }, 429);
+      return c.json(
+        { error: "Too many PIN attempts. Wait a few minutes and try again." },
+        429,
+      );
   } catch (e) {
     console.error("invite PIN rate limit unavailable", e);
-    return c.json({ error: "Sign-in checks are temporarily unavailable." }, 503);
+    return c.json(
+      { error: "Sign-in checks are temporarily unavailable." },
+      503,
+    );
   }
   const r = await tryPin(inv, cleanStr(b.pin, 12));
   if (!r.ok) return c.json({ error: r.error }, r.status);
@@ -212,7 +302,13 @@ const NO_SYNC =
   /^\/api\/(photos|payments\/scan|meters\/scan|expenses\/scan|push|notifications|account|auth|session)(\/|$)/;
 api.use("/*", async (c, next) => {
   await next();
-  if (c.req.method === "GET" || c.req.method === "HEAD" || c.res.status >= 400 || NO_SYNC.test(c.req.path)) return;
+  if (
+    c.req.method === "GET" ||
+    c.req.method === "HEAD" ||
+    c.res.status >= 400 ||
+    NO_SYNC.test(c.req.path)
+  )
+    return;
   const a = c.get("actor");
   if (a) await bumpSync(a.ownerId);
 });
@@ -249,7 +345,8 @@ api.get("/me", async (c) => {
 
 api.post("/onboard", async (c) => {
   const user = c.get("user");
-  if (c.get("actor")) return c.json({ error: "Your account is already set up." }, 409);
+  if (c.get("actor"))
+    return c.json({ error: "Your account is already set up." }, 409);
   const b = await body(c);
   const fullName = cleanStr(b.fullName, 80);
   if (!fullName) return c.json({ error: "Enter your name." }, 400);
@@ -267,13 +364,14 @@ api.post("/onboard", async (c) => {
     })
     .onConflictDoNothing()
     .returning({ id: profiles.id });
-  if (!created.length) return c.json({ error: "Your account is already set up." }, 409);
-  // D1 can't roll the demo data back as one unit. If seeding fails part way, the workspace is still set up (the
-  // profile exists), so report it instead of failing onboarding, which a retry could never get past.
+  if (!created.length)
+    return c.json({ error: "Your account is already set up." }, 409);
+  // The demo data goes in as one transaction: if seeding fails, none of it stays behind. The workspace is still set
+  // up (the profile exists), so report it instead of failing onboarding, which a retry could never get past.
   let seeded = false;
   if (b.seed === true) {
     try {
-      await seedWorkspace(user.id, fullName);
+      await transaction(() => seedWorkspace(user.id, fullName));
       seeded = true;
     } catch (e) {
       console.error("demo data failed", e);
@@ -289,10 +387,16 @@ api.post("/onboard", async (c) => {
  * Only rows with no account attached, on the tenant's own units, under exactly the tenant's name are adopted.
  */
 async function adoptNamedRequests(userId: string, tenantId: number) {
-  const [t] = await db.select({ fullName: tenants.fullName }).from(tenants).where(eq(tenants.id, tenantId));
+  const [t] = await db
+    .select({ fullName: tenants.fullName })
+    .from(tenants)
+    .where(eq(tenants.id, tenantId));
   if (!t?.fullName) return;
   const unitIds = (
-    await db.select({ unitId: tenancies.unitId }).from(tenancies).where(eq(tenancies.tenantId, tenantId))
+    await db
+      .select({ unitId: tenancies.unitId })
+      .from(tenancies)
+      .where(eq(tenancies.tenantId, tenantId))
   ).map((r) => r.unitId);
   if (!unitIds.length) return;
   const reqIds = (
@@ -336,13 +440,28 @@ api.post("/invites/:token/claim", async (c) => {
     .where(eq(invites.token, c.req.param("token")))
     .limit(1);
   if (!inv) return c.json({ error: "This invite link isn't valid." }, 404);
-  if (inv.claimedBy || inv.claimedAt) return c.json({ error: "This invite has already been used." }, 410);
-  if (inv.expiresAt < new Date()) return c.json({ error: "This invite has expired. Ask for a new one." }, 410);
+  if (inv.claimedBy || inv.claimedAt)
+    return c.json({ error: "This invite has already been used." }, 410);
+  if (inv.expiresAt < new Date())
+    return c.json(
+      { error: "This invite has expired. Ask for a new one." },
+      410,
+    );
   // Problems that a correct PIN can't fix are reported before a PIN try is spent.
   const existing = c.get("actor");
-  if (existing && !(existing.role === "tenant" && inv.role === "tenant" && existing.ownerId === inv.ownerId)) {
+  if (
+    existing &&
+    !(
+      existing.role === "tenant" &&
+      inv.role === "tenant" &&
+      existing.ownerId === inv.ownerId
+    )
+  ) {
     return c.json(
-      { error: "This account is already set up. Sign in with a different email to accept this invite." },
+      {
+        error:
+          "This account is already set up. Sign in with a different email to accept this invite.",
+      },
       409,
     );
   }
@@ -353,24 +472,41 @@ api.post("/invites/:token/claim", async (c) => {
       .from(tenancies)
       .innerJoin(units, eq(tenancies.unitId, units.id))
       .innerJoin(properties, eq(units.propertyId, properties.id))
-      .where(and(eq(tenancies.unitId, inv.unitId), eq(tenancies.status, "active"), eq(properties.ownerId, inv.ownerId)))
+      .where(
+        and(
+          eq(tenancies.unitId, inv.unitId),
+          eq(tenancies.status, "active"),
+          eq(properties.ownerId, inv.ownerId),
+        ),
+      )
       .limit(1);
     tenantId = tn?.tenantId ?? null;
   }
-  if (inv.role === "tenant" && !tenantId) return c.json({ error: "No tenant record is linked to this invite." }, 400);
+  if (inv.role === "tenant" && !tenantId)
+    return c.json({ error: "No tenant record is linked to this invite." }, 400);
   if (tenantId) {
     // An older unused invite must not move a tenant record away from the person who already joined with it.
     const [t] = await db
       .select({ userId: tenants.userId, ownerId: tenants.ownerId })
       .from(tenants)
       .where(eq(tenants.id, tenantId));
-    if (!t || t.ownerId !== inv.ownerId) return c.json({ error: "No tenant record is linked to this invite." }, 400);
+    if (!t || t.ownerId !== inv.ownerId)
+      return c.json(
+        { error: "No tenant record is linked to this invite." },
+        400,
+      );
     if (t.userId && t.userId !== user.id)
-      return c.json({ error: "This tenant has already joined. Ask the owner for help." }, 409);
+      return c.json(
+        { error: "This tenant has already joined. Ask the owner for help." },
+        409,
+      );
   }
   try {
     if (!(await rateLimit(`invite-claim:${inv.id}`, 10, 15 * 60_000)))
-      return c.json({ error: "Too many attempts. Wait a few minutes and try again." }, 429);
+      return c.json(
+        { error: "Too many attempts. Wait a few minutes and try again." },
+        429,
+      );
   } catch (e) {
     console.error("invite claim rate limit unavailable", e);
     return c.json({ error: "Joining is temporarily unavailable." }, 503);
@@ -384,9 +520,11 @@ api.post("/invites/:token/claim", async (c) => {
     .set({ claimedBy: null, claimedAt: new Date() })
     .where(and(eq(invites.id, inv.id), isNull(invites.claimedAt)))
     .returning();
-  if (!claimed.length) return c.json({ error: "This invite has already been used." }, 410);
+  if (!claimed.length)
+    return c.json({ error: "This invite has already been used." }, 410);
 
-  const fullName = cleanStr(b.fullName, 80) || inv.name || user.name || user.email;
+  const fullName =
+    cleanStr(b.fullName, 80) || inv.name || user.name || user.email;
   try {
     if (!existing) {
       await db.insert(profiles).values({
@@ -397,7 +535,11 @@ api.post("/invites/:token/claim", async (c) => {
         email: user.email,
       });
     }
-    if (tenantId) await db.update(tenants).set({ userId: user.id }).where(eq(tenants.id, tenantId));
+    if (tenantId)
+      await db
+        .update(tenants)
+        .set({ userId: user.id })
+        .where(eq(tenants.id, tenantId));
   } catch (err) {
     // Give the invite back so a failed sign-up doesn't burn the link.
     await db
@@ -406,12 +548,18 @@ api.post("/invites/:token/claim", async (c) => {
       .where(and(eq(invites.id, inv.id), isNull(invites.claimedBy)));
     throw err;
   }
-  await db.update(invites).set({ claimedBy: user.id }).where(eq(invites.id, inv.id));
+  await db
+    .update(invites)
+    .set({ claimedBy: user.id })
+    .where(eq(invites.id, inv.id));
   if (tenantId) {
     try {
       await adoptNamedRequests(user.id, tenantId);
     } catch (e) {
-      console.error("linking earlier requests to the new tenant account failed", e);
+      console.error(
+        "linking earlier requests to the new tenant account failed",
+        e,
+      );
     }
   }
   await logActivity(user.id, "claim_invite", "invite", inv.id);
@@ -422,11 +570,14 @@ api.patch("/profile", roles("owner", "staff", "tenant"), async (c) => {
   const a = actorOf(c);
   const b = await body(c);
   const patch: Partial<typeof profiles.$inferInsert> = {};
-  if (typeof b.fullName === "string" && cleanStr(b.fullName)) patch.fullName = cleanStr(b.fullName, 80);
+  if (typeof b.fullName === "string" && cleanStr(b.fullName))
+    patch.fullName = cleanStr(b.fullName, 80);
   if (typeof b.phone === "string") patch.phone = cleanStr(b.phone, 20);
-  if (typeof b.upiId === "string" && a.role === "owner") patch.upiId = cleanStr(b.upiId, 80);
+  if (typeof b.upiId === "string" && a.role === "owner")
+    patch.upiId = cleanStr(b.upiId, 80);
   if (b.locale === "en" || b.locale === "hi") patch.locale = b.locale;
-  if (Object.keys(patch).length) await db.update(profiles).set(patch).where(eq(profiles.id, a.id));
+  if (Object.keys(patch).length)
+    await db.update(profiles).set(patch).where(eq(profiles.id, a.id));
   return c.json({ ok: true });
 });
 
@@ -517,7 +668,8 @@ api.patch("/properties/:id", roles("owner"), async (c) => {
     .update(properties)
     .set({
       name: cleanStr(b.name, 80) || p.name,
-      address: typeof b.address === "string" ? cleanStr(b.address, 200) : p.address,
+      address:
+        typeof b.address === "string" ? cleanStr(b.address, 200) : p.address,
     })
     .where(eq(properties.id, p.id));
   return c.json({ ok: true });
@@ -533,7 +685,11 @@ api.delete("/properties/:id", roles("owner"), async (c) => {
     .innerJoin(units, eq(tenancies.unitId, units.id))
     .where(and(eq(units.propertyId, p.id), eq(tenancies.status, "active")))
     .limit(1);
-  if (busy) return c.json({ error: "End the active tenancies before deleting this property." }, 409);
+  if (busy)
+    return c.json(
+      { error: "End the active tenancies before deleting this property." },
+      409,
+    );
   await db.delete(properties).where(eq(properties.id, p.id));
   await logActivity(a.id, "delete", "property", p.id);
   return c.json({ ok: true });
@@ -545,9 +701,11 @@ api.post("/units", roles("owner"), async (c) => {
   const p = await ownedProperty(a, Number(b.propertyId));
   if (!p) return c.json({ error: "Choose a property." }, 400);
   const label = cleanStr(b.label, 40);
-  if (!label) return c.json({ error: "Give the unit a name, like A-101." }, 400);
+  if (!label)
+    return c.json({ error: "Give the unit a name, like A-101." }, 400);
   const baseRent = b.baseRent === undefined ? 0 : cleanInt(b.baseRent);
-  if (baseRent === null) return c.json({ error: "Enter a valid usual rent." }, 400);
+  if (baseRent === null)
+    return c.json({ error: "Enter a valid usual rent." }, 400);
   const [u] = await db
     .insert(units)
     .values({
@@ -565,8 +723,10 @@ api.patch("/units/:id", roles("owner"), async (c) => {
   const row = await ownedUnit(a, Number(c.req.param("id")));
   if (!row) return c.json({ error: "Unit not found." }, 404);
   const b = await body(c);
-  const baseRent = b.baseRent === undefined ? row.u.baseRent : cleanInt(b.baseRent);
-  if (baseRent === null) return c.json({ error: "Enter a valid usual rent." }, 400);
+  const baseRent =
+    b.baseRent === undefined ? row.u.baseRent : cleanInt(b.baseRent);
+  if (baseRent === null)
+    return c.json({ error: "Enter a valid usual rent." }, 400);
   await db
     .update(units)
     .set({
@@ -587,7 +747,11 @@ api.delete("/units/:id", roles("owner"), async (c) => {
     .from(tenancies)
     .where(and(eq(tenancies.unitId, row.u.id), eq(tenancies.status, "active")))
     .limit(1);
-  if (busy) return c.json({ error: `End the active tenancy on ${row.u.label} before deleting it.` }, 409);
+  if (busy)
+    return c.json(
+      { error: `End the active tenancy on ${row.u.label} before deleting it.` },
+      409,
+    );
   await db.delete(units).where(eq(units.id, row.u.id));
   await logActivity(a.id, "delete", "unit", row.u.id);
   return c.json({ ok: true });
@@ -599,11 +763,18 @@ api.get("/tenants", roles("owner", "staff"), async (c) => {
   const a = actorOf(c);
   const ws = await loadWorkspace(a.ownerId);
   const isOwner = a.role === "owner";
-  let balances = new Map<number, { balance: number; overdue: boolean; awaiting: boolean }>();
+  let balances = new Map<
+    number,
+    { balance: number; overdue: boolean; awaiting: boolean }
+  >();
   await ensureCharges(a.ownerId, ws);
   if (isOwner) {
     for (const r of await loadLedger(ws)) {
-      const cur = balances.get(r.tenantId) ?? { balance: 0, overdue: false, awaiting: false };
+      const cur = balances.get(r.tenantId) ?? {
+        balance: 0,
+        overdue: false,
+        awaiting: false,
+      };
       cur.balance += r.balance;
       cur.overdue ||= r.overdue;
       cur.awaiting ||= r.status === "awaiting";
@@ -615,8 +786,9 @@ api.get("/tenants", roles("owner", "staff"), async (c) => {
   return c.json(
     ws.tenantRows.map((t) => {
       const tn =
-        ws.tenancyRows.find((x) => x.tenantId === t.id && x.status === "active") ??
-        ws.tenancyRows.find((x) => x.tenantId === t.id);
+        ws.tenancyRows.find(
+          (x) => x.tenantId === t.id && x.status === "active",
+        ) ?? ws.tenancyRows.find((x) => x.tenantId === t.id);
       const u = tn ? unitById.get(tn.unitId) : undefined;
       return {
         id: t.id,
@@ -627,7 +799,13 @@ api.get("/tenants", roles("owner", "staff"), async (c) => {
         propertyName: u ? (propById.get(u.propertyId)?.name ?? "") : "",
         active: tn?.status === "active",
         rent: isOwner ? tn?.rent : undefined,
-        ...(isOwner ? (balances.get(t.id) ?? { balance: 0, overdue: false, awaiting: false }) : {}),
+        ...(isOwner
+          ? (balances.get(t.id) ?? {
+              balance: 0,
+              overdue: false,
+              awaiting: false,
+            })
+          : {}),
       };
     }),
   );
@@ -643,8 +821,18 @@ api.get("/tenants/:id", roles("owner", "staff"), async (c) => {
   const tns = ws.tenancyRows.filter((x) => x.tenantId === id);
   const unitById = new Map(ws.unitRows.map((u) => [u.id, u]));
   const propById = new Map(ws.props.map((p) => [p.id, p]));
-  const ledger = canReadLedger(a, { ownerId: t.ownerId, tenantId: t.id })
-    ? (await ensureCharges(a.ownerId, ws), await loadLedger(ws, { tenancyIds: tns.map((x) => x.id) }))
+  const rawLedger = canReadLedger(a, { ownerId: t.ownerId, tenantId: t.id })
+    ? (await ensureCharges(a.ownerId, ws),
+      await loadLedger(ws, { tenancyIds: tns.map((x) => x.id) }))
+    : null;
+  const followMap =
+    rawLedger && a.role === "owner"
+      ? await followUpsFor(a.ownerId, rawLedger)
+      : null;
+  const ledger = rawLedger
+    ? rawLedger.map((r) =>
+        followMap ? { ...r, followUp: followMap.get(r.id) ?? null } : r,
+      )
     : null;
   const unitIds = tns.map((x) => x.unitId);
   const reqs = unitIds.length
@@ -705,7 +893,11 @@ api.get("/tenants/:id", roles("owner", "staff"), async (c) => {
     })),
     pendingInvite:
       openInvite && openInvite.expiresAt > new Date()
-        ? { id: openInvite.id, token: openInvite.token, expiresAt: openInvite.expiresAt }
+        ? {
+            id: openInvite.id,
+            token: openInvite.token,
+            expiresAt: openInvite.expiresAt,
+          }
         : null,
   });
 });
@@ -718,9 +910,14 @@ api.post("/tenants", roles("owner"), async (c) => {
   const clientKey = offlineKey(b.clientKey);
   const replayed = async () => {
     if (!clientKey) return null;
-    const [old] = await db.select().from(tenants).where(eq(tenants.clientKey, clientKey));
+    const [old] = await db
+      .select()
+      .from(tenants)
+      .where(eq(tenants.clientKey, clientKey));
     if (!old) return null;
-    return old.ownerId === a.ownerId ? c.json(old) : c.json({ error: KEY_TAKEN }, 409);
+    return old.ownerId === a.ownerId
+      ? c.json(old)
+      : c.json({ error: KEY_TAKEN }, 409);
   };
   const again = await replayed();
   if (again) return again;
@@ -733,18 +930,27 @@ api.post("/tenants", roles("owner"), async (c) => {
   const startDate = cleanDate(b.startDate);
   if (!startDate) return c.json({ error: "Enter the start date." }, 400);
   const endDate = b.endDate ? cleanDate(b.endDate) : null;
-  if (b.endDate && !endDate) return c.json({ error: "Enter a valid end date." }, 400);
-  if (endDate && endDate < startDate) return c.json({ error: "The end date must be after the start date." }, 400);
+  if (b.endDate && !endDate)
+    return c.json({ error: "Enter a valid end date." }, 400);
+  if (endDate && endDate < startDate)
+    return c.json({ error: "The end date must be after the start date." }, 400);
   await ensureCharges(a.ownerId, await loadWorkspace(a.ownerId), true); // ends leases that are past their end date
   const [busy] = await db
     .select()
     .from(tenancies)
     .where(and(eq(tenancies.unitId, row.u.id), eq(tenancies.status, "active")));
-  if (busy) return c.json({ error: `${row.u.label} already has an active tenant. End that tenancy first.` }, 409);
+  if (busy)
+    return c.json(
+      {
+        error: `${row.u.label} already has an active tenant. End that tenancy first.`,
+      },
+      409,
+    );
   const deposit = b.deposit === undefined ? 0 : cleanInt(b.deposit);
   if (deposit === null) return c.json({ error: "Enter a valid deposit." }, 400);
-  // A failed tenancy insert must not leave a tenant record with no unit behind (D1 has no interactive
-  // transactions, so the tenant is removed again if the second insert fails).
+  // A failed tenancy insert must not leave a tenant record with no unit behind, so the tenant is removed again if the
+  // second insert fails. (Not one transaction: the client-key conflict below is an expected error, and an error
+  // inside a Postgres transaction aborts it.)
   const t = await (async () => {
     let created: typeof tenants.$inferSelect;
     try {
@@ -798,7 +1004,8 @@ api.patch("/tenants/:id", roles("owner"), async (c) => {
     .where(and(eq(tenants.id, id), eq(tenants.ownerId, a.ownerId)));
   if (!t) return c.json({ error: "Tenant not found." }, 404);
   const b = await body(c);
-  const s = (k: string, max: number, cur: string) => (typeof b[k] === "string" ? cleanStr(b[k], max) : cur);
+  const s = (k: string, max: number, cur: string) =>
+    typeof b[k] === "string" ? cleanStr(b[k], max) : cur;
   await db
     .update(tenants)
     .set({
@@ -828,14 +1035,21 @@ api.patch("/tenancies/:id", roles("owner"), async (c) => {
   if (!tn) return c.json({ error: "Tenancy not found." }, 404);
   const b = await body(c);
   const clearing = b.endDate === null || b.endDate === "";
-  const endDate = clearing ? null : b.endDate !== undefined ? cleanDate(b.endDate) : tn.endDate;
+  const endDate = clearing
+    ? null
+    : b.endDate !== undefined
+      ? cleanDate(b.endDate)
+      : tn.endDate;
   // A malformed date (including 0 or false) must not silently clear the lease end.
-  if (b.endDate !== undefined && !clearing && !endDate) return c.json({ error: "Enter a valid end date." }, 400);
-  if (endDate && endDate < tn.startDate) return c.json({ error: "The end date must be after the start date." }, 400);
+  if (b.endDate !== undefined && !clearing && !endDate)
+    return c.json({ error: "Enter a valid end date." }, 400);
+  if (endDate && endDate < tn.startDate)
+    return c.json({ error: "The end date must be after the start date." }, 400);
   if (b.dueDay !== undefined && cleanInt(b.dueDay, 1, 28) === null)
     return c.json({ error: "The due day must be between 1 and 28." }, 400);
   const rent = b.rent === undefined ? tn.rent : cleanInt(b.rent, 1);
-  if (rent === null) return c.json({ error: "Enter a valid monthly rent." }, 400);
+  if (rent === null)
+    return c.json({ error: "Enter a valid monthly rent." }, 400);
   const deposit = b.deposit === undefined ? tn.deposit : cleanInt(b.deposit);
   if (deposit === null) return c.json({ error: "Enter a valid deposit." }, 400);
   const [after] = await db
@@ -857,12 +1071,17 @@ api.post("/tenancies/:id/end", roles("owner"), async (c) => {
   const a = actorOf(c);
   const tn = await ownedTenancy(a, Number(c.req.param("id")));
   if (!tn) return c.json({ error: "Tenancy not found." }, 404);
-  if (tn.status !== "active") return c.json({ error: "This tenancy has already ended." }, 409);
+  if (tn.status !== "active")
+    return c.json({ error: "This tenancy has already ended." }, 409);
   const b = await body(c);
   const today = todayIST();
   const endDate = b.endDate ? cleanDate(b.endDate) : today;
   if (!endDate) return c.json({ error: "Enter a valid move-out date." }, 400);
-  if (endDate < tn.startDate) return c.json({ error: "The move-out date can't be before the tenancy started." }, 400);
+  if (endDate < tn.startDate)
+    return c.json(
+      { error: "The move-out date can't be before the tenancy started." },
+      400,
+    );
   // The move-out is stored on its own (`move_out_date`): the lease end date stays as it was, so "the lease ended"
   // and "the tenant left" can still be told apart.
   if (endDate > today) {
@@ -888,7 +1107,12 @@ api.post("/tenancies/:id/end", roles("owner"), async (c) => {
   const later = await db
     .select({ id: charges.id, extra: charges.extra })
     .from(charges)
-    .where(and(eq(charges.tenancyId, tn.id), sql`${charges.month} > ${monthOf(endDate)}`));
+    .where(
+      and(
+        eq(charges.tenancyId, tn.id),
+        sql`${charges.month} > ${monthOf(endDate)}`,
+      ),
+    );
   const withPays = later.length
     ? new Set(
         (
@@ -904,10 +1128,17 @@ api.post("/tenancies/:id/end", roles("owner"), async (c) => {
         ).map((x) => x.chargeId),
       )
     : new Set<number>();
-  const drop = later.filter((x) => x.extra === 0 && !withPays.has(x.id)).map((x) => x.id);
+  const drop = later
+    .filter((x) => x.extra === 0 && !withPays.has(x.id))
+    .map((x) => x.id);
   if (drop.length) await db.delete(charges).where(inArray(charges.id, drop));
   await logActivity(a.id, "end", "tenancy", tn.id);
-  return c.json({ ok: true, scheduled: false, endDate, removedCharges: drop.length });
+  return c.json({
+    ok: true,
+    scheduled: false,
+    endDate,
+    removedCharges: drop.length,
+  });
 });
 
 /* ---------- rent ---------- */
@@ -931,7 +1162,10 @@ api.get("/dashboard", roles("owner"), async (c) => {
     .where(
       and(
         eq(properties.ownerId, a.ownerId),
-        or(eq(maintenanceRequests.status, "open"), eq(maintenanceRequests.status, "in_progress")),
+        or(
+          eq(maintenanceRequests.status, "open"),
+          eq(maintenanceRequests.status, "in_progress"),
+        ),
       ),
     )
     .orderBy(desc(maintenanceRequests.createdAt));
@@ -951,22 +1185,37 @@ api.get("/dashboard", roles("owner"), async (c) => {
     : [];
   const soon = addDays(today, 60);
   // The daily collection round: how many to chase today, and how many of them broke a promise.
-  const round = buildRound(ledger, await followUpsFor(a.ownerId, ledger), today);
+  const follow = await followUpsFor(a.ownerId, ledger);
+  const round = buildRound(ledger, follow, today);
   return c.json({
     month: cur,
     today,
     due: thisMonth.reduce((s, r) => s + r.amount, 0),
     collected: thisMonth.reduce((s, r) => s + r.paid, 0),
     // Months paid ahead in part aren't owed yet, so they don't count as outstanding.
-    outstanding: ledger.filter((r) => r.month <= cur).reduce((s, r) => s + r.balance, 0),
-    advance: ledger.filter((r) => r.month > cur).reduce((s, r) => s + r.paid, 0),
+    outstanding: ledger
+      .filter((r) => r.month <= cur)
+      .reduce((s, r) => s + r.balance, 0),
+    advance: ledger
+      .filter((r) => r.month > cur)
+      .reduce((s, r) => s + r.paid, 0),
     occupied: active.size,
     totalUnits: ws.unitRows.length,
-    overdue: ledger.filter((r) => r.overdue).map(slimCharge),
+    overdue: ledger
+      .filter((r) => r.overdue)
+      .map((r) => ({
+        ...slimCharge(r),
+        overdue: r.overdue,
+        followUp: follow.get(r.id) ?? null,
+      })),
     awaiting: ledger.filter((r) => r.status === "awaiting").map(slimCharge),
-    openRequests: openReqs
-      .slice(0, 4)
-      .map(({ r, u }) => ({ id: r.id, title: r.title, status: r.status, priority: r.priority, unitLabel: u.label })),
+    openRequests: openReqs.slice(0, 4).map(({ r, u }) => ({
+      id: r.id,
+      title: r.title,
+      status: r.status,
+      priority: r.priority,
+      unitLabel: u.label,
+    })),
     openRequestCount: openReqs.length,
     pendingExpenseCount: pendingExpenses.length,
     // Leases ending in the next 60 days, plus holdovers (past their end date, no move-out, still billed). A tenant
@@ -987,7 +1236,8 @@ api.get("/dashboard", roles("owner"), async (c) => {
       count: round.queue.length,
       amount: round.queue.reduce((s, r) => s + r.balance, 0),
       broken: round.queue.filter((r) => r.reason === "broken").length,
-      promisedToday: round.queue.filter((r) => r.reason === "promise_today").length,
+      promisedToday: round.queue.filter((r) => r.reason === "promise_today")
+        .length,
       onHold: round.later.length,
     },
   });
@@ -1014,7 +1264,9 @@ api.get("/ledger", roles("owner"), async (c) => {
   const a = actorOf(c);
   const ws = await loadWorkspace(a.ownerId);
   await ensureCharges(a.ownerId, ws);
-  const month = /^\d{4}-\d{2}$/.test(c.req.query("month") ?? "") ? c.req.query("month") : undefined;
+  const month = /^\d{4}-\d{2}$/.test(c.req.query("month") ?? "")
+    ? c.req.query("month")
+    : undefined;
   const everything = await loadLedger(ws);
   let rows = month ? everything.filter((r) => r.month === month) : everything;
   const pid = Number(c.req.query("propertyId"));
@@ -1022,8 +1274,15 @@ api.get("/ledger", roles("owner"), async (c) => {
   const months = [...new Set(everything.map((r) => r.month))].sort().reverse();
   // Promises, follow-up dates and the last contact on each unpaid month (domain/collections.ts).
   const follow = await followUpsFor(a.ownerId, rows);
-  const withFollow = rows.map((r) => ({ ...r, followUp: follow.get(r.id) ?? null }));
-  return c.json({ rows: withFollow, months, properties: ws.props.map((p) => ({ id: p.id, name: p.name })) });
+  const withFollow = rows.map((r) => ({
+    ...r,
+    followUp: follow.get(r.id) ?? null,
+  }));
+  return c.json({
+    rows: withFollow,
+    months,
+    properties: ws.props.map((p) => ({ id: p.id, name: p.name })),
+  });
 });
 
 async function chargeForActor(a: Actor, id: number) {
@@ -1031,7 +1290,8 @@ async function chargeForActor(a: Actor, id: number) {
   const [row] = await loadLedger(ws, {
     tenancyIds: a.role === "tenant" ? tenancyIdsForTenant(ws, a) : undefined,
   }).then((rows) => rows.filter((r) => r.id === id));
-  if (!row || !canReadLedger(a, { ownerId: a.ownerId, tenantId: row.tenantId })) return null;
+  if (!row || !canReadLedger(a, { ownerId: a.ownerId, tenantId: row.tenantId }))
+    return null;
   return row;
 }
 
@@ -1040,7 +1300,14 @@ api.get("/charges/:id", roles("owner", "tenant"), async (c) => {
   const row = await chargeForActor(a, Number(c.req.param("id")));
   if (!row) return c.json({ error: "Charge not found." }, 404);
   const owner = await ownerProfile(a.ownerId);
-  return c.json({ charge: row, payee: { name: owner?.fullName ?? "", upiId: owner?.upiId ?? "" } });
+  const followUp =
+    a.role === "owner"
+      ? ((await followUpsFor(a.ownerId, [row])).get(row.id) ?? null)
+      : undefined;
+  return c.json({
+    charge: followUp !== undefined ? { ...row, followUp } : row,
+    payee: { name: owner?.fullName ?? "", upiId: owner?.upiId ?? "" },
+  });
 });
 
 api.post("/charges/:id/payments", roles("owner", "tenant"), async (c) => {
@@ -1053,13 +1320,22 @@ api.post("/charges/:id/payments", roles("owner", "tenant"), async (c) => {
   // or the owner recording cash while the tenant reports UPI) can't both pass.
   const live = await lockCharge(db, row.id);
   if (!live) return c.json({ error: "Charge not found." }, 404);
-  if (live.balance <= 0) return c.json({ error: "This charge is already fully paid." }, 409);
+  if (live.balance <= 0)
+    return c.json({ error: "This charge is already fully paid." }, 409);
   if (a.role === "tenant") {
     if (live.pending > 0)
-      return c.json({ error: "You've already told the owner about a payment. It's awaiting confirmation." }, 409);
-    const given = b.amount !== undefined && b.amount !== null && b.amount !== "";
+      return c.json(
+        {
+          error:
+            "You've already told the owner about a payment. It's awaiting confirmation.",
+        },
+        409,
+      );
+    const given =
+      b.amount !== undefined && b.amount !== null && b.amount !== "";
     const parsed = cleanInt(b.amount, 1);
-    if (given && parsed === null) return c.json({ error: "Enter a valid amount." }, 400);
+    if (given && parsed === null)
+      return c.json({ error: "Enter a valid amount." }, 400);
     const amount = parsed ?? live.balance;
     const id = await insertPaymentIfDue(
       {
@@ -1074,7 +1350,14 @@ api.post("/charges/:id/payments", roles("owner", "tenant"), async (c) => {
       },
       { noPending: true },
     );
-    if (id === null) return c.json({ error: "This charge changed a moment ago. Pull to refresh and try again." }, 409);
+    if (id === null)
+      return c.json(
+        {
+          error:
+            "This charge changed a moment ago. Pull to refresh and try again.",
+        },
+        409,
+      );
     await attachProofFromBody(a, id, b);
     await syncChargeStatus(row.id);
     await logActivity(a.id, "mark_paid", "charge", row.id);
@@ -1092,9 +1375,20 @@ api.post("/charges/:id/payments", roles("owner", "tenant"), async (c) => {
   const amount = cleanInt(b.amount, 1);
   if (!amount) return c.json({ error: "Enter the amount received." }, 400);
   if (amount > live.balance)
-    return c.json({ error: `That's more than the ₹${live.balance.toLocaleString("en-IN")} still due.` }, 400);
+    return c.json(
+      {
+        error: `That's more than the ₹${live.balance.toLocaleString("en-IN")} still due.`,
+      },
+      400,
+    );
   const method = oneOf(b.method, ["cash", "bank", "upi"] as const);
   if (!method) return c.json({ error: "Choose how it was paid." }, 400);
+  const givenDate =
+    b.paidOn !== undefined && b.paidOn !== null && b.paidOn !== "";
+  const paidOn = givenDate ? cleanDate(b.paidOn) : todayIST();
+  if (!paidOn) return c.json({ error: "Enter a valid date." }, 400);
+  if (paidOn > todayIST())
+    return c.json({ error: "The payment date can't be in the future." }, 400);
   const paymentId = await insertPaymentIfDue({
     chargeId: row.id,
     amount,
@@ -1102,7 +1396,7 @@ api.post("/charges/:id/payments", roles("owner", "tenant"), async (c) => {
     utr: cleanStr(b.utr, 40),
     status: "confirmed",
     recordedBy: a.id,
-    paidOn: cleanDate(b.paidOn) ?? todayIST(),
+    paidOn,
     note: cleanStr(b.note, 200),
   });
   if (paymentId === null) {
@@ -1143,13 +1437,15 @@ for (const action of ["confirm", "reject"] as const) {
     const a = actorOf(c);
     const p = await ownedPayment(a, Number(c.req.param("id")));
     if (!p) return c.json({ error: "Payment not found." }, 404);
-    if (p.status !== "pending") return c.json({ error: "This payment was already handled." }, 409);
+    if (p.status !== "pending")
+      return c.json({ error: "This payment was already handled." }, 409);
     if (p.batchId != null) {
       // One month of a multi-month claim: the whole claim is confirmed or rejected together.
       const batch = await ownedBatch(a.ownerId, p.batchId);
       if (!batch) return c.json({ error: "Payment not found." }, 404);
       const r = await settleBatch(batch, action);
-      if (r === "handled") return c.json({ error: "This payment was already handled." }, 409);
+      if (r === "handled")
+        return c.json({ error: "This payment was already handled." }, 409);
       if (r === "no_fit")
         return c.json(
           {
@@ -1170,14 +1466,23 @@ for (const action of ["confirm", "reject"] as const) {
           ref: `b${batch.id}`,
         }),
       );
-      return c.json({ ok: true, batchId: batch.id, amount: batch.amount, months: batch.months });
+      return c.json({
+        ok: true,
+        batchId: batch.id,
+        amount: batch.amount,
+        months: batch.months,
+      });
     }
     // Only a still-pending payment changes state (so a double tap can't confirm and receipt it twice), and a
     // confirmation must still fit the balance at that instant: both are checked inside the one UPDATE.
     if (!(await settlePendingPayment(p.id, p.chargeId, action))) {
       const live = await lockCharge(db, p.chargeId);
-      const [now] = await db.select({ status: payments.status }).from(payments).where(eq(payments.id, p.id));
-      if (!live || now?.status !== "pending") return c.json({ error: "This payment was already handled." }, 409);
+      const [now] = await db
+        .select({ status: payments.status })
+        .from(payments)
+        .where(eq(payments.id, p.id));
+      if (!live || now?.status !== "pending")
+        return c.json({ error: "This payment was already handled." }, 409);
       const due = live.balance;
       return c.json(
         {
@@ -1214,10 +1519,12 @@ api.post("/payments/:id/void", roles("owner"), async (c) => {
   const a = actorOf(c);
   const p = await ownedPayment(a, Number(c.req.param("id")));
   if (!p) return c.json({ error: "Payment not found." }, 404);
-  if (p.status !== "confirmed") return c.json({ error: "Only confirmed payments can be voided." }, 409);
+  if (p.status !== "confirmed")
+    return c.json({ error: "Only confirmed payments can be voided." }, 409);
   const b = await body(c);
   const reason = cleanStr(b.reason, 200);
-  if (!reason) return c.json({ error: "Say why this payment is being voided." }, 400);
+  if (!reason)
+    return c.json({ error: "Say why this payment is being voided." }, 400);
   if (p.batchId != null) {
     // A multi-month payment is voided as a whole, so its one receipt and its months never disagree.
     const batch = await ownedBatch(a.ownerId, p.batchId);
@@ -1228,10 +1535,16 @@ api.post("/payments/:id/void", roles("owner"), async (c) => {
   }
   const done = await db
     .update(payments)
-    .set({ status: "void", voidReason: reason, voidedBy: a.id, voidedAt: new Date() })
+    .set({
+      status: "void",
+      voidReason: reason,
+      voidedBy: a.id,
+      voidedAt: new Date(),
+    })
     .where(and(eq(payments.id, p.id), eq(payments.status, "confirmed")))
     .returning({ id: payments.id });
-  if (!done.length) return c.json({ error: "This payment was already handled." }, 409);
+  if (!done.length)
+    return c.json({ error: "This payment was already handled." }, 409);
   await syncChargeStatus(p.chargeId);
   await logActivity(a.id, "void", "payment", p.id);
   return c.json({ ok: true });
@@ -1244,11 +1557,16 @@ api.delete("/payments/:id", roles("owner"), async (c) => {
   if (!p) return c.json({ error: "Payment not found." }, 404);
   if (p.status === "confirmed" || p.status === "void") {
     return c.json(
-      { error: "Confirmed payments can't be deleted. Void it instead, so the receipt stays on record.", code: "void" },
+      {
+        error:
+          "Confirmed payments can't be deleted. Void it instead, so the receipt stays on record.",
+        code: "void",
+      },
       409,
     );
   }
-  if (p.status === "pending") return c.json({ error: "Confirm or reject this payment first." }, 409);
+  if (p.status === "pending")
+    return c.json({ error: "Confirm or reject this payment first." }, 409);
   if (p.batchId != null) {
     const batch = await ownedBatch(a.ownerId, p.batchId);
     if (!batch || !(await deleteRejectedBatch(batch)))
@@ -1256,7 +1574,9 @@ api.delete("/payments/:id", roles("owner"), async (c) => {
     await logActivity(a.id, "delete", "payment_batch", batch.id);
     return c.json({ ok: true });
   }
-  await db.delete(payments).where(and(eq(payments.id, p.id), eq(payments.status, "rejected")));
+  await db
+    .delete(payments)
+    .where(and(eq(payments.id, p.id), eq(payments.status, "rejected")));
   await syncChargeStatus(p.chargeId);
   await logActivity(a.id, "delete", "payment", p.id);
   return c.json({ ok: true });
@@ -1299,13 +1619,19 @@ api.get("/tenant/home", roles("tenant"), async (c) => {
       : null,
     unit: u ? { id: u.id, label: u.label, type: u.type } : null,
     property: p ? { name: p.name, address: p.address } : null,
-    payee: { name: owner?.fullName ?? "", upiId: owner?.upiId ?? "", phone: owner?.phone ?? "" },
+    payee: {
+      name: owner?.fullName ?? "",
+      upiId: owner?.upiId ?? "",
+      phone: owner?.phone ?? "",
+    },
     outstanding: ledger
       .filter((r) => r.balance > 0 && r.month <= monthOf(todayIST()))
       .sort((x, y) => x.month.localeCompare(y.month)),
     /** Upcoming months that already have money on them (rent paid ahead), oldest first. */
     advance: ledger
-      .filter((r) => r.month > monthOf(todayIST()) && (r.paid > 0 || r.pending > 0))
+      .filter(
+        (r) => r.month > monthOf(todayIST()) && (r.paid > 0 || r.pending > 0),
+      )
       .sort((x, y) => x.month.localeCompare(y.month)),
     ledger,
     today: todayIST(),
@@ -1320,7 +1646,10 @@ async function requestScope(a: Actor) {
   const unitTenants = new Map<number, number[]>();
   for (const t of ws.tenancyRows) {
     if (t.status !== "active") continue;
-    unitTenants.set(t.unitId, [...(unitTenants.get(t.unitId) ?? []), t.tenantId]);
+    unitTenants.set(t.unitId, [
+      ...(unitTenants.get(t.unitId) ?? []),
+      t.tenantId,
+    ]);
   }
   return { ws, unitTenants };
 }
@@ -1345,7 +1674,11 @@ api.get("/requests", roles("owner", "staff", "tenant"), async (c) => {
   return c.json(
     rows
       .filter((r) =>
-        canReadRequest(a, { ownerId: a.ownerId, unitTenantIds: unitTenants.get(r.unitId) ?? [], raisedBy: r.raisedBy }),
+        canReadRequest(a, {
+          ownerId: a.ownerId,
+          unitTenantIds: unitTenants.get(r.unitId) ?? [],
+          raisedBy: r.raisedBy,
+        }),
       )
       .map((r) => {
         const u = unitById.get(r.unitId)!;
@@ -1372,25 +1705,36 @@ api.post("/requests", roles("owner", "staff", "tenant"), async (c) => {
   const { ws, unitTenants } = await requestScope(a);
   let unitId = Number(b.unitId);
   if (a.role === "tenant") {
-    const mine = [...unitTenants.entries()].filter(([, ts]) => ts.some((t) => a.tenantIds.includes(t))).map(([u]) => u);
+    const mine = [...unitTenants.entries()]
+      .filter(([, ts]) => ts.some((t) => a.tenantIds.includes(t)))
+      .map(([u]) => u);
     if (!mine.includes(unitId)) unitId = mine[0];
   }
   // A retry from the offline outbox returns the request it already saved.
   const clientKey = offlineKey(b.clientKey);
   const replayed = async () => {
     if (!clientKey) return null;
-    const [old] = await db.select().from(maintenanceRequests).where(eq(maintenanceRequests.clientKey, clientKey));
+    const [old] = await db
+      .select()
+      .from(maintenanceRequests)
+      .where(eq(maintenanceRequests.clientKey, clientKey));
     if (!old) return null;
-    const own = old.raisedBy === a.id && ws.unitRows.some((u) => u.id === old.unitId);
+    const own =
+      old.raisedBy === a.id && ws.unitRows.some((u) => u.id === old.unitId);
     return own ? c.json(old) : c.json({ error: KEY_TAKEN }, 409);
   };
   const again = await replayed();
   if (again) return again;
-  if (!ws.unitRows.some((u) => u.id === unitId)) return c.json({ error: "Choose a unit." }, 400);
+  if (!ws.unitRows.some((u) => u.id === unitId))
+    return c.json({ error: "Choose a unit." }, 400);
   const title = cleanStr(b.title, 120);
-  if (!title) return c.json({ error: "Describe the problem in a few words." }, 400);
-  const photoKeys = (await ownedPhotoKeys(a, Array.isArray(b.photoKeys) ? b.photoKeys : [])).slice(0, 6);
-  const priority = oneOf(b.priority, ["low", "medium", "high"] as const) ?? "medium";
+  if (!title)
+    return c.json({ error: "Describe the problem in a few words." }, 400);
+  const photoKeys = (
+    await ownedPhotoKeys(a, Array.isArray(b.photoKeys) ? b.photoKeys : [])
+  ).slice(0, 6);
+  const priority =
+    oneOf(b.priority, ["low", "medium", "high"] as const) ?? "medium";
   let r: typeof maintenanceRequests.$inferSelect;
   try {
     [r] = await db
@@ -1408,7 +1752,8 @@ api.post("/requests", roles("owner", "staff", "tenant"), async (c) => {
       .returning();
   } catch (e) {
     // Two retries of the same entry at once: the other one saved it.
-    if (isClientKeyConflict(e)) return (await replayed()) ?? c.json({ error: KEY_TAKEN }, 409);
+    if (isClientKeyConflict(e))
+      return (await replayed()) ?? c.json({ error: KEY_TAKEN }, 409);
     throw e;
   }
   await logActivity(a.id, "create", "request", r.id);
@@ -1435,9 +1780,16 @@ api.post("/requests", roles("owner", "staff", "tenant"), async (c) => {
 
 async function readableRequest(a: Actor, id: number) {
   const { ws, unitTenants } = await requestScope(a);
-  const [r] = await db.select().from(maintenanceRequests).where(eq(maintenanceRequests.id, id));
+  const [r] = await db
+    .select()
+    .from(maintenanceRequests)
+    .where(eq(maintenanceRequests.id, id));
   if (!r || !ws.unitRows.some((u) => u.id === r.unitId)) return null;
-  const rec = { ownerId: a.ownerId, unitTenantIds: unitTenants.get(r.unitId) ?? [], raisedBy: r.raisedBy };
+  const rec = {
+    ownerId: a.ownerId,
+    unitTenantIds: unitTenants.get(r.unitId) ?? [],
+    raisedBy: r.raisedBy,
+  };
   if (!canReadRequest(a, rec)) return null;
   return { r, ws, canComment: canCommentOnRequest(a, rec) };
 }
@@ -1454,9 +1806,18 @@ api.get("/requests/:id", roles("owner", "staff", "tenant"), async (c) => {
     .orderBy(requestComments.createdAt);
   const u = ws.unitRows.find((x) => x.id === r.unitId)!;
   const people = await db
-    .select({ id: profiles.id, fullName: profiles.fullName, role: profiles.role })
+    .select({
+      id: profiles.id,
+      fullName: profiles.fullName,
+      role: profiles.role,
+    })
     .from(profiles)
-    .where(and(eq(profiles.ownerId, a.ownerId), or(eq(profiles.role, "staff"), eq(profiles.role, "owner"))));
+    .where(
+      and(
+        eq(profiles.ownerId, a.ownerId),
+        or(eq(profiles.role, "staff"), eq(profiles.role, "owner")),
+      ),
+    );
   const s = await secret();
   return c.json({
     request: {
@@ -1484,7 +1845,10 @@ api.get("/requests/:id", roles("owner", "staff", "tenant"), async (c) => {
         photo: cm.photoPath ? await signPath(s, cm.photoPath) : null,
       })),
     ),
-    assignees: a.role === "tenant" ? [] : people.map((p) => ({ id: p.id, name: p.fullName, role: p.role })),
+    assignees:
+      a.role === "tenant"
+        ? []
+        : people.map((p) => ({ id: p.id, name: p.fullName, role: p.role })),
     canComment: found.canComment,
   });
 });
@@ -1502,15 +1866,30 @@ async function updateRequest(c: Context<Env>) {
   const found = await readableRequest(a, Number(c.req.param("id")));
   if (!found) return c.json({ error: "Request not found." }, 404);
   const b = await body(c);
-  const patch: Partial<typeof maintenanceRequests.$inferInsert> = { updatedAt: new Date() };
+  const patch: Partial<typeof maintenanceRequests.$inferInsert> = {
+    updatedAt: new Date(),
+  };
   const status = oneOf(b.status, ["open", "in_progress", "done"] as const);
-  const baseStatus = oneOf(b.baseStatus, ["open", "in_progress", "done"] as const);
-  if (status && baseStatus && found.r.status !== baseStatus && found.r.status !== status)
+  const baseStatus = oneOf(b.baseStatus, [
+    "open",
+    "in_progress",
+    "done",
+  ] as const);
+  if (
+    status &&
+    baseStatus &&
+    found.r.status !== baseStatus &&
+    found.r.status !== status
+  )
     return c.json(
       {
         error: `Someone changed this request to "${STATUS_TEXT[found.r.status as keyof typeof STATUS_TEXT] ?? found.r.status}" while you were offline.`,
         code: "conflict",
-        current: { status: found.r.status, priority: found.r.priority, assignedTo: found.r.assignedTo },
+        current: {
+          status: found.r.status,
+          priority: found.r.priority,
+          assignedTo: found.r.assignedTo,
+        },
       },
       409,
     );
@@ -1522,17 +1901,30 @@ async function updateRequest(c: Context<Env>) {
     const [p] = await db
       .select()
       .from(profiles)
-      .where(and(eq(profiles.id, b.assignedTo), eq(profiles.ownerId, a.ownerId)));
-    if (!p || p.role === "tenant") return c.json({ error: "Choose a staff member." }, 400);
+      .where(
+        and(eq(profiles.id, b.assignedTo), eq(profiles.ownerId, a.ownerId)),
+      );
+    if (!p || p.role === "tenant")
+      return c.json({ error: "Choose a staff member." }, 400);
     patch.assignedTo = p.id;
   }
-  await db.update(maintenanceRequests).set(patch).where(eq(maintenanceRequests.id, found.r.id));
+  await db
+    .update(maintenanceRequests)
+    .set(patch)
+    .where(eq(maintenanceRequests.id, found.r.id));
   const notices: NotifyInput[] = [];
   if (status && status !== found.r.status) {
-    const label = { open: "Reopened", in_progress: "Marked in progress", done: "Marked done" }[status];
-    await db
-      .insert(requestComments)
-      .values({ requestId: found.r.id, authorId: a.id, authorName: a.name, body: `${label}.` });
+    const label = {
+      open: "Reopened",
+      in_progress: "Marked in progress",
+      done: "Marked done",
+    }[status];
+    await db.insert(requestComments).values({
+      requestId: found.r.id,
+      authorId: a.id,
+      authorName: a.name,
+      body: `${label}.`,
+    });
     // The person who raised it hears about progress (once per status change).
     if (found.r.raisedBy && found.r.raisedBy !== a.id)
       notices.push({
@@ -1547,7 +1939,11 @@ async function updateRequest(c: Context<Env>) {
         dedupe: `request_update:${found.r.id}:${status}:${Date.now()}`,
       });
   }
-  if (patch.assignedTo && patch.assignedTo !== found.r.assignedTo && patch.assignedTo !== a.id)
+  if (
+    patch.assignedTo &&
+    patch.assignedTo !== found.r.assignedTo &&
+    patch.assignedTo !== a.id
+  )
     notices.push({
       ownerId: a.ownerId,
       recipientId: patch.assignedTo,
@@ -1564,17 +1960,22 @@ async function updateRequest(c: Context<Env>) {
   return c.json({ ok: true });
 }
 
-const STATUS_TEXT = { open: "Open", in_progress: "In progress", done: "Done" } as const;
+const STATUS_TEXT = {
+  open: "Open",
+  in_progress: "In progress",
+  done: "Done",
+} as const;
 
 api.patch("/requests/:id", roles("owner", "staff"), updateRequest);
 api.post("/requests/:id/update", roles("owner", "staff"), updateRequest);
 
-/** The assistant's summary of where a request stands and the next step (Workers AI, with a template fallback). */
+/** The assistant's summary of where a request stands and the next step (AI Gateway, with a template fallback). */
 api.post("/assistant/request/:id", roles("owner", "staff"), async (c) => {
   const a = actorOf(c);
   const found = await readableRequest(a, Number(c.req.param("id")));
   if (!found) return c.json({ error: "Request not found." }, 404);
-  if (!(await assistantThrottle(a.id))) return c.json({ error: SLOW_DOWN }, 429);
+  if (!(await assistantThrottle(a.id)))
+    return c.json({ error: SLOW_DOWN }, 429);
   const b = await body(c);
   const { r, ws } = found;
   const u = ws.unitRows.find((x) => x.id === r.unitId);
@@ -1585,9 +1986,13 @@ api.post("/assistant/request/:id", roles("owner", "staff"), async (c) => {
     .orderBy(desc(requestComments.createdAt))
     .limit(12);
   const [assignee] = r.assignedTo
-    ? await db.select({ fullName: profiles.fullName }).from(profiles).where(eq(profiles.id, r.assignedTo))
+    ? await db
+        .select({ fullName: profiles.fullName })
+        .from(profiles)
+        .where(eq(profiles.id, r.assignedTo))
     : [];
-  const day = (d: Date | number) => new Date(new Date(d).getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  const day = (d: Date | number) =>
+    new Date(new Date(d).getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);
   const facts = {
     title: r.title,
     description: r.description,
@@ -1600,48 +2005,80 @@ api.post("/assistant/request/:id", roles("owner", "staff"), async (c) => {
     propertyName: ws.props.find((p) => p.id === u?.propertyId)?.name ?? "",
     raisedByName: r.raisedByName,
     assignedName: assignee?.fullName ?? "",
-    comments: comments
-      .reverse()
-      .map((cm) => ({ authorName: cm.authorName, body: cm.body.slice(0, 400), on: day(cm.createdAt) })),
+    comments: comments.reverse().map((cm) => ({
+      authorName: cm.authorName,
+      body: cm.body.slice(0, 400),
+      on: day(cm.createdAt),
+    })),
   };
-  return c.json(await requestSummary(a.ownerId, facts, { lang: cleanLang(b.lang), ai: b.ai !== false }));
+  return c.json(
+    await requestSummary(a.ownerId, facts, {
+      lang: cleanLang(b.lang),
+      ai: b.ai !== false,
+    }),
+  );
 });
 
-api.post("/requests/:id/comments", roles("owner", "staff", "tenant"), async (c) => {
-  const a = actorOf(c);
-  const found = await readableRequest(a, Number(c.req.param("id")));
-  if (!found) return c.json({ error: "Request not found." }, 404);
-  if (!found.canComment) return c.json({ error: "Only the person who raised this request can comment on it." }, 403);
-  const b = await body(c);
-  const text = cleanStr(b.body, 2000);
-  const photo = (await validPhotoKey(a, b.photoKey)) ? (b.photoKey as string) : null;
-  // A retry from the offline outbox finds the comment it already saved instead of posting it twice.
-  const clientKey = offlineKey(b.clientKey);
-  const replayed = async () => {
-    if (!clientKey) return null;
-    const [old] = await db.select().from(requestComments).where(eq(requestComments.clientKey, clientKey));
-    if (!old) return null;
-    return old.authorId === a.id && old.requestId === found.r.id
-      ? c.json({ ok: true, id: old.id })
-      : c.json({ error: KEY_TAKEN }, 409);
-  };
-  const again = await replayed();
-  if (again) return again;
-  if (!text && !photo) return c.json({ error: "Write a comment or add a photo." }, 400);
-  let saved: typeof requestComments.$inferSelect;
-  try {
-    [saved] = await db
-      .insert(requestComments)
-      .values({ requestId: found.r.id, authorId: a.id, authorName: a.name, body: text, photoPath: photo, clientKey })
-      .returning();
-  } catch (e) {
-    // Two retries of the same entry at once: the other one saved it.
-    if (isClientKeyConflict(e)) return (await replayed()) ?? c.json({ error: KEY_TAKEN }, 409);
-    throw e;
-  }
-  await db.update(maintenanceRequests).set({ updatedAt: new Date() }).where(eq(maintenanceRequests.id, found.r.id));
-  return c.json({ ok: true, id: saved.id });
-});
+api.post(
+  "/requests/:id/comments",
+  roles("owner", "staff", "tenant"),
+  async (c) => {
+    const a = actorOf(c);
+    const found = await readableRequest(a, Number(c.req.param("id")));
+    if (!found) return c.json({ error: "Request not found." }, 404);
+    if (!found.canComment)
+      return c.json(
+        { error: "Only the person who raised this request can comment on it." },
+        403,
+      );
+    const b = await body(c);
+    const text = cleanStr(b.body, 2000);
+    const photo = (await validPhotoKey(a, b.photoKey))
+      ? (b.photoKey as string)
+      : null;
+    // A retry from the offline outbox finds the comment it already saved instead of posting it twice.
+    const clientKey = offlineKey(b.clientKey);
+    const replayed = async () => {
+      if (!clientKey) return null;
+      const [old] = await db
+        .select()
+        .from(requestComments)
+        .where(eq(requestComments.clientKey, clientKey));
+      if (!old) return null;
+      return old.authorId === a.id && old.requestId === found.r.id
+        ? c.json({ ok: true, id: old.id })
+        : c.json({ error: KEY_TAKEN }, 409);
+    };
+    const again = await replayed();
+    if (again) return again;
+    if (!text && !photo)
+      return c.json({ error: "Write a comment or add a photo." }, 400);
+    let saved: typeof requestComments.$inferSelect;
+    try {
+      [saved] = await db
+        .insert(requestComments)
+        .values({
+          requestId: found.r.id,
+          authorId: a.id,
+          authorName: a.name,
+          body: text,
+          photoPath: photo,
+          clientKey,
+        })
+        .returning();
+    } catch (e) {
+      // Two retries of the same entry at once: the other one saved it.
+      if (isClientKeyConflict(e))
+        return (await replayed()) ?? c.json({ error: KEY_TAKEN }, 409);
+      throw e;
+    }
+    await db
+      .update(maintenanceRequests)
+      .set({ updatedAt: new Date() })
+      .where(eq(maintenanceRequests.id, found.r.id));
+    return c.json({ ok: true, id: saved.id });
+  },
+);
 
 /* ---------- expenses ---------- */
 
@@ -1662,7 +2099,11 @@ api.get("/expenses", roles("owner", "staff"), async (c) => {
           ),
           eq(expenses.submittedBy, a.id),
         );
-  const rows = await db.select().from(expenses).where(where).orderBy(desc(expenses.date), desc(expenses.id));
+  const rows = await db
+    .select()
+    .from(expenses)
+    .where(where)
+    .orderBy(desc(expenses.date), desc(expenses.id));
   const people = await db
     .select({ id: profiles.id, fullName: profiles.fullName })
     .from(profiles)
@@ -1698,9 +2139,14 @@ api.post("/expenses", roles("owner", "staff"), async (c) => {
   const clientKey = offlineKey(b.clientKey);
   const replayed = async () => {
     if (!clientKey) return null;
-    const [old] = await db.select().from(expenses).where(eq(expenses.clientKey, clientKey));
+    const [old] = await db
+      .select()
+      .from(expenses)
+      .where(eq(expenses.clientKey, clientKey));
     if (!old) return null;
-    return old.submittedBy === a.id && old.propertyId === p.id ? c.json(old) : c.json({ error: KEY_TAKEN }, 409);
+    return old.submittedBy === a.id && old.propertyId === p.id
+      ? c.json(old)
+      : c.json({ error: KEY_TAKEN }, 409);
   };
   const again = await replayed();
   if (again) return again;
@@ -1720,7 +2166,8 @@ api.post("/expenses", roles("owner", "staff"), async (c) => {
       })
       .returning();
   } catch (err) {
-    if (isClientKeyConflict(err)) return (await replayed()) ?? c.json({ error: KEY_TAKEN }, 409);
+    if (isClientKeyConflict(err))
+      return (await replayed()) ?? c.json({ error: KEY_TAKEN }, 409);
     throw err;
   }
   await logActivity(a.id, "create", "expense", e.id);
@@ -1754,7 +2201,10 @@ api.post("/expenses/:id/approve", roles("owner"), async (c) => {
   const a = actorOf(c);
   const e = await ownedExpense(a, Number(c.req.param("id")));
   if (!e) return c.json({ error: "Expense not found." }, 404);
-  await db.update(expenses).set({ approved: true }).where(eq(expenses.id, e.id));
+  await db
+    .update(expenses)
+    .set({ approved: true })
+    .where(eq(expenses.id, e.id));
   return c.json({ ok: true });
 });
 
@@ -1780,7 +2230,8 @@ async function invitePlaces(unitIds: (number | null)[]) {
     .from(units)
     .innerJoin(properties, eq(properties.id, units.propertyId))
     .where(inArray(units.id, ids));
-  for (const r of rows) out.set(r.id, { unitLabel: r.label, propertyName: r.propertyName });
+  for (const r of rows)
+    out.set(r.id, { unitLabel: r.label, propertyName: r.propertyName });
   return out;
 }
 
@@ -1805,10 +2256,16 @@ api.get("/invites", roles("owner"), async (c) => {
     .where(eq(profiles.ownerId, a.ownerId));
   // Live sessions per person: their most recent activity (seen_at slides at most hourly) and how many devices.
   const activity = await db
-    .select({ userId: sessions.userId, seenAt: max(sessions.seenAt), devices: count() })
+    .select({
+      userId: sessions.userId,
+      seenAt: max(sessions.seenAt),
+      devices: count(),
+    })
     .from(sessions)
     .innerJoin(profiles, eq(profiles.id, sessions.userId))
-    .where(and(eq(profiles.ownerId, a.ownerId), gt(sessions.expiresAt, new Date())))
+    .where(
+      and(eq(profiles.ownerId, a.ownerId), gt(sessions.expiresAt, new Date())),
+    )
     .groupBy(sessions.userId);
   const live = new Map(activity.map((r) => [r.userId, r]));
   const latest = (...ds: (Date | null | undefined)[]) =>
@@ -1867,12 +2324,15 @@ api.post("/invites", roles("owner"), async (c) => {
   let unitId: number | null = null;
   let name = cleanStr(b.name, 80);
   if (role === "tenant") {
+    const reqTenantId = cleanInt(b.tenantId, 1);
+    if (!reqTenantId) return c.json({ error: "Choose a tenant." }, 400);
     const [t] = await db
       .select()
       .from(tenants)
-      .where(and(eq(tenants.id, Number(b.tenantId)), eq(tenants.ownerId, a.ownerId)));
+      .where(and(eq(tenants.id, reqTenantId), eq(tenants.ownerId, a.ownerId)));
     if (!t) return c.json({ error: "Choose a tenant." }, 400);
-    if (t.userId) return c.json({ error: `${t.fullName} has already joined.` }, 409);
+    if (t.userId)
+      return c.json({ error: `${t.fullName} has already joined.` }, 409);
     tenantId = t.id;
     name = t.fullName;
     const [tn] = await db
@@ -1880,7 +2340,8 @@ api.post("/invites", roles("owner"), async (c) => {
       .from(tenancies)
       .where(and(eq(tenancies.tenantId, t.id), eq(tenancies.status, "active")));
     unitId = tn?.unitId ?? null;
-  } else if (!name) return c.json({ error: "Enter the staff member's name." }, 400);
+  } else if (!name)
+    return c.json({ error: "Enter the staff member's name." }, 400);
   const pin = randomPin();
   const token = randomToken();
   const [inv] = await db
@@ -1924,16 +2385,22 @@ api.post("/invites/:id/renew", roles("owner"), async (c) => {
     console.error("invite renewal rate limit unavailable", e);
     return c.json({ error: "Invites are temporarily unavailable." }, 503);
   }
-  const id = Number(c.req.param("id"));
+  const id = cleanInt(c.req.param("id"), 1);
+  if (!id) return c.json({ error: "Invite not found." }, 404);
   const [inv] = await db
     .select()
     .from(invites)
     .where(and(eq(invites.id, id), eq(invites.ownerId, a.ownerId)));
   if (!inv) return c.json({ error: "Invite not found." }, 404);
-  if (inv.claimedBy || inv.claimedAt) return c.json({ error: "This invite has already been used." }, 409);
+  if (inv.claimedBy || inv.claimedAt)
+    return c.json({ error: "This invite has already been used." }, 409);
   if (inv.tenantId) {
-    const [t] = await db.select().from(tenants).where(eq(tenants.id, inv.tenantId));
-    if (t?.userId) return c.json({ error: `${t.fullName} has already joined.` }, 409);
+    const [t] = await db
+      .select()
+      .from(tenants)
+      .where(eq(tenants.id, inv.tenantId));
+    if (t?.userId)
+      return c.json({ error: `${t.fullName} has already joined.` }, 409);
   }
   const pin = randomPin();
   const expiresAt = new Date(Date.now() + 7 * 86400000);
@@ -1941,9 +2408,16 @@ api.post("/invites/:id/renew", roles("owner"), async (c) => {
   const updated = await db
     .update(invites)
     .set({ pinHash: await hashPin(pin), attempts: 0, expiresAt })
-    .where(and(eq(invites.id, inv.id), isNull(invites.claimedAt), isNull(invites.claimedBy)))
+    .where(
+      and(
+        eq(invites.id, inv.id),
+        isNull(invites.claimedAt),
+        isNull(invites.claimedBy),
+      ),
+    )
     .returning({ id: invites.id });
-  if (!updated.length) return c.json({ error: "This invite has already been used." }, 409);
+  if (!updated.length)
+    return c.json({ error: "This invite has already been used." }, 409);
   await logActivity(a.id, "renew", "invite", inv.id);
   const place = (await invitePlaces([inv.unitId])).get(inv.unitId ?? 0);
   return c.json({
@@ -1960,9 +2434,17 @@ api.post("/invites/:id/renew", roles("owner"), async (c) => {
 
 api.delete("/invites/:id", roles("owner"), async (c) => {
   const a = actorOf(c);
+  const id = cleanInt(c.req.param("id"), 1);
+  if (!id) return c.json({ error: "Invite not found." }, 404);
   await db
     .delete(invites)
-    .where(and(eq(invites.id, Number(c.req.param("id"))), eq(invites.ownerId, a.ownerId), isNull(invites.claimedAt)));
+    .where(
+      and(
+        eq(invites.id, id),
+        eq(invites.ownerId, a.ownerId),
+        isNull(invites.claimedAt),
+      ),
+    );
   return c.json({ ok: true });
 });
 
@@ -1973,7 +2455,10 @@ registerProofRoutes(api);
 api.notFound((c) => c.json({ error: "Not found" }, 404));
 api.onError((err, c) => {
   console.error(err);
-  return c.json({ error: "Something went wrong on our side. Please try again." }, 500);
+  return c.json(
+    { error: "Something went wrong on our side. Please try again." },
+    500,
+  );
 });
 
 export default api;

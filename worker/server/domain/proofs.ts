@@ -1,6 +1,20 @@
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
-import { charges, db, paymentProofs, payments, syncStamps, tenancies, units, properties } from "../../db/index.ts";
-import { aiConfigured, DEFAULT_VISION_MODEL, runVision } from "../core/ai.ts";
+import {
+  charges,
+  db,
+  paymentProofs,
+  payments,
+  syncStamps,
+  tenancies,
+  units,
+  properties,
+} from "../../db/index.ts";
+import {
+  aiConfigured,
+  DEFAULT_VISION_MODEL,
+  partialReader,
+  runVision,
+} from "../core/ai.ts";
 import { env } from "../core/bindings.ts";
 import { signKeys } from "../core/http.ts";
 import { todayIST } from "../core/util.ts";
@@ -9,7 +23,7 @@ import type { LedgerRow, Workspace } from "./data.ts";
 /*
  * Payment proofs: a screenshot or photo of a payment (UPI success screen, bank SMS, a WhatsApp chat with a receipt).
  *
- *  1. `readPaymentProof` asks the Workers AI vision model (binding AI, the same one that reads meters) for the amount,
+ *  1. `readPaymentProof` asks the vision model (core/ai.ts, the same one that reads meters) for the amount,
  *     date, payer, payee, UTR / transaction id, the app it came from, and, for a WhatsApp screenshot, the name or
  *     number of the chat at the top of the screen.
  *  2. `matchTenancies` ranks the owner's tenants against what was read (phone number, UPI handle, name, the WhatsApp
@@ -21,7 +35,11 @@ import type { LedgerRow, Workspace } from "./data.ts";
  */
 
 export const proofAiEnabled = () => aiConfigured() && env("PROOF_AI") !== "off";
-const MODEL = () => env("PROOF_AI_MODEL") ?? env("AI_MODEL") ?? env("METER_AI_MODEL") ?? DEFAULT_VISION_MODEL;
+const MODEL = () =>
+  env("PROOF_AI_MODEL") ??
+  env("AI_MODEL") ??
+  env("METER_AI_MODEL") ??
+  DEFAULT_VISION_MODEL;
 
 export interface ProofGuess {
   amount: number | null;
@@ -58,7 +76,8 @@ const EMPTY: ProofGuess = {
   note: "",
 };
 
-const str = (v: unknown, max = 80) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const str = (v: unknown, max = 80) =>
+  typeof v === "string" ? v.trim().slice(0, max) : "";
 
 /** `2026-11-28`, `28/11/2026`, `28 Nov 2026`, `Nov 28, 2026` → YYYY-MM-DD (never in the future). */
 export function cleanProofDate(v: unknown): string | null {
@@ -67,10 +86,25 @@ export function cleanProofDate(v: unknown): string | null {
   let y = 0,
     m = 0,
     d = 0;
-  const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+  const months = [
+    "jan",
+    "feb",
+    "mar",
+    "apr",
+    "may",
+    "jun",
+    "jul",
+    "aug",
+    "sep",
+    "oct",
+    "nov",
+    "dec",
+  ];
   let r: RegExpMatchArray | null;
-  if ((r = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) [y, m, d] = [+r[1], +r[2], +r[3]];
-  else if ((r = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/))) [d, m, y] = [+r[1], +r[2], +r[3]];
+  if ((r = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)))
+    [y, m, d] = [+r[1], +r[2], +r[3]];
+  else if ((r = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/)))
+    [d, m, y] = [+r[1], +r[2], +r[3]];
   else if ((r = s.match(/^(\d{1,2})\s*([A-Za-z]{3})[a-z]*,?\s*(\d{2,4})/)))
     [d, m, y] = [+r[1], months.indexOf(r[2].toLowerCase()) + 1, +r[3]];
   else if ((r = s.match(/^([A-Za-z]{3})[a-z]*\s+(\d{1,2}),?\s*(\d{2,4})/)))
@@ -80,7 +114,8 @@ export function cleanProofDate(v: unknown): string | null {
   if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31 && y >= 2000)) return null;
   const iso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
   const date = new Date(`${iso}T00:00:00Z`);
-  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== iso) return null;
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== iso)
+    return null;
   return iso > todayIST() ? null : iso;
 }
 
@@ -96,9 +131,19 @@ export function parseProof(raw: unknown): ProofGuess {
       j = null;
     }
   }
-  if (!j) return { ...EMPTY, note: "Couldn't read this picture. Fill in the details yourself." };
-  const amt = typeof j.amount === "string" ? Number(j.amount.replace(/[₹,\s]|rs\.?|inr/gi, "")) : j.amount;
-  const amount = typeof amt === "number" && Number.isFinite(amt) && amt > 0 && amt < 1e8 ? Math.round(amt) : null;
+  if (!j)
+    return {
+      ...EMPTY,
+      note: "Couldn't read this picture. Fill in the details yourself.",
+    };
+  const amt =
+    typeof j.amount === "string"
+      ? Number(j.amount.replace(/[₹,\s]|rs\.?|inr/gi, ""))
+      : j.amount;
+  const amount =
+    typeof amt === "number" && Number.isFinite(amt) && amt > 0 && amt < 1e8
+      ? Math.round(amt)
+      : null;
   const utr = str(j.utr, 40).replace(/[^A-Za-z0-9]/g, "");
   const phone = str(j.payerPhone, 20).replace(/\D/g, "").slice(-10);
   const statusRaw = str(j.status).toLowerCase();
@@ -119,7 +164,10 @@ export function parseProof(raw: unknown): ProofGuess {
         : utr || str(j.payerUpi) || str(j.payeeUpi)
           ? "upi"
           : null;
-  const conf = typeof j.confidence === "number" ? Math.min(1, Math.max(0, j.confidence)) : 0;
+  const conf =
+    typeof j.confidence === "number"
+      ? Math.min(1, Math.max(0, j.confidence))
+      : 0;
   return {
     amount,
     paidOn: cleanProofDate(j.paidOn),
@@ -138,8 +186,16 @@ export function parseProof(raw: unknown): ProofGuess {
   };
 }
 
-/** Reads a payment screenshot. Throws when the model can't be reached (the caller answers with an empty guess). */
-export async function readPaymentProof(bytes: ArrayBuffer, mimeType: string): Promise<ProofGuess> {
+/**
+ * Reads a payment screenshot. Throws when the model can't be reached (the caller answers with an empty guess).
+ * `onPartial` gets each checked field as soon as the model has written it (streamed scans, core/stream.ts), so the
+ * phone shows the amount while the rest is still being read.
+ */
+export async function readPaymentProof(
+  bytes: ArrayBuffer,
+  mimeType: string,
+  onPartial?: (partial: Partial<ProofGuess>) => void,
+): Promise<ProofGuess> {
   const prompt = [
     "This picture shows proof of a rent payment in India: a UPI app success screen (Google Pay, PhonePe, Paytm, BHIM,",
     "a bank app), a bank SMS or statement, a cash receipt, or a WhatsApp chat screenshot containing one of these.",
@@ -160,6 +216,15 @@ export async function readPaymentProof(bytes: ArrayBuffer, mimeType: string): Pr
     bytes,
     mimeType,
     maxTokens: 300,
+    onText: onPartial
+      ? partialReader<ProofGuess>(onPartial, parseProof, [
+          "amount",
+          "paidOn",
+          "payerName",
+          "utr",
+          "app",
+        ])
+      : undefined,
     schema: {
       type: "object",
       properties: {
@@ -178,7 +243,15 @@ export async function readPaymentProof(bytes: ArrayBuffer, mimeType: string): Pr
         confidence: { type: "number" },
         note: s,
       },
-      required: ["amount", "paidOn", "payerName", "utr", "status", "confidence", "note"],
+      required: [
+        "amount",
+        "paidOn",
+        "payerName",
+        "utr",
+        "status",
+        "confidence",
+        "note",
+      ],
     },
   });
   return parseProof(reply);
@@ -207,7 +280,11 @@ const words = (s: string) =>
     .toLowerCase()
     .replace(/[^a-zऀ-ॿ\s]/g, " ")
     .split(/\s+/)
-    .filter((w) => w.length > 1 && !["mr", "mrs", "ms", "shri", "smt", "dr", "the"].includes(w));
+    .filter(
+      (w) =>
+        w.length > 1 &&
+        !["mr", "mrs", "ms", "shri", "smt", "dr", "the"].includes(w),
+    );
 
 /** 0..1: how much of the tenant's name appears in the text (first names count most). */
 function nameScore(tenantName: string, text: string): number {
@@ -218,7 +295,10 @@ function nameScore(tenantName: string, text: string): number {
   tw.forEach((w, i) => {
     const weight = i === 0 ? 2 : 1;
     if (xw.has(w)) hit += weight;
-    else if (w.length >= 4 && [...xw].some((x) => x.length >= 4 && (x.startsWith(w) || w.startsWith(x))))
+    else if (
+      w.length >= 4 &&
+      [...xw].some((x) => x.length >= 4 && (x.startsWith(w) || w.startsWith(x)))
+    )
       hit += weight * 0.6;
   });
   return Math.min(1, hit / (tw.length + 1));
@@ -229,11 +309,21 @@ function nameScore(tenantName: string, text: string): number {
  * handle like 98xxxxxx10@ybl, or the WhatsApp chat header) is near-certain; a name is good; the exact amount due
  * breaks ties. Returns the best few, best first.
  */
-export function matchTenancies(ws: Workspace, ledger: LedgerRow[], g: ProofGuess): TenancyMatch[] {
-  const phones = [g.payerPhone, digits(g.payerUpi.split("@")[0] ?? ""), digits(g.chatContact)].filter(
-    (p) => p.length === 10,
-  );
-  const names = [g.payerName, g.chatContact, g.payerUpi.split("@")[0]?.replace(/[._\d]/g, " ") ?? ""]
+export function matchTenancies(
+  ws: Workspace,
+  ledger: LedgerRow[],
+  g: ProofGuess,
+): TenancyMatch[] {
+  const phones = [
+    g.payerPhone,
+    digits(g.payerUpi.split("@")[0] ?? ""),
+    digits(g.chatContact),
+  ].filter((p) => p.length === 10);
+  const names = [
+    g.payerName,
+    g.chatContact,
+    g.payerUpi.split("@")[0]?.replace(/[._\d]/g, " ") ?? "",
+  ]
     .filter(Boolean)
     .join(" ");
   const unitById = new Map(ws.unitRows.map((u) => [u.id, u]));
@@ -254,12 +344,20 @@ export function matchTenancies(ws: Workspace, ledger: LedgerRow[], g: ProofGuess
     const tp = digits(t.phone ?? "");
     if (tp.length === 10 && phones.includes(tp)) {
       score += 70;
-      reasons.push(phones[0] === tp && g.payerPhone ? "Payer's phone number" : "Phone number matches");
+      reasons.push(
+        phones[0] === tp && g.payerPhone
+          ? "Payer's phone number"
+          : "Phone number matches",
+      );
     }
     const ns = nameScore(t.fullName, names);
     if (ns > 0.3) {
       score += Math.round(ns * 45);
-      reasons.push(g.chatContact && nameScore(t.fullName, g.chatContact) > 0.3 ? "WhatsApp chat name" : "Payer name");
+      reasons.push(
+        g.chatContact && nameScore(t.fullName, g.chatContact) > 0.3
+          ? "WhatsApp chat name"
+          : "Payer name",
+      );
     }
     if (g.amount) {
       if (open.some((r) => r.balance === g.amount) || due === g.amount) {
@@ -297,10 +395,15 @@ export async function proofWarnings(
 ): Promise<string[]> {
   const w: string[] = [];
   if (g.status === "failed") w.push("The picture says this payment failed.");
-  if (g.status === "pending") w.push("The picture says this payment is still processing.");
+  if (g.status === "pending")
+    w.push("The picture says this payment is still processing.");
   if (g.utr) {
     const [dup] = await db
-      .select({ id: payments.id, amount: payments.amount, paidOn: payments.paidOn })
+      .select({
+        id: payments.id,
+        amount: payments.amount,
+        paidOn: payments.paidOn,
+      })
       .from(payments)
       .innerJoin(charges, eq(payments.chargeId, charges.id))
       .innerJoin(tenancies, eq(charges.tenancyId, tenancies.id))
@@ -314,14 +417,22 @@ export async function proofWarnings(
         ),
       )
       .limit(1);
-    if (dup) w.push(`This UTR was already used for a payment on ${dup.paidOn}. It may be a duplicate.`);
+    if (dup)
+      w.push(
+        `This UTR was already used for a payment on ${dup.paidOn}. It may be a duplicate.`,
+      );
   }
   const upi = (owner?.upiId ?? "").toLowerCase();
   if (upi && g.payeeUpi && g.payeeUpi.includes("@") && g.payeeUpi !== upi)
     w.push(`Paid to ${g.payeeUpi}, not your UPI ID ${upi}.`);
   if (best && g.amount && best.due > 0 && g.amount > best.due)
-    w.push(`₹${g.amount.toLocaleString("en-IN")} is more than the ₹${best.due.toLocaleString("en-IN")} due now.`);
-  if (g.paidOn && g.paidOn < new Date(Date.now() - 45 * 86400000).toISOString().slice(0, 10))
+    w.push(
+      `₹${g.amount.toLocaleString("en-IN")} is more than the ₹${best.due.toLocaleString("en-IN")} due now.`,
+    );
+  if (
+    g.paidOn &&
+    g.paidOn < new Date(Date.now() - 45 * 86400000).toISOString().slice(0, 10)
+  )
     w.push("This payment is more than 45 days old.");
   return w;
 }
@@ -339,11 +450,16 @@ export async function attachProof(
   await db
     .insert(paymentProofs)
     .values({ ownerId, paymentId, photoKey, uploadedBy, details })
-    .onConflictDoUpdate({ target: paymentProofs.paymentId, set: { photoKey, uploadedBy, details } });
+    .onConflictDoUpdate({
+      target: paymentProofs.paymentId,
+      set: { photoKey, uploadedBy, details },
+    });
 }
 
 /** Signed picture links for these payments (one query). */
-export async function proofUrls(paymentIds: number[]): Promise<Map<number, string>> {
+export async function proofUrls(
+  paymentIds: number[],
+): Promise<Map<number, string>> {
   const out = new Map<number, string>();
   if (!paymentIds.length) return out;
   const rows = await db
@@ -361,7 +477,8 @@ export function cleanDetails(v: unknown): Record<string, unknown> {
   if (!v || typeof v !== "object") return {};
   const g = parseProof(v);
   const out: Record<string, unknown> = {};
-  for (const [k, val] of Object.entries(g)) if (val !== "" && val !== null && k !== "note") out[k] = val;
+  for (const [k, val] of Object.entries(g))
+    if (val !== "" && val !== null && k !== "note") out[k] = val;
   return out;
 }
 
@@ -383,6 +500,9 @@ export async function bumpSync(ownerId: string) {
 }
 
 export async function syncVersion(ownerId: string): Promise<number> {
-  const [r] = await db.select({ v: syncStamps.version }).from(syncStamps).where(eq(syncStamps.ownerId, ownerId));
+  const [r] = await db
+    .select({ v: syncStamps.version })
+    .from(syncStamps)
+    .where(eq(syncStamps.ownerId, ownerId));
   return r?.v ?? 0;
 }

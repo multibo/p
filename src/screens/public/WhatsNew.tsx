@@ -23,13 +23,25 @@ export default function WhatsNew() {
     void checkForUpdate();
   }, []);
   return (
-    <Page title="What's new" eyebrow="App updates" back tabs={false} search={false}>
+    <Page
+      title="What's new"
+      eyebrow="App updates"
+      back
+      tabs={false}
+      search={false}
+    >
       <Section>
         <UpdateStatusCard />
       </Section>
 
       {latest && (
-        <Section title={latest.version === __APP_VERSION__ ? "In this version" : "Latest version"}>
+        <Section
+          title={
+            latest.version === __APP_VERSION__
+              ? "In this version"
+              : "Latest version"
+          }
+        >
           <ReleaseCard release={latest} />
         </Section>
       )}
@@ -82,14 +94,22 @@ export default function WhatsNew() {
 
       <Section>
         <p className="t-foot c2 center-text" style={{ margin: "0 16px" }}>
-          {t("pOS updates itself. You never need to reinstall it or visit a store.")}
+          {t(
+            "pOS updates itself. You never need to reinstall it or visit a store.",
+          )}
         </p>
       </Section>
     </Page>
   );
 }
 
-function ReleaseCard({ release, compact }: { release: Release; compact?: boolean }) {
+function ReleaseCard({
+  release,
+  compact,
+}: {
+  release: Release;
+  compact?: boolean;
+}) {
   const t = useT();
   return (
     <InfoCard

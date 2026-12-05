@@ -17,28 +17,58 @@ import {
   type Executor,
   type Tx,
 } from "../../db/index.ts";
-import { addMonths, chargeDueDate, computeStatus, monthOf, todayIST } from "../core/util.ts";
+import {
+  addMonths,
+  chargeDueDate,
+  computeStatus,
+  monthOf,
+  todayIST,
+} from "../core/util.ts";
 import { chargeRent, prorateRule } from "./prorate.ts";
 import { proofUrls } from "./proofs.ts";
 
-export async function logActivity(actorId: string, action: string, entity: string, entityId?: string | number) {
-  await db
-    .insert(activityLog)
-    .values({ actorId, action, entity, entityId: entityId == null ? null : String(entityId) });
+export async function logActivity(
+  actorId: string,
+  action: string,
+  entity: string,
+  entityId?: string | number,
+) {
+  await db.insert(activityLog).values({
+    actorId,
+    action,
+    entity,
+    entityId: entityId == null ? null : String(entityId),
+  });
 }
 
 /** Everything structural in one workspace. Fewer than ~10 units, so loading it whole is cheap. */
 export async function loadWorkspace(ownerId: string) {
-  const props = await db.select().from(properties).where(eq(properties.ownerId, ownerId)).orderBy(properties.id);
+  const props = await db
+    .select()
+    .from(properties)
+    .where(eq(properties.ownerId, ownerId))
+    .orderBy(properties.id);
   const propIds = props.map((p) => p.id);
   const unitRows = propIds.length
-    ? await db.select().from(units).where(inArray(units.propertyId, propIds)).orderBy(units.id)
+    ? await db
+        .select()
+        .from(units)
+        .where(inArray(units.propertyId, propIds))
+        .orderBy(units.id)
     : [];
   const unitIds = unitRows.map((u) => u.id);
   const tenancyRows = unitIds.length
-    ? await db.select().from(tenancies).where(inArray(tenancies.unitId, unitIds)).orderBy(desc(tenancies.startDate))
+    ? await db
+        .select()
+        .from(tenancies)
+        .where(inArray(tenancies.unitId, unitIds))
+        .orderBy(desc(tenancies.startDate))
     : [];
-  const tenantRows = await db.select().from(tenants).where(eq(tenants.ownerId, ownerId)).orderBy(tenants.fullName);
+  const tenantRows = await db
+    .select()
+    .from(tenants)
+    .where(eq(tenants.ownerId, ownerId))
+    .orderBy(tenants.fullName);
   return { props, unitRows, tenancyRows, tenantRows };
 }
 export type Workspace = Awaited<ReturnType<typeof loadWorkspace>>;
@@ -49,8 +79,13 @@ const lastEnsured = new Map<string, number>();
  * The last month an active tenancy is billed for, given the current month. Only a scheduled move-out
  * (`move_out_date`) stops billing: a lease that runs past its end date is a holdover and keeps being charged.
  */
-function lastBilledMonth(t: Workspace["tenancyRows"][number], current: string): string {
-  return t.moveOutDate && monthOf(t.moveOutDate) < current ? monthOf(t.moveOutDate) : current;
+function lastBilledMonth(
+  t: Workspace["tenancyRows"][number],
+  current: string,
+): string {
+  return t.moveOutDate && monthOf(t.moveOutDate) < current
+    ? monthOf(t.moveOutDate)
+    : current;
 }
 
 /** An active tenancy whose lease end date has passed without a move-out: still billed, waiting for a renewal. */
@@ -58,7 +93,9 @@ export function isHoldover(
   t: { status: string; endDate: string | null; moveOutDate?: string | null },
   today = todayIST(),
 ) {
-  return t.status === "active" && !!t.endDate && t.endDate < today && !t.moveOutDate;
+  return (
+    t.status === "active" && !!t.endDate && t.endDate < today && !t.moveOutDate
+  );
 }
 
 /**
@@ -66,8 +103,13 @@ export function isHoldover(
  * become vacant. Never ends a tenancy just because its lease end date passed (that is a holdover).
  * Updates `ws` in place so callers see the change. Returns the number of tenancies ended.
  */
-async function endMovedOutTenancies(ws: Workspace, today = todayIST()): Promise<number> {
-  const due = ws.tenancyRows.filter((t) => t.status === "active" && !!t.moveOutDate && t.moveOutDate < today);
+async function endMovedOutTenancies(
+  ws: Workspace,
+  today = todayIST(),
+): Promise<number> {
+  const due = ws.tenancyRows.filter(
+    (t) => t.status === "active" && !!t.moveOutDate && t.moveOutDate < today,
+  );
   if (!due.length) return 0;
   const ended = await db
     .update(tenancies)
@@ -92,7 +134,11 @@ async function endMovedOutTenancies(ws: Workspace, today = todayIST()): Promise<
  * tenancies whose move-out day has passed. Charges come first so a tenant's final month is never missed.
  * Idempotent: the unique (tenancy_id, month) index makes repeats a no-op.
  */
-export async function ensureCharges(ownerId: string, ws?: Workspace, force = false): Promise<number> {
+export async function ensureCharges(
+  ownerId: string,
+  ws?: Workspace,
+  force = false,
+): Promise<number> {
   const now = Date.now();
   if (!force && (lastEnsured.get(ownerId) ?? 0) > now - 60_000) {
     // Charges were generated within the last minute; still make sure moved-out tenancies are ended.
@@ -103,11 +149,17 @@ export async function ensureCharges(ownerId: string, ws?: Workspace, force = fal
   const w = ws ?? (await loadWorkspace(ownerId));
   const current = monthOf(todayIST());
   const rule = await prorateRule(ownerId);
-  const activeIds = w.tenancyRows.filter((t) => t.status === "active").map((t) => t.id);
+  const activeIds = w.tenancyRows
+    .filter((t) => t.status === "active")
+    .map((t) => t.id);
   // The lease history decides each month's rent: a renewal agreed early only changes rent from its start month.
   const terms = activeIds.length
     ? await db
-        .select({ tenancyId: leaseTerms.tenancyId, startDate: leaseTerms.startDate, rent: leaseTerms.rent })
+        .select({
+          tenancyId: leaseTerms.tenancyId,
+          startDate: leaseTerms.startDate,
+          rent: leaseTerms.rent,
+        })
         .from(leaseTerms)
         .where(inArray(leaseTerms.tenancyId, activeIds))
         .orderBy(leaseTerms.startDate, leaseTerms.id)
@@ -130,9 +182,15 @@ export async function ensureCharges(ownerId: string, ws?: Workspace, force = fal
       });
     }
   }
-  // One statement whatever the number of rows (withParamLimit inlines the values past D1's 100-parameter cap).
+  // One statement whatever the number of rows (withParamLimit keeps the bound parameters per statement small).
   const created = rows.length
-    ? (await db.insert(charges).values(rows).onConflictDoNothing().returning({ id: charges.id })).length
+    ? (
+        await db
+          .insert(charges)
+          .values(rows)
+          .onConflictDoNothing()
+          .returning({ id: charges.id })
+      ).length
     : 0;
   await endMovedOutTenancies(w);
   return created;
@@ -142,7 +200,11 @@ export async function ensureCharges(ownerId: string, ws?: Workspace, force = fal
  * The rent for `month` from a tenancy's lease terms (oldest first): the latest term starting in or before that month.
  * Falls back to the tenancy's current rent when there is no history or the month is before every term.
  */
-function rentForMonth(current: number, terms: { startDate: string; rent: number }[], month: string): number {
+function rentForMonth(
+  current: number,
+  terms: { startDate: string; rent: number }[],
+  month: string,
+): number {
   let rent: number | null = null;
   for (const x of terms) if (monthOf(x.startDate) <= month) rent = x.rent;
   return rent ?? current;
@@ -213,12 +275,24 @@ export async function loadLedger(
   const where = opts.month
     ? and(inArray(charges.tenancyId, ids), eq(charges.month, opts.month))
     : inArray(charges.tenancyId, ids);
-  const chargeRows = await db.select().from(charges).where(where).orderBy(desc(charges.month));
+  const chargeRows = await db
+    .select()
+    .from(charges)
+    .where(where)
+    .orderBy(desc(charges.month));
   const chargeIds = chargeRows.map((c) => c.id);
   const payRows = chargeIds.length
-    ? await db.select().from(payments).where(inArray(payments.chargeId, chargeIds)).orderBy(desc(payments.createdAt))
+    ? await db
+        .select()
+        .from(payments)
+        .where(inArray(payments.chargeId, chargeIds))
+        .orderBy(desc(payments.createdAt))
     : [];
-  const batches = await batchInfo([...new Set(payRows.map((p) => p.batchId).filter((x): x is number => x != null))]);
+  const batches = await batchInfo([
+    ...new Set(
+      payRows.map((p) => p.batchId).filter((x): x is number => x != null),
+    ),
+  ]);
   const proofs = await proofUrls(payRows.map((p) => p.id));
   const today = todayIST();
   const tenancyById = new Map(ws.tenancyRows.map((t) => [t.id, t]));
@@ -270,7 +344,9 @@ export async function loadLedger(
 }
 
 /** Amount, month span and status of each multi-month payment (two queries, only when there are any). */
-export async function batchInfo(ids: number[]): Promise<Map<number, PaymentBatchInfo>> {
+export async function batchInfo(
+  ids: number[],
+): Promise<Map<number, PaymentBatchInfo>> {
   const out = new Map<number, PaymentBatchInfo>();
   if (!ids.length) return out;
   const [rows, spans] = await db.batch([
@@ -302,17 +378,23 @@ export async function batchInfo(ids: number[]): Promise<Map<number, PaymentBatch
 
 /**
  * Stored status for several months of one tenancy at once (three queries whatever the number of months, so a
- * multi-month payment stays inside D1's per-request query budget).
+ * multi-month payment needs few round trips to the database).
  */
 export async function syncChargeStatuses(tenancyId: number, months: string[]) {
   if (!months.length) return;
   const rows = await db
     .select()
     .from(charges)
-    .where(and(eq(charges.tenancyId, tenancyId), inArray(charges.month, months)));
+    .where(
+      and(eq(charges.tenancyId, tenancyId), inArray(charges.month, months)),
+    );
   if (!rows.length) return;
   const pays = await db
-    .select({ chargeId: payments.chargeId, amount: payments.amount, status: payments.status })
+    .select({
+      chargeId: payments.chargeId,
+      amount: payments.amount,
+      status: payments.status,
+    })
     .from(payments)
     .where(
       inArray(
@@ -329,8 +411,14 @@ export async function syncChargeStatuses(tenancyId: number, months: string[]) {
       ).status,
     }))
     .filter((x) => x.status !== x.c.status)
-    .map((x) => db.update(charges).set({ status: x.status }).where(eq(charges.id, x.c.id)));
-  if (updates.length) await db.batch(updates as unknown as Parameters<typeof db.batch>[0]);
+    .map((x) =>
+      db
+        .update(charges)
+        .set({ status: x.status })
+        .where(eq(charges.id, x.c.id)),
+    );
+  if (updates.length)
+    await db.batch(updates as unknown as Parameters<typeof db.batch>[0]);
 }
 
 /**
@@ -340,9 +428,13 @@ export async function syncChargeStatuses(tenancyId: number, months: string[]) {
 export async function syncChargeStatus(chargeId: number, ex: Executor = db) {
   const [c] = await ex.select().from(charges).where(eq(charges.id, chargeId));
   if (!c) return;
-  const pays = await ex.select().from(payments).where(eq(payments.chargeId, chargeId));
+  const pays = await ex
+    .select()
+    .from(payments)
+    .where(eq(payments.chargeId, chargeId));
   const { status } = computeStatus(c, pays);
-  if (status !== c.status) await ex.update(charges).set({ status }).where(eq(charges.id, chargeId));
+  if (status !== c.status)
+    await ex.update(charges).set({ status }).where(eq(charges.id, chargeId));
 }
 
 /**
@@ -399,7 +491,8 @@ export async function settlePendingPayment(
   chargeId: number,
   action: "confirm" | "reject",
 ): Promise<boolean> {
-  const fits = action === "confirm" ? sql` and amount <= ${dueNow(chargeId)}` : sql``;
+  const fits =
+    action === "confirm" ? sql` and amount <= ${dueNow(chargeId)}` : sql``;
   return transaction(async () => {
     // Locked first, so a confirmation racing another confirmation or a cash entry waits and then sees it.
     await lockRows("charges", [chargeId]);
@@ -413,7 +506,8 @@ export async function settlePendingPayment(
 
 export function activeTenancyByUnit(ws: Workspace) {
   const m = new Map<number, Workspace["tenancyRows"][number]>();
-  for (const t of ws.tenancyRows) if (t.status === "active" && !m.has(t.unitId)) m.set(t.unitId, t);
+  for (const t of ws.tenancyRows)
+    if (t.status === "active" && !m.has(t.unitId)) m.set(t.unitId, t);
   return m;
 }
 

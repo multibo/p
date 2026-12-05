@@ -4,6 +4,7 @@ import { api, ApiError, invalidate, useApi } from "../../lib/api";
 import { loginKey } from "../../../shared/loginKey";
 import { deviceInfo, deviceLabel } from "../../lib/device";
 import { relTime } from "../../lib/format";
+import { validUpiId } from "../../lib/links";
 import { useInstall } from "../../lib/ui/install";
 import { getPerfPref, setPerfPref, type PerfPref } from "../../lib/ui/perf";
 import {
@@ -29,7 +30,11 @@ import SoundSection from "./settings/SoundSection";
 import GestureSection from "./settings/GestureSection";
 import { useT } from "../../lib/i18n";
 
-const ROLE_LABEL = { owner: "Owner", staff: "Staff", tenant: "Tenant" } as const;
+const ROLE_LABEL = {
+  owner: "Owner",
+  staff: "Staff",
+  tenant: "Tenant",
+} as const;
 
 export default function Settings() {
   const tx = useT();
@@ -60,17 +65,24 @@ export default function Settings() {
     phone.trim() !== (profile?.phone ?? "") ||
     (role === "owner" && upiId.trim() !== (profile?.upiId ?? ""));
 
-  const upiValid = !upiId.trim() || /^[\w.-]{2,}@[a-zA-Z][\w.-]*$/.test(upiId.trim());
+  const upiValid = !upiId.trim() || validUpiId(upiId);
 
   async function save() {
     if (!fullName.trim()) return setErr("Enter your name.");
-    if (role === "owner" && !upiValid) return setErr("That UPI ID doesn't look right. It should look like name@bank.");
+    if (role === "owner" && !upiValid)
+      return setErr(
+        "That UPI ID doesn't look right. It should look like name@bank.",
+      );
     setErr("");
     setBusy(true);
     try {
       await api("/api/profile", {
         method: "PATCH",
-        body: { fullName: fullName.trim(), phone: phone.trim(), ...(role === "owner" ? { upiId: upiId.trim() } : {}) },
+        body: {
+          fullName: fullName.trim(),
+          phone: phone.trim(),
+          ...(role === "owner" ? { upiId: upiId.trim() } : {}),
+        },
       });
       await refresh();
       toast("Profile saved");
@@ -98,7 +110,10 @@ export default function Settings() {
       await api("/api/account/signout-all", { method: "POST" });
       await signOut();
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : "Couldn't sign out your devices.", "alert");
+      toast(
+        e instanceof ApiError ? e.message : "Couldn't sign out your devices.",
+        "alert",
+      );
       setSigningOut(false);
       setEverywhere(false);
     }
@@ -116,7 +131,9 @@ export default function Settings() {
         <div className="t-sub c2" style={{ marginTop: 2 }}>
           {profile?.email || me?.user.email}
         </div>
-        <span className={`pill ${role === "owner" ? "blue" : role === "staff" ? "orange" : "green"} mt8`}>
+        <span
+          className={`pill ${role === "owner" ? "blue" : role === "staff" ? "orange" : "green"} mt8`}
+        >
           {t(ROLE_LABEL[role])}
         </span>
       </div>
@@ -125,12 +142,20 @@ export default function Settings() {
         title="Profile"
         footer={
           role === "owner"
-            ? tx("Tenants pay rent to this UPI ID. It appears in their Pay screen as a UPI link and QR code.")
+            ? tx(
+                "Tenants pay rent to this UPI ID. It appears in their Pay screen as a UPI link and QR code.",
+              )
             : undefined
         }
       >
         <div className="list">
-          <Field label="Name" value={fullName} onChange={setFullName} autoComplete="name" maxLength={80} />
+          <Field
+            label="Name"
+            value={fullName}
+            onChange={setFullName}
+            autoComplete="name"
+            maxLength={80}
+          />
           <Field
             label="Phone"
             value={phone}
@@ -164,16 +189,30 @@ export default function Settings() {
         title="Security"
         footer={
           everywhere
-            ? tx("Tap again to sign out on every phone and computer, including this one.")
-            : tx("Signing out everywhere helps if you lost a phone or signed in on someone else's.")
+            ? tx(
+                "Tap again to sign out on every phone and computer, including this one.",
+              )
+            : tx(
+                "Signing out everywhere helps if you lost a phone or signed in on someone else's.",
+              )
         }
       >
         <div className="list icons">
-          <Row icon="key" iconBg="var(--orange)" title="Change password" chevron onClick={() => setPwOpen(true)} />
+          <Row
+            icon="key"
+            iconBg="var(--orange)"
+            title="Change password"
+            chevron
+            onClick={() => setPwOpen(true)}
+          />
           <Row
             icon="lock"
             iconBg="var(--red)"
-            title={everywhere ? tx("Tap again to confirm") : tx("Sign out everywhere")}
+            title={
+              everywhere
+                ? tx("Tap again to confirm")
+                : tx("Sign out everywhere")
+            }
             danger={everywhere}
             onClick={signOutEverywhere}
           />
@@ -213,7 +252,12 @@ export default function Settings() {
       <Section title="Install">
         <div className="list icons">
           {install.standalone ? (
-            <Row icon="checkCircle" iconBg="var(--green)" title="Installed" sub="pOS is on your Home Screen" />
+            <Row
+              icon="checkCircle"
+              iconBg="var(--green)"
+              title="Installed"
+              sub="pOS is on your Home Screen"
+            />
           ) : install.ios ? (
             <div className="row">
               <span className="icon-sq" style={{ background: "var(--accent)" }}>
@@ -223,9 +267,19 @@ export default function Settings() {
                 <span className="title" style={{ display: "block" }}>
                   {t("Add to Home Screen")}
                 </span>
-                <span className="sub" style={{ display: "block", whiteSpace: "normal" }}>
+                <span
+                  className="sub"
+                  style={{ display: "block", whiteSpace: "normal" }}
+                >
                   {tx("In Safari, tap")}{" "}
-                  <I.share style={{ width: 15, height: 15, verticalAlign: "-2px", color: "var(--accent)" }} />{" "}
+                  <I.share
+                    style={{
+                      width: 15,
+                      height: 15,
+                      verticalAlign: "-2px",
+                      color: "var(--accent)",
+                    }}
+                  />{" "}
                   {tx("Share, then")} <b>{tx("Add to Home Screen")}</b>.
                 </span>
               </span>
@@ -247,8 +301,12 @@ export default function Settings() {
                 <span className="title" style={{ display: "block" }}>
                   {t("Install pOS")}
                 </span>
-                <span className="sub" style={{ display: "block", whiteSpace: "normal" }}>
-                  {tx("In Chrome, open the ⋮ menu and choose")} <b>{tx("Install app")}</b> {tx("or")}{" "}
+                <span
+                  className="sub"
+                  style={{ display: "block", whiteSpace: "normal" }}
+                >
+                  {tx("In Chrome, open the ⋮ menu and choose")}{" "}
+                  <b>{tx("Install app")}</b> {tx("or")}{" "}
                   <b>{tx("Add to Home screen")}</b>.
                 </span>
               </span>
@@ -257,7 +315,10 @@ export default function Settings() {
         </div>
       </Section>
 
-      <Section title="App updates" footer="pOS updates itself in the background and switches when you're not using it.">
+      <Section
+        title="App updates"
+        footer="pOS updates itself in the background and switches when you're not using it."
+      >
         <div className="ic-stack">
           <UpdateStatusCard layout="compact" />
           <div className="list icons">
@@ -265,7 +326,7 @@ export default function Settings() {
               icon="gift"
               iconBg="var(--purple-fill)"
               title="What's new"
-              sub="Changes in this version and earlier ones"
+              sub="What's in this version"
               value={`v${__APP_VERSION__}`}
               chevron
               to="/whats-new"
@@ -300,15 +361,43 @@ export default function Settings() {
 
       <Section title="About">
         <div className="list icons">
-          <Row icon="tag" iconBg="var(--teal)" title="pOS" value={`v${__APP_VERSION__}`} chevron to="/whats-new" />
-          <Row icon="lock" iconBg="var(--label-2)" title="Your data" sub="Only people in your workspace can see it" />
-          <Row icon="shield" iconBg="var(--indigo)" title="Privacy policy" chevron to="/privacy" />
-          <Row icon="receipt" iconBg="var(--gray-text)" title="Terms of use" chevron to="/terms" />
+          <Row
+            icon="tag"
+            iconBg="var(--teal)"
+            title="pOS"
+            value={`v${__APP_VERSION__}`}
+            chevron
+            to="/whats-new"
+          />
+          <Row
+            icon="lock"
+            iconBg="var(--label-2)"
+            title="Your data"
+            sub="Only people in your workspace can see it"
+          />
+          <Row
+            icon="shield"
+            iconBg="var(--indigo)"
+            title="Privacy policy"
+            chevron
+            to="/privacy"
+          />
+          <Row
+            icon="receipt"
+            iconBg="var(--gray-text)"
+            title="Terms of use"
+            chevron
+            to="/terms"
+          />
         </div>
       </Section>
 
       <Section>
-        <button className="btn danger" onClick={doSignOut} disabled={signingOut}>
+        <button
+          className="btn danger"
+          onClick={doSignOut}
+          disabled={signingOut}
+        >
           {signingOut ? (
             <Spinner />
           ) : (
@@ -353,11 +442,16 @@ function DevicesSection() {
     if (confirming !== d.id) return setConfirming(d.id);
     setBusy(d.id);
     try {
-      await api(`${SESSIONS_KEY}/${encodeURIComponent(d.id)}`, { method: "DELETE" });
+      await api(`${SESSIONS_KEY}/${encodeURIComponent(d.id)}`, {
+        method: "DELETE",
+      });
       toast(`Signed out ${deviceInfo(d.userAgent).device}`);
       invalidate(SESSIONS_KEY);
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : "Couldn't sign out that device.", "alert");
+      toast(
+        e instanceof ApiError ? e.message : "Couldn't sign out that device.",
+        "alert",
+      );
     } finally {
       setBusy(null);
       setConfirming(null);
@@ -369,9 +463,13 @@ function DevicesSection() {
       title="Signed-in devices"
       footer={
         confirming
-          ? tx("Tap the device again to sign it out. It will need your password to get back in.")
+          ? tx(
+              "Tap the device again to sign it out. It will need your password to get back in.",
+            )
           : others
-            ? tx("Don't recognise a device? Sign it out, then change your password.")
+            ? tx(
+                "Don't recognise a device? Sign it out, then change your password.",
+              )
             : undefined
       }
     >
@@ -381,18 +479,31 @@ function DevicesSection() {
             <Spinner />
           </div>
         ) : error || !data ? (
-          <Row icon="alert" iconBg="var(--label-2)" title="Couldn't load your devices" sub={error?.message} />
+          <Row
+            icon="alert"
+            iconBg="var(--label-2)"
+            title="Couldn't load your devices"
+            sub={error?.message}
+          />
         ) : (
           data.map((d) => {
             const info = deviceInfo(d.userAgent);
-            const when = d.current ? "This device" : `Last active ${ago(d.seenAt)}`;
+            const when = d.current
+              ? "This device"
+              : `Last active ${ago(d.seenAt)}`;
             return (
               <Row
                 key={d.id}
                 icon={info.mobile ? "device" : "laptop"}
                 iconBg={d.current ? "var(--green)" : "var(--label-2)"}
-                title={confirming === d.id ? tx("Tap again to sign out") : deviceLabel(d.userAgent)}
-                sub={[when, d.location, `signed in ${ago(d.createdAt)}`].filter(Boolean).join(" · ")}
+                title={
+                  confirming === d.id
+                    ? tx("Tap again to sign out")
+                    : deviceLabel(d.userAgent)
+                }
+                sub={[when, d.location, `signed in ${ago(d.createdAt)}`]
+                  .filter(Boolean)
+                  .join(" · ")}
                 danger={confirming === d.id}
                 end={busy === d.id ? <Spinner /> : undefined}
                 onClick={d.current || busy ? undefined : () => signOutDevice(d)}
@@ -408,7 +519,13 @@ function DevicesSection() {
 const MIN_PASSWORD = 8;
 
 /** Change password: needs the current one. Other devices are signed out; this one stays signed in. */
-function PasswordSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+function PasswordSheet({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
   const tx = useT();
   const toast = useToast();
   const t = useT();
@@ -431,27 +548,45 @@ function PasswordSheet({ open, onClose }: { open: boolean; onClose: () => void }
 
   async function save() {
     if (!current) return setErr("Enter your current password.");
-    if (next.length < MIN_PASSWORD) return setErr(`Use a new password with at least ${MIN_PASSWORD} characters.`);
+    if (next.length < MIN_PASSWORD)
+      return setErr(
+        `Use a new password with at least ${MIN_PASSWORD} characters.`,
+      );
     if (next !== confirm) return setErr("The new passwords don't match.");
     setErr("");
     setBusy(true);
     try {
       // Both passwords are stretched in the browser (see shared/loginKey.ts); neither is sent as typed.
       const email = me?.user.email ?? "";
-      const [currentKey, key] = await Promise.all([loginKey(email, current), loginKey(email, next)]);
-      await api("/api/account/password", { method: "POST", body: { currentKey, key } });
+      const [currentKey, key] = await Promise.all([
+        loginKey(email, current),
+        loginKey(email, next),
+      ]);
+      await api("/api/account/password", {
+        method: "POST",
+        body: { currentKey, key },
+      });
       toast("Password changed. Other devices were signed out.");
       invalidate(SESSIONS_KEY);
       close();
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "Couldn't change your password.");
+      setErr(
+        e instanceof ApiError ? e.message : "Couldn't change your password.",
+      );
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Sheet open={open} onClose={close} title="Change password" onDone={save} doneLabel="Save" busy={busy}>
+    <Sheet
+      open={open}
+      onClose={close}
+      title="Change password"
+      onDone={save}
+      doneLabel="Save"
+      busy={busy}
+    >
       <Section footer="Changing your password signs you out on every other device.">
         <div className="list">
           <Field
@@ -469,7 +604,9 @@ function PasswordSheet({ open, onClose }: { open: boolean; onClose: () => void }
             onChange={setNext}
             type="password"
             autoComplete="new-password"
-            placeholder={tx("At least {MIN_PASSWORD} characters", { MIN_PASSWORD })}
+            placeholder={tx("At least {MIN_PASSWORD} characters", {
+              MIN_PASSWORD,
+            })}
             maxLength={256}
           />
           <Field

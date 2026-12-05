@@ -7,7 +7,9 @@ import { Spinner } from "./kit";
 
 /** navigator.onLine as React state. */
 export function useOnline() {
-  const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine));
+  const [online, setOnline] = useState(() =>
+    typeof navigator === "undefined" ? true : navigator.onLine,
+  );
   useEffect(() => {
     const on = () => setOnline(true),
       off = () => setOnline(false);
@@ -24,14 +26,15 @@ export function useOnline() {
 /** "3 days ago", "yesterday", "5 hours ago": how old the numbers from the last session are. */
 export function ageText(since: number, now = Date.now()): string {
   const hours = Math.max(1, Math.floor((now - since) / 3_600_000));
-  if (hours < 24) return hours === 1 ? tr("an hour ago") : tr("{n} hours ago", { n: hours });
+  if (hours < 24)
+    return hours === 1 ? tr("an hour ago") : tr("{n} hours ago", { n: hours });
   const days = Math.floor(hours / 24);
   return days === 1 ? tr("yesterday") : tr("{n} days ago", { n: days });
 }
 
 /**
  * After a few days away the app opens straight into the last session's screens (lib/sync/launch.ts) and refreshes
- * them. While those numbers are old this pill says so, and the figures on screen are dimmed (styles/polish.css,
+ * them. While those numbers are old this pill says so, and the figures on screen are dimmed (styles/refinements.css,
  * `.app.has-old-data`), so nobody acts on a days-old balance before the fresh one arrives. If the refresh can't get
  * through, it says that instead and offers a retry. Offline, the offline bar carries the same "Updated …" note.
  */
@@ -51,9 +54,20 @@ export function FreshNotice() {
   const age = ageText(old.since);
   const failed = old.failed && !busy;
   return (
-    <div className={`fresh-notice${failed ? " failed" : ""}`} role="status" aria-live="polite">
+    <div
+      className={`fresh-notice${failed ? " failed" : ""}`}
+      role="status"
+      aria-live="polite"
+    >
       {failed ? <I.alert /> : <Spinner size={16} />}
-      <span>{t(failed ? "Couldn't refresh · updated {age}" : "Refreshing · updated {age}", { age })}</span>
+      <span>
+        {t(
+          failed
+            ? "Couldn't refresh · updated {age}"
+            : "Refreshing · updated {age}",
+          { age },
+        )}
+      </span>
       {failed && (
         <button
           type="button"

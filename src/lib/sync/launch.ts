@@ -73,7 +73,10 @@ export const SNAPSHOT_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /** Remembered only when they fit: a snapshot that would be too big drops these before giving up on the rest. */
-const OPTIONAL_SNAPSHOT_KEYS: ReadonlySet<string> = new Set(["/api/meters", "/api/expenses"]);
+const OPTIONAL_SNAPSHOT_KEYS: ReadonlySet<string> = new Set([
+  "/api/meters",
+  "/api/expenses",
+]);
 
 interface Stamped<T> {
   at: number;
@@ -86,7 +89,13 @@ function read<T>(store: Store, key: string, now: number): Stamped<T> | null {
   if (!raw) return null;
   try {
     const rec = JSON.parse(raw) as Partial<Stamped<T>> | null;
-    if (!rec || typeof rec.at !== "number" || typeof rec.uid !== "string" || rec.value == null) return null;
+    if (
+      !rec ||
+      typeof rec.at !== "number" ||
+      typeof rec.uid !== "string" ||
+      rec.value == null
+    )
+      return null;
     if (now - rec.at > MAX_AGE_MS) return null;
     return rec as Stamped<T>;
   } catch {
@@ -95,14 +104,24 @@ function read<T>(store: Store, key: string, now: number): Stamped<T> | null {
 }
 
 /** The account details remembered from the last successful sign-in, or null when there are none worth trusting. */
-export function readMe<T extends { user: { id: string } }>(store: Store, now = Date.now()): T | null {
+export function readMe<T extends { user: { id: string } }>(
+  store: Store,
+  now = Date.now(),
+): T | null {
   const rec = read<T>(store, ME_KEY, now);
   if (!rec || rec.value.user?.id !== rec.uid) return null;
   return rec.value;
 }
 
-export function writeMe<T extends { user: { id: string } }>(store: Store, me: T, now = Date.now()) {
-  store.setItem(ME_KEY, JSON.stringify({ at: now, uid: me.user.id, value: me }));
+export function writeMe<T extends { user: { id: string } }>(
+  store: Store,
+  me: T,
+  now = Date.now(),
+) {
+  store.setItem(
+    ME_KEY,
+    JSON.stringify({ at: now, uid: me.user.id, value: me }),
+  );
 }
 
 /** What a launch can paint from: each remembered reply and when it was fetched from the server. */
@@ -116,11 +135,18 @@ export interface Snapshot {
  * Remembered API replies for this person, limited to the known endpoints and to replies younger than MAX_AGE_MS.
  * Null for anyone else, or when nothing worth painting is left.
  */
-export function readSnapshot(store: Store, uid: string, now = Date.now()): Snapshot | null {
+export function readSnapshot(
+  store: Store,
+  uid: string,
+  now = Date.now(),
+): Snapshot | null {
   const rec = read<Record<string, unknown>>(store, DATA_KEY, now);
   if (!rec || rec.uid !== uid || typeof rec.value !== "object") return null;
   const stored = (rec as { times?: unknown }).times;
-  const times = stored && typeof stored === "object" ? (stored as Record<string, unknown>) : {};
+  const times =
+    stored && typeof stored === "object"
+      ? (stored as Record<string, unknown>)
+      : {};
   const out: Snapshot = { data: {}, times: {} };
   for (const key of SNAPSHOT_KEYS) {
     if (rec.value[key] === undefined) continue;
@@ -134,7 +160,11 @@ export function readSnapshot(store: Store, uid: string, now = Date.now()): Snaps
 }
 
 /** Remembered API replies for this person, limited to the known endpoints. Empty for anyone else. */
-export function readData(store: Store, uid: string, now = Date.now()): Record<string, unknown> {
+export function readData(
+  store: Store,
+  uid: string,
+  now = Date.now(),
+): Record<string, unknown> {
   return readSnapshot(store, uid, now)?.data ?? {};
 }
 
@@ -219,5 +249,7 @@ export async function keepStorage(
  * normal path, so a remembered session never shows through while the link is handled.
  */
 export function hasAuthParams(hash: string, search: string): boolean {
-  return /[#?&](reset|access_token|refresh_token|code|error|error_description|type)=/.test(`${hash}${search}`);
+  return /[#?&](reset|access_token|refresh_token|code|error|error_description|type)=/.test(
+    `${hash}${search}`,
+  );
 }

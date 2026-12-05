@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router";
 import { useAuth } from "../lib/auth";
@@ -57,17 +64,27 @@ export function Tour({ role }: { role: TourRole }) {
   }, [userId]);
 
   if (!tour) return null;
-  return createPortal(<TourOverlay role={tour.role} step={tour.step} onEnd={finish} />, document.body);
+  return createPortal(
+    <TourOverlay role={tour.role} step={tour.step} onEnd={finish} />,
+    document.body,
+  );
 }
 
 type Box = { top: number; left: number; width: number; height: number };
 
 /** The first visible element with this `data-tour` anchor. */
 function findTarget(name: string): HTMLElement | null {
-  const all = document.querySelectorAll<HTMLElement>(`[data-tour="${CSS.escape(name)}"]`);
+  const all = document.querySelectorAll<HTMLElement>(
+    `[data-tour="${CSS.escape(name)}"]`,
+  );
   for (const el of all) {
     const r = el.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden") return el;
+    if (
+      r.width > 0 &&
+      r.height > 0 &&
+      getComputedStyle(el).visibility !== "hidden"
+    )
+      return el;
   }
   return null;
 }
@@ -81,14 +98,25 @@ const sameBox = (a: Box | null, b: Box | null) =>
     Math.abs(a.width - b.width) < 0.5 &&
     Math.abs(a.height - b.height) < 0.5);
 
-function TourOverlay({ role, step, onEnd }: { role: TourRole; step: number; onEnd: () => void }) {
+function TourOverlay({
+  role,
+  step,
+  onEnd,
+}: {
+  role: TourRole;
+  step: number;
+  onEnd: () => void;
+}) {
   const t = useT();
   const steps = tourSteps(role);
   const index = Math.min(step, steps.length - 1);
   const s = steps[index];
   const last = index === steps.length - 1;
   const [box, setBox] = useState<Box | null>(null);
-  const [view, setView] = useState({ w: window.innerWidth, h: window.innerHeight });
+  const [view, setView] = useState({
+    w: window.innerWidth,
+    h: window.innerHeight,
+  });
   const card = useRef<HTMLDivElement>(null);
   const nextBtn = useRef<HTMLButtonElement>(null);
   const returnTo = useRef<Element | null>(document.activeElement);
@@ -100,13 +128,17 @@ function TourOverlay({ role, step, onEnd }: { role: TourRole; step: number; onEn
     const measure = () => {
       const el = s.target ? findTarget(s.target) : null;
       const r = el?.getBoundingClientRect();
-      const next = r ? { top: r.top, left: r.left, width: r.width, height: r.height } : null;
+      const next = r
+        ? { top: r.top, left: r.left, width: r.width, height: r.height }
+        : null;
       if (!sameBox(current, next)) {
         current = next;
         setBox(next);
       }
       setView((v) =>
-        v.w === window.innerWidth && v.h === window.innerHeight ? v : { w: window.innerWidth, h: window.innerHeight },
+        v.w === window.innerWidth && v.h === window.innerHeight
+          ? v
+          : { w: window.innerWidth, h: window.innerHeight },
       );
       frame = requestAnimationFrame(measure);
     };
@@ -121,7 +153,8 @@ function TourOverlay({ role, step, onEnd }: { role: TourRole; step: number; onEn
   useEffect(() => {
     const back = returnTo.current;
     return () => {
-      if (back instanceof HTMLElement && back.isConnected) back.focus({ preventScroll: true });
+      if (back instanceof HTMLElement && back.isConnected)
+        back.focus({ preventScroll: true });
     };
   }, []);
 
@@ -170,7 +203,10 @@ function TourOverlay({ role, step, onEnd }: { role: TourRole; step: number; onEn
         left: box.left - pad,
         width: box.width + pad * 2,
         height: box.height + pad * 2,
-        borderRadius: Math.min(30, (Math.min(box.width, box.height) + pad * 2) / 2),
+        borderRadius: Math.min(
+          30,
+          (Math.min(box.width, box.height) + pad * 2) / 2,
+        ),
       }
     : undefined;
 
@@ -180,7 +216,10 @@ function TourOverlay({ role, step, onEnd }: { role: TourRole; step: number; onEn
   let cardStyle: CSSProperties;
   let placement: "above" | "below" | "center" = "center";
   if (box) {
-    const left = Math.min(Math.max(box.left + box.width / 2 - width / 2, margin), view.w - width - margin);
+    const left = Math.min(
+      Math.max(box.left + box.width / 2 - width / 2, margin),
+      view.w - width - margin,
+    );
     const below = box.top + box.height / 2 < view.h / 2;
     placement = below ? "below" : "above";
     cardStyle = below
@@ -209,8 +248,15 @@ function TourOverlay({ role, step, onEnd }: { role: TourRole; step: number; onEn
         aria-describedby="tour-text"
       >
         <div className="tour-top">
-          <span className="tour-count">{t("{n} of {total}", { n: index + 1, total: steps.length })}</span>
-          <button type="button" className="tour-x" onClick={onEnd} aria-label={t("Close the tour")}>
+          <span className="tour-count">
+            {t("{n} of {total}", { n: index + 1, total: steps.length })}
+          </span>
+          <button
+            type="button"
+            className="tour-x"
+            onClick={onEnd}
+            aria-label={t("Close the tour")}
+          >
             <I.x aria-hidden="true" />
           </button>
         </div>
@@ -222,7 +268,10 @@ function TourOverlay({ role, step, onEnd }: { role: TourRole; step: number; onEn
         </p>
         <div className="tour-dots" aria-hidden="true">
           {steps.map((_, i) => (
-            <span key={i} className={i === index ? "on" : i < index ? "done" : ""} />
+            <span
+              key={i}
+              className={i === index ? "on" : i < index ? "done" : ""}
+            />
           ))}
         </div>
         <div className="tour-actions">
@@ -231,11 +280,20 @@ function TourOverlay({ role, step, onEnd }: { role: TourRole; step: number; onEn
               {t("Skip tour")}
             </button>
           ) : (
-            <button type="button" className="tour-btn ghost" onClick={() => go(index - 1)}>
+            <button
+              type="button"
+              className="tour-btn ghost"
+              onClick={() => go(index - 1)}
+            >
               <I.back aria-hidden="true" /> {t("Back")}
             </button>
           )}
-          <button ref={nextBtn} type="button" className="tour-btn primary" onClick={() => go(index + 1)}>
+          <button
+            ref={nextBtn}
+            type="button"
+            className="tour-btn primary"
+            onClick={() => go(index + 1)}
+          >
             {last ? t("Done") : index === 0 ? t("Start the tour") : t("Next")}
             {!last && <I.chevR aria-hidden="true" className="tour-chev" />}
           </button>

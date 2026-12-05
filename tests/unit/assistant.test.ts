@@ -30,9 +30,18 @@ const reminder = (p: Partial<ReminderFacts> = {}): ReminderFacts => ({
 });
 
 test("reminder stage follows the due date", () => {
-  assert.equal(reminderStage({ dueDate: "2026-11-05", today: "2026-11-03" }), "upcoming");
-  assert.equal(reminderStage({ dueDate: "2026-11-05", today: "2026-11-05" }), "today");
-  assert.equal(reminderStage({ dueDate: "2026-11-05", today: "2026-11-06" }), "overdue");
+  assert.equal(
+    reminderStage({ dueDate: "2026-11-05", today: "2026-11-03" }),
+    "upcoming",
+  );
+  assert.equal(
+    reminderStage({ dueDate: "2026-11-05", today: "2026-11-05" }),
+    "today",
+  );
+  assert.equal(
+    reminderStage({ dueDate: "2026-11-05", today: "2026-11-06" }),
+    "overdue",
+  );
 });
 
 test("reminder templates carry the amount, the home and the sign-off in both languages", () => {
@@ -42,7 +51,11 @@ test("reminder templates carry the amount, the home and the sign-off in both lan
   assert.match(en, /4 days overdue/);
   assert.match(en, /anita@upi/);
   assert.match(en, /– Anita Sharma$/);
-  const friendly = reminderTemplate(reminder({ today: "2026-11-03" }), "en", "friendly");
+  const friendly = reminderTemplate(
+    reminder({ today: "2026-11-03" }),
+    "en",
+    "friendly",
+  );
   assert.match(friendly, /due on 5 Nov/);
   const hi = reminderTemplate(reminder(), "hi", "friendly");
   assert.match(hi, /नमस्ते Ravi जी/);
@@ -51,18 +64,38 @@ test("reminder templates carry the amount, the home and the sign-off in both lan
 });
 
 test("amounts are read from ₹, Rs and INR", () => {
-  assert.deepEqual(amountsIn("Pay ₹12,500 now, not Rs 500 or INR 1,00,000"), [12_500, 500, 100_000]);
+  assert.deepEqual(
+    amountsIn("Pay ₹12,500 now, not Rs 500 or INR 1,00,000"),
+    [12_500, 500, 100_000],
+  );
 });
 
 test("an AI reminder is accepted only with the right amount, the right script and no links", () => {
   const f = reminder();
-  const good = "Hi Ravi, your rent of ₹12,500 for A-101 is overdue. Please pay today via the pOS app.";
+  const good =
+    "Hi Ravi, your rent of ₹12,500 for A-101 is overdue. Please pay today via the pOS app.";
   assert.equal(acceptReminder(good, f, "en"), `${good} – Anita Sharma`);
   assert.equal(acceptReminder(`${good} – Anita`, f, "en"), `${good} – Anita`);
-  assert.equal(acceptReminder(good.replace("12,500", "13,000"), f, "en"), null, "wrong amount");
-  assert.equal(acceptReminder(`${good} Plus ₹200 late fee.`, f, "en"), null, "invented amount");
-  assert.equal(acceptReminder(`${good} https://pay.example`, f, "en"), null, "link");
-  assert.equal(acceptReminder(good, f, "hi"), null, "English text for a Hindi draft");
+  assert.equal(
+    acceptReminder(good.replace("12,500", "13,000"), f, "en"),
+    null,
+    "wrong amount",
+  );
+  assert.equal(
+    acceptReminder(`${good} Plus ₹200 late fee.`, f, "en"),
+    null,
+    "invented amount",
+  );
+  assert.equal(
+    acceptReminder(`${good} https://pay.example`, f, "en"),
+    null,
+    "link",
+  );
+  assert.equal(
+    acceptReminder(good, f, "hi"),
+    null,
+    "English text for a Hindi draft",
+  );
   assert.equal(acceptReminder("Pay ₹12,500", f, "en"), null, "too short");
   assert.equal(acceptReminder(null, f, "en"), null);
 });
@@ -92,23 +125,39 @@ test("request summaries quote the latest real update and suggest the next step",
   assert.match(r.summary, /Latest update from Suresh: “Washer ordered”/);
   assert.equal(r.next, "No update for 6 days. Check in with Suresh.");
   assert.equal(
-    requestSummaryTemplate(request({ assignedName: "", status: "open" }), "en").next,
+    requestSummaryTemplate(request({ assignedName: "", status: "open" }), "en")
+      .next,
     "Urgent: assign it to a staff member today.",
   );
-  assert.match(requestSummaryTemplate(request({ status: "done" }), "hi").next, /दोबारा खोलें/);
+  assert.match(
+    requestSummaryTemplate(request({ status: "done" }), "hi").next,
+    /दोबारा खोलें/,
+  );
 });
 
 test("an AI request summary must be JSON with both fields", () => {
   assert.deepEqual(
-    acceptRequestSummary('```json\n{"summary":"Tap leaks; washer ordered.","next":"Fit it."}\n```', "en"),
+    acceptRequestSummary(
+      '```json\n{"summary":"Tap leaks; washer ordered.","next":"Fit it."}\n```',
+      "en",
+    ),
     {
       summary: "Tap leaks; washer ordered.",
       next: "Fit it.",
     },
   );
   assert.equal(acceptRequestSummary("The tap leaks.", "en"), null);
-  assert.equal(acceptRequestSummary('{"summary":"Tap leaks; washer ordered."}', "en"), null);
-  assert.equal(acceptRequestSummary('{"summary":"Tap leaks; washer ordered.","next":"Fit it."}', "hi"), null);
+  assert.equal(
+    acceptRequestSummary('{"summary":"Tap leaks; washer ordered."}', "en"),
+    null,
+  );
+  assert.equal(
+    acceptRequestSummary(
+      '{"summary":"Tap leaks; washer ordered.","next":"Fit it."}',
+      "hi",
+    ),
+    null,
+  );
 });
 
 test("report questions are sorted into topics, in English, Hinglish and Hindi", () => {
@@ -125,11 +174,22 @@ test("report questions are sorted into topics, in English, Hinglish and Hindi", 
 test("report periods: financial year, last month, a named month, or the last 12 months", () => {
   const today = "2026-11-30";
   assert.deepEqual(reportPeriod("income this year", today), { kind: "fy" });
-  assert.deepEqual(reportPeriod("expenses last month", today), { kind: "lastMonth" });
-  assert.deepEqual(reportPeriod("rent in October", today), { kind: "month", month: "2026-10" });
-  assert.deepEqual(reportPeriod("rent in dec", today), { kind: "month", month: "2025-12" });
+  assert.deepEqual(reportPeriod("expenses last month", today), {
+    kind: "lastMonth",
+  });
+  assert.deepEqual(reportPeriod("rent in October", today), {
+    kind: "month",
+    month: "2026-10",
+  });
+  assert.deepEqual(reportPeriod("rent in dec", today), {
+    kind: "month",
+    month: "2025-12",
+  });
   assert.deepEqual(reportPeriod("what may I claim", today), { kind: "year" });
-  assert.deepEqual(reportPeriod("spent in may", today), { kind: "month", month: "2026-05" });
+  assert.deepEqual(reportPeriod("spent in may", today), {
+    kind: "month",
+    month: "2026-05",
+  });
 });
 
 const facts: ReportFacts = {
@@ -144,9 +204,16 @@ const facts: ReportFacts = {
   occupancy: 95,
   units: 4,
   topCategories: [{ category: "Repairs", amount: 30_000 }],
-  latePayers: [{ name: "Ravi Kumar", lateMonths: 3, months: 8, avgDaysLate: 9 }],
+  latePayers: [
+    { name: "Ravi Kumar", lateMonths: 3, months: 8, avgDaysLate: 9 },
+  ],
   vacancy: [{ unit: "B-2", vacantMonths: 1 }],
-  tax: { rentReceived: 3_60_000, municipalTax: 6_000, standardDeduction: 1_06_200, taxable: 2_47_800 },
+  tax: {
+    rentReceived: 3_60_000,
+    municipalTax: 6_000,
+    standardDeduction: 1_06_200,
+    taxable: 2_47_800,
+  },
   tds: [],
   months: [{ month: "2026-04", income: 45_000, expenses: 5_000 }],
 };
@@ -156,9 +223,18 @@ test("report templates answer from the numbers", () => {
     reportAnswerTemplate(facts, "profit", "en"),
     "FY 2026–27: income ₹3,60,000 less expenses ₹45,000 leaves a profit of ₹3,15,000.",
   );
-  assert.match(reportAnswerTemplate(facts, "late", "en"), /Ravi Kumar \(3 of 8 months\)/);
-  assert.match(reportAnswerTemplate(facts, "tax", "en"), /about ₹2,47,800\. Check with your CA\.$/);
-  assert.match(reportAnswerTemplate(facts, "expenses", "hi"), /Repairs पर: ₹30,000/);
+  assert.match(
+    reportAnswerTemplate(facts, "late", "en"),
+    /Ravi Kumar \(3 of 8 months\)/,
+  );
+  assert.match(
+    reportAnswerTemplate(facts, "tax", "en"),
+    /about ₹2,47,800\. Check with your CA\.$/,
+  );
+  assert.match(
+    reportAnswerTemplate(facts, "expenses", "hi"),
+    /Repairs पर: ₹30,000/,
+  );
 });
 
 test("an AI report answer may only quote numbers from the facts", () => {
@@ -166,7 +242,13 @@ test("an AI report answer may only quote numbers from the facts", () => {
     acceptReportAnswer("**You earned ₹3,60,000** in FY 2026–27.", facts, "en"),
     "You earned ₹3,60,000 in FY 2026–27.",
   );
-  assert.equal(acceptReportAnswer("You earned ₹3,70,000 in FY 2026–27.", facts, "en"), null);
-  assert.equal(acceptReportAnswer("See https://example.com for ₹3,60,000.", facts, "en"), null);
+  assert.equal(
+    acceptReportAnswer("You earned ₹3,70,000 in FY 2026–27.", facts, "en"),
+    null,
+  );
+  assert.equal(
+    acceptReportAnswer("See https://example.com for ₹3,60,000.", facts, "en"),
+    null,
+  );
   assert.equal(acceptReportAnswer("You earned ₹3,60,000.", facts, "hi"), null);
 });

@@ -20,16 +20,25 @@ import { notify, type NotifyInput } from "./notifications.ts";
  */
 
 /** Daily: applies late fees to overdue charges when the `late_fees` flow is on. Returns how many fees were added. */
-export async function applyLateFees(ownerId: string, ws: Workspace, today = todayIST()): Promise<number> {
+export async function applyLateFees(
+  ownerId: string,
+  ws: Workspace,
+  today = todayIST(),
+): Promise<number> {
   const f = await flow(ownerId, "late_fees");
   if (!f.enabled) return 0;
   const cfg = lateFeeConfig(f.config);
-  const activeIds = ws.tenancyRows.filter((t) => t.status === "active").map((t) => t.id);
+  const activeIds = ws.tenancyRows
+    .filter((t) => t.status === "active")
+    .map((t) => t.id);
   if (!activeIds.length) return 0;
   // Unpaid months past the grace period. A month with a payment waiting for the owner's confirmation is left alone:
   // the tenant says they've paid.
   const rows = (await loadLedger(ws, { tenancyIds: activeIds })).filter(
-    (r) => r.balance > 0 && r.pending === 0 && today > graceEnd(r.dueDate, cfg.graceDays),
+    (r) =>
+      r.balance > 0 &&
+      r.pending === 0 &&
+      today > graceEnd(r.dueDate, cfg.graceDays),
   );
   if (!rows.length) return 0;
   const existing = await db
@@ -49,7 +58,11 @@ export async function applyLateFees(ownerId: string, ws: Workspace, today = toda
   for (const r of rows) {
     const mine = existing
       .filter((x) => x.chargeId === r.id)
-      .map((x) => ({ period: x.period, amount: x.amount, waived: !!x.waivedAt }));
+      .map((x) => ({
+        period: x.period,
+        amount: x.amount,
+        waived: !!x.waivedAt,
+      }));
     const add = feesToAdd(r, mine, cfg, today);
     for (const fee of add) {
       values.push({
@@ -67,7 +80,7 @@ export async function applyLateFees(ownerId: string, ws: Workspace, today = toda
   }
   if (!values.length) return 0;
   const created: { id: number; chargeId: number; amount: number }[] = [];
-  // 7 columns a row, so 14 rows stay under D1's 100-parameter cap.
+  // 7 columns a row, so 14 rows a statement keep the parameter list short.
   for (let k = 0; k < values.length; k += 14) {
     created.push(
       ...(await db
@@ -86,7 +99,10 @@ export async function applyLateFees(ownerId: string, ws: Workspace, today = toda
   const byCharge = new Map<number, { amount: number; firstId: number }>();
   for (const adj of created) {
     const cur = byCharge.get(adj.chargeId);
-    byCharge.set(adj.chargeId, { amount: (cur?.amount ?? 0) + adj.amount, firstId: cur?.firstId ?? adj.id });
+    byCharge.set(adj.chargeId, {
+      amount: (cur?.amount ?? 0) + adj.amount,
+      firstId: cur?.firstId ?? adj.id,
+    });
   }
   const items: NotifyInput[] = [];
   for (const [chargeId, sum] of byCharge) {
@@ -106,7 +122,8 @@ export async function applyLateFees(ownerId: string, ws: Workspace, today = toda
       url: "/",
       entity: "charge",
       entityId: r.id,
-      dedupe: cfg.mode === 2 ? `late_fee:${r.id}:daily` : `late_fee:${sum.firstId}`,
+      dedupe:
+        cfg.mode === 2 ? `late_fee:${r.id}:daily` : `late_fee:${sum.firstId}`,
     });
   }
   if (items.length) await notify(items);

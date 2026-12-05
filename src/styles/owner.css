@@ -23,8 +23,16 @@
 /* Dashboard hero: collected vs due this month */
 .collect-hero {
   background:
-    radial-gradient(110% 90% at 100% 0%, color-mix(in srgb, var(--green) 20%, transparent), transparent 58%),
-    radial-gradient(90% 80% at 0% 100%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%),
+    radial-gradient(
+      110% 90% at 100% 0%,
+      color-mix(in srgb, var(--green) 20%, transparent),
+      transparent 58%
+    ),
+    radial-gradient(
+      90% 80% at 0% 100%,
+      color-mix(in srgb, var(--accent) 14%, transparent),
+      transparent 60%
+    ),
     var(--bg-elevated);
   box-shadow: var(--card-shadow);
 }
@@ -313,7 +321,12 @@
 .await-card {
   position: relative;
   background:
-    linear-gradient(160deg, color-mix(in srgb, var(--purple) 12%, transparent), transparent 55%), var(--bg-elevated);
+    linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--purple) 12%, transparent),
+      transparent 55%
+    ),
+    var(--bg-elevated);
   border-radius: var(--r-xl);
   padding: 14px 14px 14px;
   box-shadow:
@@ -336,7 +349,12 @@
     inset 0 0 0 2px var(--green),
     var(--card-shadow);
   background:
-    linear-gradient(160deg, color-mix(in srgb, var(--green) 16%, transparent), transparent 60%), var(--bg-elevated);
+    linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--green) 16%, transparent),
+      transparent 60%
+    ),
+    var(--bg-elevated);
 }
 .await-card.is-no {
   opacity: 0.6;
@@ -737,7 +755,11 @@
 /* First-run guided path */
 .setup-card {
   background:
-    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%),
+    radial-gradient(
+      120% 90% at 100% 0%,
+      color-mix(in srgb, var(--accent) 16%, transparent),
+      transparent 60%
+    ),
     var(--bg-elevated);
 }
 .setup-steps {

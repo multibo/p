@@ -17,9 +17,17 @@ import type { LedgerRow } from "./data.ts";
  *   null       nothing logged that changes when to chase it
  */
 
-export const NOTE_KINDS = ["promise", "call", "no_answer", "visit", "note", "snooze"] as const;
+export const NOTE_KINDS = [
+  "promise",
+  "call",
+  "no_answer",
+  "visit",
+  "note",
+  "snooze",
+] as const;
 export type NoteKind = (typeof NOTE_KINDS)[number];
-export type FollowState = "broken" | "promised" | "follow_up" | "waiting" | null;
+export type FollowState =
+  "broken" | "promised" | "follow_up" | "waiting" | null;
 
 export interface FollowUp {
   state: FollowState;
@@ -52,12 +60,18 @@ type RawNote = typeof collectionNotes.$inferSelect;
 
 /** Notes and reminder times for these charges, newest first. Two queries. */
 async function loadRaw(ownerId: string, chargeIds: number[]) {
-  if (!chargeIds.length) return { notes: [] as RawNote[], reminded: new Map<number, Date>() };
+  if (!chargeIds.length)
+    return { notes: [] as RawNote[], reminded: new Map<number, Date>() };
   const [notes, reminds] = await db.batch([
     db
       .select()
       .from(collectionNotes)
-      .where(and(eq(collectionNotes.ownerId, ownerId), inArray(collectionNotes.chargeId, chargeIds)))
+      .where(
+        and(
+          eq(collectionNotes.ownerId, ownerId),
+          inArray(collectionNotes.chargeId, chargeIds),
+        ),
+      )
       .orderBy(desc(collectionNotes.createdAt), desc(collectionNotes.id)),
     db
       .select({ entityId: activityLog.entityId, at: activityLog.createdAt })
@@ -85,7 +99,11 @@ async function loadRaw(ownerId: string, chargeIds: number[]) {
 /** Money paid or reported on this month after `since` (voided and rejected payments don't count). */
 function paidSince(row: Pick<LedgerRow, "payments">, since: Date) {
   return row.payments
-    .filter((p) => (p.status === "confirmed" || p.status === "pending") && new Date(p.createdAt) >= since)
+    .filter(
+      (p) =>
+        (p.status === "confirmed" || p.status === "pending") &&
+        new Date(p.createdAt) >= since,
+    )
     .reduce((s, p) => s + p.amount, 0);
 }
 
@@ -98,18 +116,31 @@ export function summarize(
 ): FollowUp {
   const promises = notes.filter((n) => n.kind === "promise" && n.promiseOn);
   const latestPromise = promises[0];
-  const kept = (p: RawNote) => paidSince(row, p.createdAt) >= (p.promiseAmount ?? Math.max(1, row.balance));
-  const broken = promises.filter((p) => (p.promiseOn as string) < today && !kept(p)).length;
+  // A promise with no amount is for the whole balance as it stood when it was made, so a part payment since then
+  // doesn't keep it (comparing with today's smaller balance would let half the money count as the full promise).
+  const kept = (p: RawNote) => {
+    const since = paidSince(row, p.createdAt);
+    return since >= (p.promiseAmount ?? Math.max(1, row.balance + since));
+  };
+  const broken = promises.filter(
+    (p) => (p.promiseOn as string) < today && !kept(p),
+  ).length;
   // The newest row that says when to look again decides it; a promise looks again on its promised date.
-  const scheduler = notes.find((n) => n.followUpOn || (n.kind === "promise" && n.promiseOn));
-  const followUpOn = scheduler ? (scheduler.followUpOn ?? scheduler.promiseOn) : null;
+  const scheduler = notes.find(
+    (n) => n.followUpOn || (n.kind === "promise" && n.promiseOn),
+  );
+  const followUpOn = scheduler
+    ? (scheduler.followUpOn ?? scheduler.promiseOn)
+    : null;
   const last = notes[0];
   const lastIsRemind = !!remindedAt && (!last || remindedAt > last.createdAt);
 
   let state: FollowState = null;
   if (row.balance > 0 && row.pending === 0) {
-    const promiseLive = !!latestPromise && scheduler === latestPromise && !kept(latestPromise);
-    if (promiseLive && (latestPromise.promiseOn as string) < today) state = "broken";
+    const promiseLive =
+      !!latestPromise && scheduler === latestPromise && !kept(latestPromise);
+    if (promiseLive && (latestPromise.promiseOn as string) < today)
+      state = "broken";
     else if (promiseLive) state = "promised";
     else if (followUpOn && followUpOn > today) state = "waiting";
     else if (followUpOn) state = "follow_up";
@@ -119,9 +150,13 @@ export function summarize(
     promiseOn: latestPromise?.promiseOn ?? null,
     promiseAmount: latestPromise?.promiseAmount ?? null,
     followUpOn,
-    lastKind: lastIsRemind ? "remind" : ((last?.kind as NoteKind | undefined) ?? null),
+    lastKind: lastIsRemind
+      ? "remind"
+      : ((last?.kind as NoteKind | undefined) ?? null),
     lastNote: lastIsRemind ? "" : (last?.note ?? ""),
-    lastAt: lastIsRemind ? remindedAt!.toISOString() : (last?.createdAt.toISOString() ?? null),
+    lastAt: lastIsRemind
+      ? remindedAt!.toISOString()
+      : (last?.createdAt.toISOString() ?? null),
     remindedAt: remindedAt?.toISOString() ?? null,
     count: notes.length,
     broken,
@@ -129,7 +164,10 @@ export function summarize(
 }
 
 /** Follow-up summaries for the unpaid months among `rows`, keyed by charge id. */
-export async function followUpsFor(ownerId: string, rows: LedgerRow[]): Promise<Map<number, FollowUp>> {
+export async function followUpsFor(
+  ownerId: string,
+  rows: LedgerRow[],
+): Promise<Map<number, FollowUp>> {
   const open = rows.filter((r) => r.balance > 0);
   const { notes, reminded } = await loadRaw(
     ownerId,
@@ -153,12 +191,20 @@ export async function followUpsFor(ownerId: string, rows: LedgerRow[]): Promise<
 }
 
 /** The whole history of one month's follow-ups, newest first, with who logged each. */
-export async function notesFor(ownerId: string, chargeId: number): Promise<NoteRow[]> {
+export async function notesFor(
+  ownerId: string,
+  chargeId: number,
+): Promise<NoteRow[]> {
   const rows = await db
     .select({ n: collectionNotes, by: profiles.fullName })
     .from(collectionNotes)
     .leftJoin(profiles, eq(collectionNotes.createdBy, profiles.id))
-    .where(and(eq(collectionNotes.ownerId, ownerId), eq(collectionNotes.chargeId, chargeId)))
+    .where(
+      and(
+        eq(collectionNotes.ownerId, ownerId),
+        eq(collectionNotes.chargeId, chargeId),
+      ),
+    )
     .orderBy(desc(collectionNotes.createdAt), desc(collectionNotes.id));
   return rows.map(({ n, by }) => ({
     id: n.id,
@@ -175,7 +221,13 @@ export async function notesFor(ownerId: string, chargeId: number): Promise<NoteR
 
 /* ---------- the daily collection round ---------- */
 
-export type RoundReason = "broken" | "promise_today" | "follow_up" | "overdue" | "due_today" | "due_soon";
+export type RoundReason =
+  | "broken"
+  | "promise_today"
+  | "follow_up"
+  | "overdue"
+  | "due_today"
+  | "due_soon";
 
 /** How soon "due soon" is: a heads-up two days ahead is what most tenants respond to. */
 const SOON_DAYS = 2;
@@ -195,16 +247,24 @@ const REASON_ORDER: Record<RoundReason, number> = {
  * paid (waiting for confirmation), snoozed months and promises still in the future are left out of `queue` and
  * listed under `later`, so the owner can see who is on hold without being asked to chase them.
  */
-export function buildRound(rows: LedgerRow[], follow: Map<number, FollowUp>, today = todayIST()) {
+export function buildRound(
+  rows: LedgerRow[],
+  follow: Map<number, FollowUp>,
+  today = todayIST(),
+) {
   const soon = addDays(today, SOON_DAYS);
-  const queue: (LedgerRow & { reason: RoundReason; followUp: FollowUp | null })[] = [];
+  const queue: (LedgerRow & {
+    reason: RoundReason;
+    followUp: FollowUp | null;
+  })[] = [];
   const later: (LedgerRow & { followUp: FollowUp })[] = [];
   for (const r of rows) {
     if (r.balance <= 0 || r.pending > 0) continue;
     const f = follow.get(r.id) ?? null;
     let reason: RoundReason | null = null;
     if (f?.state === "broken") reason = "broken";
-    else if (f?.state === "promised" && f.promiseOn === today) reason = "promise_today";
+    else if (f?.state === "promised" && f.promiseOn === today)
+      reason = "promise_today";
     else if (f?.state === "promised" || f?.state === "waiting") {
       later.push({ ...r, followUp: f });
       continue;
@@ -221,21 +281,35 @@ export function buildRound(rows: LedgerRow[], follow: Map<number, FollowUp>, tod
       b.balance - a.balance ||
       a.tenantName.localeCompare(b.tenantName),
   );
-  later.sort((a, b) => (a.followUp.followUpOn ?? "").localeCompare(b.followUp.followUpOn ?? ""));
+  later.sort((a, b) =>
+    (a.followUp.followUpOn ?? "").localeCompare(b.followUp.followUpOn ?? ""),
+  );
   return { queue, later };
 }
 
 /** What has been done today: money in, reminders sent and follow-ups logged. For the end-of-round summary. */
-export async function todaysWork(ownerId: string, rows: LedgerRow[], today = todayIST()) {
+export async function todaysWork(
+  ownerId: string,
+  rows: LedgerRow[],
+  today = todayIST(),
+) {
   // Midnight in India, as an instant.
   const start = new Date(`${today}T00:00:00+05:30`);
   const ids = rows.map((r) => r.id);
   const [notes, reminds] = ids.length
     ? await db.batch([
         db
-          .select({ kind: collectionNotes.kind, chargeId: collectionNotes.chargeId })
+          .select({
+            kind: collectionNotes.kind,
+            chargeId: collectionNotes.chargeId,
+          })
           .from(collectionNotes)
-          .where(and(eq(collectionNotes.ownerId, ownerId), gte(collectionNotes.createdAt, start))),
+          .where(
+            and(
+              eq(collectionNotes.ownerId, ownerId),
+              gte(collectionNotes.createdAt, start),
+            ),
+          ),
         db
           .select({ entityId: activityLog.entityId })
           .from(activityLog)
@@ -270,6 +344,9 @@ export async function todaysWork(ownerId: string, rows: LedgerRow[], today = tod
     noAnswer: count("no_answer"),
     snoozed: count("snooze"),
     notes: count("note"),
-    touched: new Set([...notes.map((n) => String(n.chargeId)), ...reminds.map((r) => r.entityId)]).size,
+    touched: new Set([
+      ...notes.map((n) => String(n.chargeId)),
+      ...reminds.map((r) => r.entityId),
+    ]).size,
   };
 }

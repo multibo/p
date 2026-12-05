@@ -11,7 +11,14 @@ import "../../styles/owner.css";
 import { useT } from "../../lib/i18n";
 
 /** Advanced tools behind feature flags; a locked one opens its "Soon" preview. */
-export const LOCKED: { key: FeatureKey; to: string; title: string; sub: string; icon: IconName; bg: string }[] = [
+export const LOCKED: {
+  key: FeatureKey;
+  to: string;
+  title: string;
+  sub: string;
+  icon: IconName;
+  bg: string;
+}[] = [
   {
     key: "receipts",
     to: "/more/receipts",
@@ -71,12 +78,22 @@ export default function More() {
   const backup = useApi<BackupStatus>("/api/backup/status");
   const [q, setQ] = useState("");
   const name = me?.profile?.fullName || me?.user.email || "You";
-  const units = (ws.data?.properties ?? []).reduce((s, p) => s + p.units.length, 0);
+  const units = (ws.data?.properties ?? []).reduce(
+    (s, p) => s + p.units.length,
+    0,
+  );
   const pending = dash.data?.pendingExpenseCount ?? 0;
   const anyLocked = LOCKED.some((f) => !features[f.key]);
   const tool = (k: FeatureKey) => {
     const f = LOCKED.find((x) => x.key === k)!;
-    return { to: f.to, title: f.title, sub: f.sub, icon: f.icon, bg: f.bg, locked: !features[k] };
+    return {
+      to: f.to,
+      title: f.title,
+      sub: f.sub,
+      icon: f.icon,
+      bg: f.bg,
+      locked: !features[k],
+    };
   };
 
   const groups: { title: string; items: HubItem[] }[] = [
@@ -98,9 +115,13 @@ export default function More() {
           sub: "Society maintenance, tax and regular bills",
           icon: "calendar",
           bg: "var(--orange)",
-          words: "repeat monthly yearly maintenance society tax internet subscription",
+          words:
+            "repeat monthly yearly maintenance society tax internet subscription",
         },
-        { ...tool("receipts"), words: "pdf receipt agreement lease document share" },
+        {
+          ...tool("receipts"),
+          words: "pdf receipt agreement lease document share",
+        },
         {
           to: "/more/statements",
           title: "Rent statements",
@@ -109,7 +130,10 @@ export default function More() {
           bg: "var(--teal)",
           words: "hra pan tax statement financial year annual",
         },
-        { ...tool("reports"), words: "income profit tax financial year csv export occupancy late" },
+        {
+          ...tool("reports"),
+          words: "income profit tax financial year csv export occupancy late",
+        },
       ],
     },
     {
@@ -122,9 +146,14 @@ export default function More() {
           icon: "building",
           bg: "var(--accent)",
           words: "flat unit house building rent address rate",
-          value: ws.data ? `${ws.data.properties.length} · ${units} units` : undefined,
+          value: ws.data
+            ? `${ws.data.properties.length} · ${units} units`
+            : undefined,
         },
-        { ...tool("meterReadings"), words: "electricity water meter reading bill photo" },
+        {
+          ...tool("meterReadings"),
+          words: "electricity water meter reading bill photo",
+        },
         {
           to: "/more/qr",
           title: "Smart QR codes",
@@ -150,7 +179,12 @@ export default function More() {
     },
     {
       title: "Automation",
-      items: [{ ...tool("automations"), words: "reminder whatsapp auto workflow schedule" }],
+      items: [
+        {
+          ...tool("automations"),
+          words: "reminder whatsapp auto workflow schedule",
+        },
+      ],
     },
     {
       title: "App",
@@ -159,7 +193,7 @@ export default function More() {
           to: "/notifications",
           title: "Notifications",
           sub: "Payments, requests, leases and alerts",
-          icon: "inbox",
+          icon: "bell",
           bg: "var(--red)",
           words: "alert inbox push bell notification",
         },
@@ -169,10 +203,13 @@ export default function More() {
           sub: "Full backup download and CSV exports",
           icon: "restore",
           bg: "var(--green)",
-          words: "export csv backup download json data restore recover import undo",
+          words:
+            "export csv backup download json data restore recover import undo",
           badge: backupIsStale(backup.data) ? "Back up now" : undefined,
           value:
-            backup.data?.lastBackupAt && !backupIsStale(backup.data) ? relTime(backup.data.lastBackupAt) : undefined,
+            backup.data?.lastBackupAt && !backupIsStale(backup.data)
+              ? relTime(backup.data.lastBackupAt)
+              : undefined,
         },
         {
           to: "/settings",
@@ -196,7 +233,11 @@ export default function More() {
 
   const s = q.trim().toLowerCase();
   const matches = s
-    ? groups.flatMap((g) => g.items).filter((i) => [i.title, i.sub, i.words].some((x) => x.toLowerCase().includes(s)))
+    ? groups
+        .flatMap((g) => g.items)
+        .filter((i) =>
+          [i.title, i.sub, i.words].some((x) => x.toLowerCase().includes(s)),
+        )
     : [];
 
   const line = (i: HubItem) => (
@@ -242,7 +283,11 @@ export default function More() {
             <div className="list icons">{matches.map(line)}</div>
           </Section>
         ) : (
-          <Empty icon="search" title="No matches" text={t("Nothing in More matches “{q}”.", { q })} />
+          <Empty
+            icon="search"
+            title="No matches"
+            text={t("Nothing in More matches “{q}”.", { q })}
+          />
         )
       ) : (
         <>
@@ -268,7 +313,9 @@ export default function More() {
               footer={
                 g.title === "Automation"
                   ? anyLocked
-                    ? t("Tools marked Soon are on the way. Preview them now; they switch on in a later update.")
+                    ? t(
+                        "Tools marked Soon are on the way. Preview them now; they switch on in a later update.",
+                      )
                     : t(
                         "Receipts go out when you confirm a payment, meter bills join the rent, and reminders line up on their own.",
                       )
@@ -278,7 +325,10 @@ export default function More() {
               <div className="list icons">{g.items.map(line)}</div>
             </Section>
           ))}
-          <div className="center-text t-foot c2" style={{ padding: "0 0 12px" }}>
+          <div
+            className="center-text t-foot c2"
+            style={{ padding: "0 0 12px" }}
+          >
             {t("pOS · v")}
             {__APP_VERSION__}
           </div>

@@ -25,11 +25,23 @@ export function useWhatsAppReceipt() {
                   const again = whatsappToast(r);
                   if (again && r.kind !== "retry") toast(again, "chat");
                 })
-                .catch((e) => toast(e instanceof ApiError ? e.message : "Couldn't open WhatsApp.", "alert")),
+                .catch((e) =>
+                  toast(
+                    e instanceof ApiError
+                      ? e.message
+                      : "Couldn't open WhatsApp.",
+                    "alert",
+                  ),
+                ),
           });
         else if (text) toast(text, "chat");
       } catch (e) {
-        toast(e instanceof ApiError ? e.message : "Couldn't prepare the receipt image.", "alert");
+        toast(
+          e instanceof ApiError
+            ? e.message
+            : "Couldn't prepare the receipt image.",
+          "alert",
+        );
       } finally {
         setBusy(null);
       }

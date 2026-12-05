@@ -31,12 +31,18 @@ listenForInstall();
 export function isStandalone() {
   if (typeof window === "undefined") return false;
   const nav = navigator as Navigator & { standalone?: boolean };
-  return window.matchMedia?.("(display-mode: standalone)").matches || nav.standalone === true;
+  return (
+    window.matchMedia?.("(display-mode: standalone)").matches ||
+    nav.standalone === true
+  );
 }
 function isIOS() {
   if (typeof navigator === "undefined") return false;
   const ua = navigator.userAgent;
-  return /iPad|iPhone|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
+  return (
+    /iPad|iPhone|iPod/.test(ua) ||
+    (ua.includes("Macintosh") && navigator.maxTouchPoints > 1)
+  );
 }
 function canPromptInstall() {
   return !!deferred;
@@ -61,5 +67,10 @@ export function useInstall() {
       subs.delete(f);
     };
   }, []);
-  return { standalone: isStandalone(), ios: isIOS(), canPrompt: canPromptInstall(), prompt: promptInstall };
+  return {
+    standalone: isStandalone(),
+    ios: isIOS(),
+    canPrompt: canPromptInstall(),
+    prompt: promptInstall,
+  };
 }

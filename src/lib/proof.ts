@@ -53,12 +53,26 @@ export interface ScannedProof {
 
 /**
  * Uploads the picture and reads it in one request: the server stores it while the AI reads it, so there is a single
- * round trip. `onStage` reports progress for the button label ("read" as soon as the picture is on its way).
+ * round trip. `onStage` reports progress for the button label ("read" as soon as the picture is on its way), and
+ * `onRead` gets the fields the AI has finished so far (amount first), while the rest is still being read.
  */
-export async function scanProof(file: File, onStage?: (s: "upload" | "read") => void): Promise<ScannedProof> {
+export async function scanProof(
+  file: File,
+  onStage?: (s: "upload" | "read") => void,
+  onRead?: (partial: Partial<ProofRead>) => void,
+): Promise<ScannedProof> {
   onStage?.("upload");
   const preview = URL.createObjectURL(file);
-  const sending = scanUpload<ProofScan & { key: string }>("/api/payments/scan", file);
+  const sending = scanUpload<ProofScan & { key: string }>(
+    "/api/payments/scan",
+    file,
+    onRead
+      ? (p) => {
+          onStage?.("read");
+          onRead(p as Partial<ProofRead>);
+        }
+      : undefined,
+  );
   onStage?.("read");
   const { key, ...scan } = await sending;
   return { key, preview, scan };

@@ -2,9 +2,9 @@
  * Payments that race: confirmations, owner-recorded payments and tenant "I paid" taps fired at the same charge
  * with Promise.all.
  *
- * D1 has no interactive transactions, so the guarantee comes from single guarded statements (`insertPaymentIfDue`,
- * `settlePendingPayment` in domain/data.ts) that check the balance and write in one step. Miniflare runs the same
- * SQLite engine as D1 and serialises statements the same way, so these tests exercise that guarantee directly.
+ * The guarantee comes from single guarded statements (`insertPaymentIfDue`, `settlePendingPayment` in
+ * domain/data.ts) that check the balance and write in one step, backed by the payment triggers' row locks. The tests
+ * run on PGlite (real Postgres), so they exercise that guarantee directly.
  */
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -51,7 +51,10 @@ test("two pending payments for the full balance confirmed at once: exactly one s
   const charge = await chargeFor(owner, tenancyId, addMonths(cur, -2));
   const a = await pendingPayment(charge.id, charge.balance);
   const b = await pendingPayment(charge.id, charge.balance);
-  const rs = await Promise.all([owner.post(`/api/payments/${a}/confirm`), owner.post(`/api/payments/${b}/confirm`)]);
+  const rs = await Promise.all([
+    owner.post(`/api/payments/${a}/confirm`),
+    owner.post(`/api/payments/${b}/confirm`),
+  ]);
   assert.deepEqual(statuses(rs), [200, 409]);
   assert.equal(await confirmedTotal(charge.id), charge.amount);
   const after = await chargeFor(owner, tenancyId, charge.month);
@@ -61,17 +64,27 @@ test("two pending payments for the full balance confirmed at once: exactly one s
 test("the same payment confirmed twice at once is confirmed (and receipted) once", async () => {
   const charge = await chargeFor(owner, tenancyId, addMonths(cur, -1));
   const id = await pendingPayment(charge.id, 4000);
-  const rs = await Promise.all([owner.post(`/api/payments/${id}/confirm`), owner.post(`/api/payments/${id}/confirm`)]);
+  const rs = await Promise.all([
+    owner.post(`/api/payments/${id}/confirm`),
+    owner.post(`/api/payments/${id}/confirm`),
+  ]);
   assert.deepEqual(statuses(rs), [200, 409]);
   assert.equal(await confirmedTotal(charge.id), 4000);
-  const docs = await app.sql("select id from documents where payment_id = ?", id);
+  const docs = await app.sql(
+    "select id from documents where payment_id = ?",
+    id,
+  );
   assert.equal(docs.length, 1);
 });
 
 test("two owner-recorded payments for the full balance at once: exactly one succeeds", async () => {
   const charge = await chargeFor(owner, tenancyId, addMonths(cur, -1));
   assert.equal(charge.balance, 6000);
-  const pay = () => owner.post(`/api/charges/${charge.id}/payments`, { amount: charge.balance, method: "cash" });
+  const pay = () =>
+    owner.post(`/api/charges/${charge.id}/payments`, {
+      amount: charge.balance,
+      method: "cash",
+    });
   const rs = await Promise.all([pay(), pay()]);
   assert.deepEqual(statuses(rs), [200, 409]);
   assert.equal(await confirmedTotal(charge.id), charge.amount);
@@ -80,22 +93,31 @@ test("two owner-recorded payments for the full balance at once: exactly one succ
 
 test("two tenant 'I paid' taps at once leave one pending payment", async () => {
   const charge = await chargeFor(owner, tenancyId, cur);
-  const tap = () => tenant.post(`/api/charges/${charge.id}/payments`, { utr: "123456789012" });
+  const tap = () =>
+    tenant.post(`/api/charges/${charge.id}/payments`, { utr: "123456789012" });
   const rs = await Promise.all([tap(), tap()]);
   assert.deepEqual(statuses(rs), [200, 409]);
-  const pend = await app.sql("select id from payments where charge_id = ? and status = 'pending'", charge.id);
+  const pend = await app.sql(
+    "select id from payments where charge_id = ? and status = 'pending'",
+    charge.id,
+  );
   assert.equal(pend.length, 1);
 });
 
 test("a confirmation racing an owner cash payment never counts the rent twice", async () => {
   const charge = await chargeFor(owner, tenancyId, cur);
-  const [pending] = (await owner.get(`/api/charges/${charge.id}`)).body.charge.payments.filter(
+  const [pending] = (
+    await owner.get(`/api/charges/${charge.id}`)
+  ).body.charge.payments.filter(
     (p: { status: string }) => p.status === "pending",
   );
   assert.ok(pending);
   const rs = await Promise.all([
     owner.post(`/api/payments/${pending.id}/confirm`),
-    owner.post(`/api/charges/${charge.id}/payments`, { amount: charge.balance, method: "cash" }),
+    owner.post(`/api/charges/${charge.id}/payments`, {
+      amount: charge.balance,
+      method: "cash",
+    }),
   ]);
   assert.equal(rs.filter((r) => r.status === 200).length, 1);
   assert.ok((await confirmedTotal(charge.id)) <= charge.amount);

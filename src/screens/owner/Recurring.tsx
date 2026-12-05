@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { api, ApiError, invalidate, useApi } from "../../lib/api";
 import { dateLabel, rupees, todayISO } from "../../lib/format";
-import type { Frequency, RecurringExpense, RecurringResponse } from "../../lib/types";
+import type {
+  Frequency,
+  RecurringExpense,
+  RecurringResponse,
+} from "../../lib/types";
 import {
   Empty,
   ErrorState,
@@ -40,10 +44,16 @@ const FREQ_SHORT: Record<Frequency, string> = {
   half_yearly: "/ half-year",
   yearly: "/ year",
 };
-const PER_MONTH: Record<Frequency, number> = { monthly: 1, quarterly: 3, half_yearly: 6, yearly: 12 };
+const PER_MONTH: Record<Frequency, number> = {
+  monthly: 1,
+  quarterly: 3,
+  half_yearly: 6,
+  yearly: 12,
+};
 
 const KEY = "/api/recurring";
-const catOf = (n: string) => CATEGORIES.find((c) => c.name === n) ?? CATEGORIES[CATEGORIES.length - 1];
+const catOf = (n: string) =>
+  CATEGORIES.find((c) => c.name === n) ?? CATEGORIES[CATEGORIES.length - 1];
 
 export default function Recurring() {
   const t = useT();
@@ -55,18 +65,29 @@ export default function Recurring() {
   async function enable() {
     setTurningOn(true);
     try {
-      await api("/api/automations/recurring_expenses", { method: "PATCH", body: { enabled: true } });
+      await api("/api/automations/recurring_expenses", {
+        method: "PATCH",
+        body: { enabled: true },
+      });
       invalidate(KEY, "/api/automations");
       toast("Recurring expenses are on");
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : "Couldn't turn it on.", "alert");
+      toast(
+        e instanceof ApiError ? e.message : "Couldn't turn it on.",
+        "alert",
+      );
     } finally {
       setTurningOn(false);
     }
   }
 
-  const add = data?.properties.length ? (
-    <NavButton icon="plus" label="Add recurring expense" accent onClick={() => setEditing("new")} />
+  const add = data?.properties?.length ? (
+    <NavButton
+      icon="plus"
+      label="Add recurring expense"
+      accent
+      onClick={() => setEditing("new")}
+    />
   ) : undefined;
 
   if (loading)
@@ -78,14 +99,22 @@ export default function Recurring() {
   if (error || !data)
     return (
       <Page title="Recurring expenses" back tabs={false}>
-        <ErrorState error={error ?? { message: "Couldn't load recurring expenses." }} retry={reload} />
+        <ErrorState
+          error={error ?? { message: "Couldn't load recurring expenses." }}
+          retry={reload}
+        />
       </Page>
     );
 
   const active = data.items.filter((r) => r.active);
   const paused = data.items.filter((r) => !r.active);
-  const monthly = active.reduce((n, r) => n + r.amount / PER_MONTH[r.frequency], 0);
-  const soon = active.filter((r) => r.nextDate <= addDaysISO(todayISO(), 30)).reduce((n, r) => n + r.amount, 0);
+  const monthly = active.reduce(
+    (n, r) => n + r.amount / PER_MONTH[r.frequency],
+    0,
+  );
+  const soon = active
+    .filter((r) => r.nextDate <= addDaysISO(todayISO(), 30))
+    .reduce((n, r) => n + r.amount, 0);
 
   return (
     <Page title="Recurring expenses" back tabs={false} right={add}>
@@ -95,9 +124,17 @@ export default function Recurring() {
             <I.alert />
             <div className="grow">
               <b>{t("Automatic logging is off")}</b>
-              <span>{t("Nothing below is added to your expenses until you turn it back on.")}</span>
+              <span>
+                {t(
+                  "Nothing below is added to your expenses until you turn it back on.",
+                )}
+              </span>
             </div>
-            <button className="btn sm auto" onClick={enable} disabled={turningOn}>
+            <button
+              className="btn sm auto"
+              onClick={enable}
+              disabled={turningOn}
+            >
               {turningOn ? <Spinner size={16} /> : t("Turn on")}
             </button>
           </div>
@@ -105,7 +142,11 @@ export default function Recurring() {
       )}
 
       {!data.properties.length ? (
-        <Empty icon="building" title="Add a property first" text="Recurring expenses belong to a property." />
+        <Empty
+          icon="building"
+          title="Add a property first"
+          text="Recurring expenses belong to a property."
+        />
       ) : !data.items.length ? (
         <Empty
           icon="calendar"
@@ -142,7 +183,9 @@ export default function Recurring() {
                 ))}
               </div>
             ) : (
-              <div className="card tight t-sub c2 center-text">{t("Everything is paused.")}</div>
+              <div className="card tight t-sub c2 center-text">
+                {t("Everything is paused.")}
+              </div>
             )}
           </Section>
           {paused.length > 0 && (
@@ -160,7 +203,11 @@ export default function Recurring() {
       <Sheet
         open={editing !== null}
         onClose={() => setEditing(null)}
-        title={editing === "new" ? t("New recurring expense") : t("Recurring expense")}
+        title={
+          editing === "new"
+            ? t("New recurring expense")
+            : t("Recurring expense")
+        }
       >
         {editing !== null && (
           <RuleForm
@@ -175,7 +222,9 @@ export default function Recurring() {
 }
 
 function addDaysISO(d: string, n: number) {
-  return new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+  return new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000)
+    .toISOString()
+    .slice(0, 10);
 }
 
 function RuleRow({ r, onClick }: { r: RecurringExpense; onClick: () => void }) {
@@ -196,7 +245,8 @@ function RuleRow({ r, onClick }: { r: RecurringExpense; onClick: () => void }) {
         .join(" · ")}
       value={
         <span className="num">
-          {rupees(r.amount)} <span className="c2">{FREQ_SHORT[r.frequency]}</span>
+          {rupees(r.amount)}{" "}
+          <span className="c2">{FREQ_SHORT[r.frequency]}</span>
         </span>
       }
       chevron
@@ -216,10 +266,14 @@ function RuleForm({
 }) {
   const t = useT();
   const toast = useToast();
-  const [propertyId, setPropertyId] = useState(rule?.propertyId ?? (properties.length === 1 ? properties[0].id : 0));
+  const [propertyId, setPropertyId] = useState(
+    rule?.propertyId ?? (properties.length === 1 ? properties[0].id : 0),
+  );
   const [category, setCategory] = useState(rule?.category ?? "Maintenance");
   const [amount, setAmount] = useState(rule ? String(rule.amount) : "");
-  const [frequency, setFrequency] = useState<Frequency>(rule?.frequency ?? "monthly");
+  const [frequency, setFrequency] = useState<Frequency>(
+    rule?.frequency ?? "monthly",
+  );
   const [nextDate, setNextDate] = useState(rule?.nextDate ?? todayISO());
   const [note, setNote] = useState(rule?.note ?? "");
   const [active, setActive] = useState(rule?.active ?? true);
@@ -235,11 +289,22 @@ function RuleForm({
     setBusy("save");
     setErr("");
     try {
-      const values = { propertyId, category, amount: n, frequency, nextDate, note: note.trim(), active };
-      const r = await api<{ logged: number }>(rule ? `${KEY}/${rule.id}` : KEY, {
-        method: rule ? "PATCH" : "POST",
-        body: values,
-      });
+      const values = {
+        propertyId,
+        category,
+        amount: n,
+        frequency,
+        nextDate,
+        note: note.trim(),
+        active,
+      };
+      const r = await api<{ logged: number }>(
+        rule ? `${KEY}/${rule.id}` : KEY,
+        {
+          method: rule ? "PATCH" : "POST",
+          body: values,
+        },
+      );
       invalidate(KEY, "/api/expenses", "/api/dashboard", "/api/reports");
       toast(
         r.logged
@@ -289,7 +354,10 @@ function RuleForm({
         </div>
       </Section>
       <Section title="Category">
-        <div className="chips" style={{ flexWrap: "wrap", margin: 0, padding: 0 }}>
+        <div
+          className="chips"
+          style={{ flexWrap: "wrap", margin: 0, padding: 0 }}
+        >
           {CATEGORIES.map((c) => (
             <button
               key={c.name}
@@ -306,10 +374,15 @@ function RuleForm({
       <Section
         footer={
           rule?.lastDate
-            ? t("Last logged {date}. Changes apply from the next date; logged expenses don't change.", {
-                date: dateLabel(rule.lastDate, true),
-              })
-            : t("If the first date is today or earlier, it's logged straight away.")
+            ? t(
+                "Last logged {date}. Changes apply from the next date; logged expenses don't change.",
+                {
+                  date: dateLabel(rule.lastDate, true),
+                },
+              )
+            : t(
+                "If the first date is today or earlier, it's logged straight away.",
+              )
         }
       >
         <div className="list">
@@ -318,28 +391,67 @@ function RuleForm({
               label="Property"
               value={propertyId}
               onChange={setPropertyId}
-              options={[{ value: 0, label: "Choose…" }, ...properties.map((p) => ({ value: p.id, label: p.name }))]}
+              options={[
+                { value: 0, label: "Choose…" },
+                ...properties.map((p) => ({ value: p.id, label: p.name })),
+              ]}
             />
           )}
           <SelectField
             label="Repeats"
             value={frequency}
             onChange={setFrequency}
-            options={(Object.keys(FREQ_LABEL) as Frequency[]).map((f) => ({ value: f, label: FREQ_LABEL[f] }))}
+            options={(Object.keys(FREQ_LABEL) as Frequency[]).map((f) => ({
+              value: f,
+              label: FREQ_LABEL[f],
+            }))}
           />
-          <Field label={rule ? t("Next due") : t("First due")} type="date" value={nextDate} onChange={setNextDate} />
-          <Field label="Note" value={note} onChange={setNote} placeholder="e.g. Society maintenance" maxLength={200} />
+          <Field
+            label={rule ? t("Next due") : t("First due")}
+            type="date"
+            value={nextDate}
+            onChange={setNextDate}
+          />
+          <Field
+            label="Note"
+            value={note}
+            onChange={setNote}
+            placeholder="e.g. Society maintenance"
+            maxLength={200}
+          />
           {rule && (
-            <Toggle label="Active" sub="Paused rules don't log anything" checked={active} onChange={setActive} />
+            <Toggle
+              label="Active"
+              sub="Paused rules don't log anything"
+              checked={active}
+              onChange={setActive}
+            />
           )}
         </div>
         <FormError text={err} />
         <button className="btn mt16" onClick={save} disabled={!!busy}>
-          {busy === "save" ? <Spinner /> : rule ? t("Save changes") : t("Add recurring expense")}
+          {busy === "save" ? (
+            <Spinner />
+          ) : rule ? (
+            t("Save changes")
+          ) : (
+            t("Add recurring expense")
+          )}
         </button>
         {rule && (
-          <button className="btn gray md mt12" onClick={remove} disabled={!!busy} style={{ color: "var(--red-text)" }}>
-            {busy === "delete" ? <Spinner /> : confirmDelete ? t("Tap again to delete") : t("Delete")}
+          <button
+            className="btn gray md mt12"
+            onClick={remove}
+            disabled={!!busy}
+            style={{ color: "var(--red-text)" }}
+          >
+            {busy === "delete" ? (
+              <Spinner />
+            ) : confirmDelete ? (
+              t("Tap again to delete")
+            ) : (
+              t("Delete")
+            )}
           </button>
         )}
       </Section>

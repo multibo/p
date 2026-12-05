@@ -33,8 +33,10 @@ function outboxDb() {
     const req = indexedDB.open(OUTBOX.db, OUTBOX.version);
     req.onupgradeneeded = () => {
       const db = req.result;
-      if (!db.objectStoreNames.contains("entries")) db.createObjectStore("entries", { keyPath: "key" });
-      if (!db.objectStoreNames.contains("meta")) db.createObjectStore("meta", { keyPath: "id" });
+      if (!db.objectStoreNames.contains("entries"))
+        db.createObjectStore("entries", { keyPath: "key" });
+      if (!db.objectStoreNames.contains("meta"))
+        db.createObjectStore("meta", { keyPath: "id" });
     };
     req.onsuccess = () => {
       // The app opening a newer version must never be blocked by this worker.
@@ -67,9 +69,11 @@ function outboxUpdate(db, entry) {
   });
 }
 
-const outboxRetryable = (status) => status === 0 || status === 408 || status === 429 || status >= 500;
+const outboxRetryable = (status) =>
+  status === 0 || status === 408 || status === 429 || status >= 500;
 /** 5s, 10s, 20s … up to 10 minutes (same as the app). */
-const outboxBackoff = (attempts) => Math.min(10 * 60_000, 5_000 * 2 ** Math.max(0, attempts - 1));
+const outboxBackoff = (attempts) =>
+  Math.min(10 * 60_000, 5_000 * 2 ** Math.max(0, attempts - 1));
 
 function outboxWithPhotos(kind, body, keys) {
   if (!keys.length) return body;
@@ -77,7 +81,8 @@ function outboxWithPhotos(kind, body, keys) {
     const had = Array.isArray(body.photoKeys) ? body.photoKeys : [];
     return { ...body, photoKeys: [...had, ...keys].slice(0, 6) };
   }
-  if ((kind === "meter" || kind === "comment") && !body.photoKey) return { ...body, photoKey: keys[0] };
+  if ((kind === "meter" || kind === "comment") && !body.photoKey)
+    return { ...body, photoKey: keys[0] };
   return body;
 }
 
@@ -111,9 +116,15 @@ async function outboxSendOne(db, entry) {
     const blob = left[0];
     const type = blob.type || "image/jpeg";
     const form = new FormData();
-    form.append("file", new File([blob], type === "image/png" ? "photo.png" : "photo.jpg", { type }));
+    form.append(
+      "file",
+      new File([blob], type === "image/png" ? "photo.png" : "photo.jpg", {
+        type,
+      }),
+    );
     const up = await outboxPost("/api/photos", form);
-    if (up.ok && up.data && up.data.key) photoKeys = [...photoKeys, up.data.key];
+    if (up.ok && up.data && up.data.key)
+      photoKeys = [...photoKeys, up.data.key];
     else if (outboxRetryable(up.status) || up.status === 401) {
       failure = up;
       break;
@@ -125,7 +136,11 @@ async function outboxSendOne(db, entry) {
   }
 
   const res =
-    failure || (await outboxPost(e.path, { ...outboxWithPhotos(e.kind, e.body, photoKeys), clientKey: e.key }));
+    failure ||
+    (await outboxPost(e.path, {
+      ...outboxWithPhotos(e.kind, e.body, photoKeys),
+      clientKey: e.key,
+    }));
   if (res.ok) {
     await outboxTx(db, "entries", "readwrite", (s) => s.delete(e.key));
     return "sent";
@@ -165,10 +180,15 @@ async function outboxSendOne(db, entry) {
 async function outboxRun() {
   const db = await outboxDb();
   try {
-    const meta = await outboxTx(db, "meta", "readonly", (s) => s.get("session"));
-    if (!meta || !meta.uid) return { sent: 0, attention: 0, pending: 0, meta: null };
+    const meta = await outboxTx(db, "meta", "readonly", (s) =>
+      s.get("session"),
+    );
+    if (!meta || !meta.uid)
+      return { sent: 0, attention: 0, pending: 0, meta: null };
     const all = await outboxTx(db, "entries", "readonly", (s) => s.getAll());
-    const mine = (all || []).filter((e) => e.uid === meta.uid && e.state !== "attention");
+    const mine = (all || []).filter(
+      (e) => e.uid === meta.uid && e.state !== "attention",
+    );
     mine.sort((a, b) => a.createdAt - b.createdAt);
     let sent = 0;
     let attention = 0;
@@ -195,8 +215,15 @@ async function outboxRun() {
 
 async function outboxNotify({ sent, attention, meta }) {
   if (!meta || (!sent && !attention)) return;
-  if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
-  const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  if (
+    typeof Notification === "undefined" ||
+    Notification.permission !== "granted"
+  )
+    return;
+  const windows = await self.clients.matchAll({
+    type: "window",
+    includeUncontrolled: true,
+  });
   // Someone looking at pOS already sees the toast or the outbox screen.
   if (windows.some((c) => c.visibilityState === "visible")) return;
   const text = meta.text || {};
@@ -220,7 +247,9 @@ async function outboxNotify({ sent, attention, meta }) {
  * which asks the browser to fire the sync again later (it backs off by itself), unless this is its last attempt.
  */
 async function outboxSync(lastChance) {
-  const result = self.navigator.locks ? await self.navigator.locks.request(OUTBOX.lock, outboxRun) : await outboxRun();
+  const result = self.navigator.locks
+    ? await self.navigator.locks.request(OUTBOX.lock, outboxRun)
+    : await outboxRun();
   try {
     const ch = new BroadcastChannel(OUTBOX.channel);
     ch.postMessage({ type: "changed", sent: result.sent, from: "sw" });
@@ -229,13 +258,16 @@ async function outboxSync(lastChance) {
     /* no open window to tell */
   }
   await outboxNotify(result).catch(() => {});
-  if (result.pending && !lastChance) throw new Error(`${result.pending} outbox entries still waiting`);
+  if (result.pending && !lastChance)
+    throw new Error(`${result.pending} outbox entries still waiting`);
 }
 
 self.addEventListener("sync", (event) => {
-  if (event.tag === OUTBOX.syncTag) event.waitUntil(outboxSync(event.lastChance));
+  if (event.tag === OUTBOX.syncTag)
+    event.waitUntil(outboxSync(event.lastChance));
 });
 
 self.addEventListener("periodicsync", (event) => {
-  if (event.tag === OUTBOX.periodicTag) event.waitUntil(outboxSync(true).catch(() => {}));
+  if (event.tag === OUTBOX.periodicTag)
+    event.waitUntil(outboxSync(true).catch(() => {}));
 });

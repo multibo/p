@@ -9,12 +9,16 @@ import { useT } from "../../lib/i18n";
 
 /* Tenant-side receipts and agreements. Kept apart from the owner's Documents screen so tenants load less code. */
 
-export const receiptPath = (paymentId: number) => `/api/payments/${paymentId}/receipt.json`;
-export const agreementPath = (tenancyId: number) => `/api/tenancies/${tenancyId}/agreement.json`;
+export const receiptPath = (paymentId: number) =>
+  `/api/payments/${paymentId}/receipt.json`;
+export const agreementPath = (tenancyId: number) =>
+  `/api/tenancies/${tenancyId}/agreement.json`;
 
 /** The tenant's issued receipts and shared agreements (null key when the feature is off). */
 export function useTenantDocuments() {
-  return useApi<TenantDocuments>(features.receipts ? "/api/tenant/documents" : null);
+  return useApi<TenantDocuments>(
+    features.receipts ? "/api/tenant/documents" : null,
+  );
 }
 
 /** Opens the phone's share sheet with the PDF, or downloads it where sharing files isn't supported. */
@@ -44,7 +48,10 @@ export function PdfButton({
           const r = await sharePdf(path, filename, title);
           if (r === "downloaded") toast("PDF downloaded");
         } catch (e) {
-          toast(e instanceof ApiError ? e.message : "Couldn't open the PDF.", "alert");
+          toast(
+            e instanceof ApiError ? e.message : "Couldn't open the PDF.",
+            "alert",
+          );
         } finally {
           setBusy(false);
         }
@@ -72,8 +79,12 @@ export function TenantAgreements() {
       title="Documents"
       footer={
         receipts.length
-          ? t("Rent receipts ({n}) are in the History tab, under each month.", { n: receipts.length })
-          : t("Rent receipts appear in the History tab once your owner confirms a payment.")
+          ? t("Rent receipts ({n}) are in the History tab, under each month.", {
+              n: receipts.length,
+            })
+          : t(
+              "Rent receipts appear in the History tab once your owner confirms a payment.",
+            )
       }
     >
       {agreements.length ? (
@@ -98,7 +109,9 @@ export function TenantAgreements() {
           ))}
         </div>
       ) : (
-        <div className="card tight t-sub c2 center-text">{t("Your owner hasn't shared a rental agreement yet.")}</div>
+        <div className="card tight t-sub c2 center-text">
+          {t("Your owner hasn't shared a rental agreement yet.")}
+        </div>
       )}
     </Section>
   );

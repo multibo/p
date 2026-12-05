@@ -1,5 +1,5 @@
 /**
- * What the API sends for each printable document. The Worker gathers and formats the facts (it owns the ledger);
+ * What the API sends for each printable document. The server gathers and formats the facts (it owns the ledger);
  * the browser turns them into a PDF with the renderers in this folder.
  */
 import type { buildReport } from "../../worker/server/domain/reports.ts";
@@ -169,11 +169,23 @@ export interface StatementModel {
     balance: number;
   }[];
   /** Confirmed payments received in the period, oldest first. */
-  payments: { paidOn: string; amount: number; method: string; utr: string; receipt: string; months: string }[];
+  payments: {
+    paidOn: string;
+    amount: number;
+    method: string;
+    utr: string;
+    receipt: string;
+    months: string;
+  }[];
   totalRent: number;
   totalCharged: number;
   totalPaid: number;
   balance: number;
 }
 
-export type DocumentModel = ReceiptModel | AgreementModel | ReportModel | SettlementModel | StatementModel;
+export type DocumentModel =
+  | ReceiptModel
+  | AgreementModel
+  | ReportModel
+  | SettlementModel
+  | StatementModel;

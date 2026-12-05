@@ -29,10 +29,12 @@ function fakeQr(x, y, size, seed, color = "#141026") {
   const cell = size / n;
   let s = seed;
   const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-  const inFinder = (r, c) => (r < 8 && c < 8) || (r < 8 && c >= n - 8) || (r >= n - 8 && c < 8);
+  const inFinder = (r, c) =>
+    (r < 8 && c < 8) || (r < 8 && c >= n - 8) || (r >= n - 8 && c < 8);
   let d = "";
   for (let r = 0; r < n; r++)
-    for (let c = 0; c < n; c++) if (!inFinder(r, c) && rnd() > 0.52) d += `M${c} ${r}h1v1h-1z`;
+    for (let c = 0; c < n; c++)
+      if (!inFinder(r, c) && rnd() > 0.52) d += `M${c} ${r}h1v1h-1z`;
   const finder = (fr, fc) =>
     `<path d="M${fc} ${fr}h7v7h-7z M${fc + 1} ${fr + 1}v5h5v-5z" fill-rule="evenodd"/><rect x="${fc + 2}" y="${fr + 2}" width="3" height="3"/>`;
   return `<g transform="translate(${x} ${y}) scale(${cell})" fill="${color}" shape-rendering="crispEdges">
@@ -46,7 +48,10 @@ const sparkle = (x, y, r, color) =>
 /** The shared frame: background, glow, icon, headline, subline, note. `art` is the right-hand illustration. */
 function card({ headline, subline, note, art }) {
   const noteLines = note
-    .map((l, i) => `<text x="80" y="${470 + i * 34}" font-size="25" fill="#e9e2ff" opacity="0.92">${l}</text>`)
+    .map(
+      (l, i) =>
+        `<text x="80" y="${470 + i * 34}" font-size="25" fill="#e9e2ff" opacity="0.92">${l}</text>`,
+    )
     .join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" font-family="${FONT}">
   <defs>
@@ -91,7 +96,10 @@ function card({ headline, subline, note, art }) {
 const invite = card({
   headline: "You’re invited",
   subline: "Join your landlord on pOS",
-  note: ["Open the link or scan the QR code,", "then enter the 6-digit PIN you were given."],
+  note: [
+    "Open the link or scan the QR code,",
+    "then enter the 6-digit PIN you were given.",
+  ],
   art: `
   <g filter="url(#shadow)">
     <rect x="720" y="70" width="380" height="500" rx="44" fill="#ffffff"/>
@@ -129,16 +137,21 @@ function paper(x, y, w, h) {
   const n = Math.round(w / (tooth * 2));
   const step = w / n;
   let d = `M${x} ${y + tooth}`;
-  for (let i = 0; i < n; i++) d += `L${x + i * step + step / 2} ${y}L${x + (i + 1) * step} ${y + tooth}`;
+  for (let i = 0; i < n; i++)
+    d += `L${x + i * step + step / 2} ${y}L${x + (i + 1) * step} ${y + tooth}`;
   d += `L${x + w} ${y + h - tooth}`;
-  for (let i = n; i > 0; i--) d += `L${x + i * step - step / 2} ${y + h}L${x + (i - 1) * step} ${y + h - tooth}`;
+  for (let i = n; i > 0; i--)
+    d += `L${x + i * step - step / 2} ${y + h}L${x + (i - 1) * step} ${y + h - tooth}`;
   return `${d}Z`;
 }
 
 const receipt = card({
   headline: "Rent receipt",
   subline: "Verified with pOS",
-  note: ["Every pOS receipt carries a QR code that", "checks it against the landlord’s ledger."],
+  note: [
+    "Every pOS receipt carries a QR code that",
+    "checks it against the landlord’s ledger.",
+  ],
   art: `
   <g transform="rotate(4 905 320)">
     <g filter="url(#shadow)"><path d="${paper(720, 64, 370, 520)}" fill="#ffffff"/></g>
@@ -177,7 +190,15 @@ try {
     const pngPath = join(tmp, `${name}.png`);
     const out = join(root, "public", "img", `${name}.jpg`);
     writeFileSync(svgPath, svg);
-    execFileSync("rsvg-convert", ["-w", "1200", "-h", "630", "-o", pngPath, svgPath]);
+    execFileSync("rsvg-convert", [
+      "-w",
+      "1200",
+      "-h",
+      "630",
+      "-o",
+      pngPath,
+      svgPath,
+    ]);
     execFileSync("convert", [
       pngPath,
       "-strip",

@@ -22,13 +22,21 @@ type ReportWindow = { span: number } | { fy: number };
  * Income, expenses, profit, occupancy and late-payment trends for a window of months.
  * Income is cash basis (confirmed payments by the date they were received); expenses count only approved entries.
  */
-export async function buildReport(ownerId: string, win: ReportWindow, propertyId?: number) {
+export async function buildReport(
+  ownerId: string,
+  win: ReportWindow,
+  propertyId?: number,
+) {
   const ws = await loadWorkspace(ownerId);
   const today = todayIST();
   const cur = monthOf(today);
   const fy = "fy" in win ? Math.min(win.fy, fyOf(cur)) : null;
-  const first = fy !== null ? `${fy}-04` : addMonths(cur, -((win as { span: number }).span - 1));
-  const last = fy !== null ? (`${fy + 1}-03` < cur ? `${fy + 1}-03` : cur) : cur;
+  const first =
+    fy !== null
+      ? `${fy}-04`
+      : addMonths(cur, -((win as { span: number }).span - 1));
+  const last =
+    fy !== null ? (`${fy + 1}-03` < cur ? `${fy + 1}-03` : cur) : cur;
   const span =
     (Number(last.slice(0, 4)) - Number(first.slice(0, 4))) * 12 +
     Number(last.slice(5, 7)) -
@@ -37,7 +45,9 @@ export async function buildReport(ownerId: string, win: ReportWindow, propertyId
   const months = Array.from({ length: span }, (_, i) => addMonths(first, i));
   const inWindow = (m: string) => m >= first && m <= last;
 
-  const props = propertyId ? ws.props.filter((p) => p.id === propertyId) : ws.props;
+  const props = propertyId
+    ? ws.props.filter((p) => p.id === propertyId)
+    : ws.props;
   const propIds = new Set(props.map((p) => p.id));
   const unitRows = ws.unitRows.filter((u) => propIds.has(u.propertyId));
   const unitIds = new Set(unitRows.map((u) => u.id));
@@ -50,7 +60,13 @@ export async function buildReport(ownerId: string, win: ReportWindow, propertyId
     ? await db
         .select()
         .from(charges)
-        .where(and(inArray(charges.tenancyId, tIds), gte(charges.month, first), lte(charges.month, last)))
+        .where(
+          and(
+            inArray(charges.tenancyId, tIds),
+            gte(charges.month, first),
+            lte(charges.month, last),
+          ),
+        )
     : [];
   const allChargeRows = tIds.length
     ? await db
@@ -88,11 +104,17 @@ export async function buildReport(ownerId: string, win: ReportWindow, propertyId
     : [];
 
   const covers = (t: (typeof tenancyRows)[number], m: string) =>
-    monthOf(t.startDate) <= m && (!t.endDate || monthOf(t.endDate) >= m) && (t.status === "active" || !!t.endDate);
+    monthOf(t.startDate) <= m &&
+    (!t.endDate || monthOf(t.endDate) >= m) &&
+    (t.status === "active" || !!t.endDate);
 
   const byMonth: ReportMonth[] = months.map((m) => {
-    const income = payRows.filter((p) => monthOf(p.paidOn) === m).reduce((s, p) => s + p.amount, 0);
-    const spend = expRows.filter((e) => monthOf(e.date) === m).reduce((s, e) => s + e.amount, 0);
+    const income = payRows
+      .filter((p) => monthOf(p.paidOn) === m)
+      .reduce((s, p) => s + p.amount, 0);
+    const spend = expRows
+      .filter((e) => monthOf(e.date) === m)
+      .reduce((s, e) => s + e.amount, 0);
     const mc = chargeRows.filter((c) => c.month === m);
     const billed = mc.reduce((s, c) => s + c.amount, 0);
     const collectedOnBill = mc.reduce(
@@ -100,11 +122,15 @@ export async function buildReport(ownerId: string, win: ReportWindow, propertyId
         s +
         Math.min(
           c.amount,
-          payRows.filter((p) => p.chargeId === c.id).reduce((x, p) => x + p.amount, 0),
+          payRows
+            .filter((p) => p.chargeId === c.id)
+            .reduce((x, p) => x + p.amount, 0),
         ),
       0,
     );
-    const occ = new Set(tenancyRows.filter((t) => covers(t, m)).map((t) => t.unitId));
+    const occ = new Set(
+      tenancyRows.filter((t) => covers(t, m)).map((t) => t.unitId),
+    );
     return {
       month: m,
       income,
@@ -119,16 +145,22 @@ export async function buildReport(ownerId: string, win: ReportWindow, propertyId
 
   /* Per property */
   const byProperty = props.map((p) => {
-    const pu = new Set(unitRows.filter((u) => u.propertyId === p.id).map((u) => u.id));
+    const pu = new Set(
+      unitRows.filter((u) => u.propertyId === p.id).map((u) => u.id),
+    );
     const income = payRows
       .filter((x) => {
         const tn = tenancyById.get(chargeTenancy.get(x.chargeId) ?? -1);
         return tn && pu.has(tn.unitId) && inWindow(monthOf(x.paidOn));
       })
       .reduce((s, x) => s + x.amount, 0);
-    const spend = expRows.filter((e) => e.propertyId === p.id).reduce((s, e) => s + e.amount, 0);
+    const spend = expRows
+      .filter((e) => e.propertyId === p.id)
+      .reduce((s, e) => s + e.amount, 0);
     const occupiedNow = new Set(
-      tenancyRows.filter((t) => t.status === "active" && pu.has(t.unitId)).map((t) => t.unitId),
+      tenancyRows
+        .filter((t) => t.status === "active" && pu.has(t.unitId))
+        .map((t) => t.unitId),
     ).size;
     return {
       id: p.id,
@@ -143,22 +175,40 @@ export async function buildReport(ownerId: string, win: ReportWindow, propertyId
 
   /* Expense categories */
   const cat = new Map<string, number>();
-  for (const e of expRows) cat.set(e.category, (cat.get(e.category) ?? 0) + e.amount);
+  for (const e of expRows)
+    cat.set(e.category, (cat.get(e.category) ?? 0) + e.amount);
   const categories = [...cat.entries()]
     .map(([category, amount]) => ({ category, amount }))
     .sort((a, b) => b.amount - a.amount);
 
   /* Late payments: for each charge already due, when did confirmed payments first cover it? */
-  const late = new Map<number, { tenantId: number; months: number; late: number; daysLate: number; unpaid: number }>();
+  const late = new Map<
+    number,
+    {
+      tenantId: number;
+      months: number;
+      late: number;
+      daysLate: number;
+      unpaid: number;
+    }
+  >();
   for (const c of chargeRows) {
     if (c.dueDate >= today) continue;
     const tn = tenancyById.get(c.tenancyId);
     if (!tn) continue;
-    const rec = late.get(tn.tenantId) ?? { tenantId: tn.tenantId, months: 0, late: 0, daysLate: 0, unpaid: 0 };
+    const rec = late.get(tn.tenantId) ?? {
+      tenantId: tn.tenantId,
+      months: 0,
+      late: 0,
+      daysLate: 0,
+      unpaid: 0,
+    };
     rec.months++;
     let sum = 0;
     let settledOn: string | null = null;
-    for (const p of payRows.filter((x) => x.chargeId === c.id).sort((a, b) => a.paidOn.localeCompare(b.paidOn))) {
+    for (const p of payRows
+      .filter((x) => x.chargeId === c.id)
+      .sort((a, b) => a.paidOn.localeCompare(b.paidOn))) {
       sum += p.amount;
       if (sum >= c.amount) {
         settledOn = p.paidOn;
@@ -186,14 +236,20 @@ export async function buildReport(ownerId: string, win: ReportWindow, propertyId
       unpaid: r.unpaid,
       avgDaysLate: Math.round(r.daysLate / r.late),
     }))
-    .sort((a, b) => b.lateMonths - a.lateMonths || b.avgDaysLate - a.avgDaysLate);
+    .sort(
+      (a, b) => b.lateMonths - a.lateMonths || b.avgDaysLate - a.avgDaysLate,
+    );
 
   /* Rent received per tenant in the window (for the owner's books and tenants' HRA claims). */
   const unitById = new Map(ws.unitRows.map((u) => [u.id, u]));
-  const recv = new Map<number, { received: number; billed: number; units: Set<string> }>();
+  const recv = new Map<
+    number,
+    { received: number; billed: number; units: Set<string> }
+  >();
   const tenantRec = (tenantId: number) => {
     let r = recv.get(tenantId);
-    if (!r) recv.set(tenantId, (r = { received: 0, billed: 0, units: new Set() }));
+    if (!r)
+      recv.set(tenantId, (r = { received: 0, billed: 0, units: new Set() }));
     return r;
   };
   for (const p of payRows) {
@@ -231,7 +287,9 @@ export async function buildReport(ownerId: string, win: ReportWindow, propertyId
   /* Vacancy for each unit over the window (months without a tenancy). */
   const vacancy = unitRows
     .map((u) => {
-      const vacant = months.filter((m) => !tenancyRows.some((t) => t.unitId === u.id && covers(t, m))).length;
+      const vacant = months.filter(
+        (m) => !tenancyRows.some((t) => t.unitId === u.id && covers(t, m)),
+      ).length;
       return {
         unitId: u.id,
         unitLabel: u.label,
@@ -246,7 +304,9 @@ export async function buildReport(ownerId: string, win: ReportWindow, propertyId
    * Income from house property, as a starting point for the owner's CA: rent received less municipal (property) tax
    * paid gives the net annual value; a flat 30% standard deduction applies to that. Home-loan interest is not tracked.
    */
-  const municipalTax = expRows.filter((e) => e.category === "Tax").reduce((s, e) => s + e.amount, 0);
+  const municipalTax = expRows
+    .filter((e) => e.category === "Tax")
+    .reduce((s, e) => s + e.amount, 0);
   const netAnnualValue = Math.max(0, income - municipalTax);
   const standardDeduction = Math.round(netAnnualValue * 0.3);
 
@@ -270,14 +330,20 @@ export async function buildReport(ownerId: string, win: ReportWindow, propertyId
               ),
             )
         : [];
-  const [ownerRow] = await db.select({ pan: profiles.pan }).from(profiles).where(eq(profiles.id, ownerId));
+  const [ownerRow] = await db
+    .select({ pan: profiles.pan })
+    .from(profiles)
+    .where(eq(profiles.id, ownerId));
   const landlordHasPan = !!ownerRow?.pan;
   const tdsTenants = tenancyRows
     .map((tn) => {
       const months = fyCharges
         .filter((c) => c.tenancyId === tn.id)
         .sort((a, b) => a.month.localeCompare(b.month))
-        .map((c) => ({ month: c.month, rent: c.rentPart ?? Math.max(0, c.amount - c.extra - (c.fees ?? 0)) }));
+        .map((c) => ({
+          month: c.month,
+          rent: c.rentPart ?? Math.max(0, c.amount - c.extra - (c.fees ?? 0)),
+        }));
       if (!months.some((m) => m.rent > TDS_194IB_THRESHOLD)) return null;
       const endMonth = tn.moveOutDate
         ? monthOf(tn.moveOutDate)
@@ -301,8 +367,14 @@ export async function buildReport(ownerId: string, win: ReportWindow, propertyId
     .sort((a, b) => b.tds - a.tds);
 
   /* Financial years with any data, newest first (from the earliest tenancy to the current year). */
-  const earliest = ws.tenancyRows.reduce((m, t) => (t.startDate < m ? t.startDate : m), today);
-  const years = Array.from({ length: fyOf(cur) - fyOf(monthOf(earliest)) + 1 }, (_, i) => fyOf(cur) - i);
+  const earliest = ws.tenancyRows.reduce(
+    (m, t) => (t.startDate < m ? t.startDate : m),
+    today,
+  );
+  const years = Array.from(
+    { length: fyOf(cur) - fyOf(monthOf(earliest)) + 1 },
+    (_, i) => fyOf(cur) - i,
+  );
 
   return {
     span,

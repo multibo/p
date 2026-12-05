@@ -6,8 +6,17 @@
  * 6-digit PIN the owner tells them separately. (The "scan now" QR shown on the owner's screen right after creating an
  * invite does include the PIN, see `inPersonUrl`.)
  */
-import qrcode from "qrcode-generator";
 import { firstName } from "../format";
+import {
+  C,
+  FONT,
+  canvasToPng,
+  drawQr,
+  fit,
+  loadFonts,
+  loadImage,
+  roundRect,
+} from "./canvas";
 
 export interface InviteCardData {
   token: string;
@@ -26,69 +35,22 @@ export const inviteUrl = (token: string) => `${location.origin}/join/${token}`;
  * in person: one scan opens the invite with the PIN filled in. The fragment never reaches the server or link-preview
  * crawlers, and the Join screen removes it from the address bar at once.
  */
-export const inPersonUrl = (token: string, pin: string) => `${inviteUrl(token)}#pin=${pin}`;
+export const inPersonUrl = (token: string, pin: string) =>
+  `${inviteUrl(token)}#pin=${pin}`;
 
 const W = 540;
 const SCALE = 2;
-const FONT = `"Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
-const C = {
-  bg: "#f2f2f7",
-  card: "#ffffff",
-  ink: "#111114",
-  label: "#6e6e73",
-  brand: "#4b2c8f",
-  brandDeep: "#2b1f63",
-  coral: "#ff8466",
-  tint: "#f4f0ff",
-};
-
-function loadImage(src: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = src;
-  });
-}
-
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-}
-
-function fit(ctx: CanvasRenderingContext2D, text: string, max: number) {
-  if (ctx.measureText(text).width <= max) return text;
-  let t = text;
-  while (t.length > 1 && ctx.measureText(`${t}…`).width > max) t = t.slice(0, -1);
-  return `${t}…`;
-}
-
-function drawQr(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number) {
-  const q = qrcode(0, "Q");
-  q.addData(text);
-  q.make();
-  const n = q.getModuleCount();
-  const cell = size / n;
-  ctx.fillStyle = C.ink;
-  for (let r = 0; r < n; r++)
-    for (let c = 0; c < n; c++) if (q.isDark(r, c)) ctx.fillRect(x + c * cell, y + r * cell, cell + 0.3, cell + 0.3);
-}
 
 const expiryLabel = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
+  new Date(iso).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 
 /** The invite card as a PNG file, ready for the share sheet, a download or printing. */
 export async function renderInviteCard(d: InviteCardData): Promise<File> {
-  try {
-    await Promise.all([document.fonts.load(`700 20px ${FONT}`), document.fonts.load(`400 20px ${FONT}`)]);
-  } catch {
-    /* system font it is */
-  }
+  await loadFonts();
   const logo = await loadImage("/icons/icon-192.png");
   const link = inviteUrl(d.token);
   const who = firstName(d.name);
@@ -151,7 +113,11 @@ export async function renderInviteCard(d: InviteCardData): Promise<File> {
   ctx.font = `600 13px ${FONT}`;
   ctx.letterSpacing = "2px";
   ctx.fillStyle = "rgba(255,255,255,0.82)";
-  ctx.fillText(d.role === "staff" ? "STAFF INVITE" : "TENANT INVITE", left + 74, PAD + 84);
+  ctx.fillText(
+    d.role === "staff" ? "STAFF INVITE" : "TENANT INVITE",
+    left + 74,
+    PAD + 84,
+  );
   ctx.letterSpacing = "0px";
 
   // Greeting
@@ -159,7 +125,15 @@ export async function renderInviteCard(d: InviteCardData): Promise<File> {
   ctx.textAlign = "center";
   ctx.fillStyle = C.ink;
   ctx.font = `800 27px ${FONT}`;
-  ctx.fillText(fit(ctx, who ? `Hi ${who}, you're invited` : "You're invited to pOS", cardW - 48), mid, y);
+  ctx.fillText(
+    fit(
+      ctx,
+      who ? `Hi ${who}, you're invited` : "You're invited to pOS",
+      cardW - 48,
+    ),
+    mid,
+    y,
+  );
   y += 30;
   ctx.fillStyle = C.label;
   ctx.font = `400 16px ${FONT}`;
@@ -168,7 +142,15 @@ export async function renderInviteCard(d: InviteCardData): Promise<File> {
     y += 24;
     ctx.fillStyle = C.brand;
     ctx.font = `600 16px ${FONT}`;
-    ctx.fillText(fit(ctx, d.role === "staff" ? `Staff${place ? ` · ${place}` : ""}` : place, cardW - 48), mid, y);
+    ctx.fillText(
+      fit(
+        ctx,
+        d.role === "staff" ? `Staff${place ? ` · ${place}` : ""}` : place,
+        cardW - 48,
+      ),
+      mid,
+      y,
+    );
   }
 
   // QR code on a tinted tile
@@ -185,7 +167,14 @@ export async function renderInviteCard(d: InviteCardData): Promise<File> {
   if (logo) {
     const s = 54;
     ctx.fillStyle = "#ffffff";
-    roundRect(ctx, mid - s / 2 - 5, y + qrSize / 2 - s / 2 - 5, s + 10, s + 10, 14);
+    roundRect(
+      ctx,
+      mid - s / 2 - 5,
+      y + qrSize / 2 - s / 2 - 5,
+      s + 10,
+      s + 10,
+      14,
+    );
     ctx.fill();
     ctx.save();
     roundRect(ctx, mid - s / 2, y + qrSize / 2 - s / 2, s, s, 12);
@@ -226,8 +215,6 @@ export async function renderInviteCard(d: InviteCardData): Promise<File> {
   ctx.fillText(fit(ctx, link.replace(/^https?:\/\//, ""), cardW - 48), mid, y);
   ctx.fillText(`Works once · expires ${expiryLabel(d.expiresAt)}`, mid, y + 20);
 
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
-  if (!blob) throw new Error("Couldn't draw the invite card");
   const slug = (who || "invite").toLowerCase().replace(/[^a-z0-9]+/g, "-");
-  return new File([blob], `pos-invite-${slug}.png`, { type: "image/png" });
+  return canvasToPng(canvas, `pos-invite-${slug}.png`);
 }

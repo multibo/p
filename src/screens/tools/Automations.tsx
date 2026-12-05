@@ -2,17 +2,48 @@ import { useState } from "react";
 import { api, ApiError, invalidate, useApi } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { monthLabel, relTime, rupees } from "../../lib/format";
-import { reminderText, upcomingReminderText, whatsappLink } from "../../lib/links";
-import type { AutomationsResponse, Flow, FlowKey, ReminderItem, RemindersResponse } from "../../lib/types";
-import { ErrorState, Field, Page, Row, Section, Segmented, Skeleton, Toggle, useToast } from "../../components/kit";
+import {
+  reminderText,
+  upcomingReminderText,
+  whatsappLink,
+} from "../../lib/links";
+import type {
+  AutomationsResponse,
+  Flow,
+  FlowKey,
+  ReminderItem,
+  RemindersResponse,
+} from "../../lib/types";
+import {
+  ErrorState,
+  Field,
+  Page,
+  Row,
+  Section,
+  Segmented,
+  Skeleton,
+  Toggle,
+  useToast,
+} from "../../components/kit";
 import { I, Icon, type IconName } from "../../components/icons";
 import "../../styles/owner.css";
 import "../../styles/tools.css";
 import { useT } from "../../lib/i18n";
 
 /** The monthly cycle, and which workflow powers each link in it. */
-const STEPS: { icon: IconName; bg: string; title: string; sub: string; flow?: FlowKey }[] = [
-  { icon: "gauge", bg: "var(--orange)", title: "Meter reading saved", sub: "You or your staff scan the meter" },
+const STEPS: {
+  icon: IconName;
+  bg: string;
+  title: string;
+  sub: string;
+  flow?: FlowKey;
+}[] = [
+  {
+    icon: "gauge",
+    bg: "var(--orange)",
+    title: "Meter reading saved",
+    sub: "You or your staff scan the meter",
+  },
   {
     icon: "rupee",
     bg: "var(--green)",
@@ -36,25 +67,40 @@ const STEPS: { icon: IconName; bg: string; title: string; sub: string; flow?: Fl
   },
 ];
 
-const RUN: Record<string, { label: (n: string | null) => string; bg: string }> = {
-  receipt: { label: () => "Receipt issued for a payment", bg: "var(--teal)" },
-  bill: { label: () => "Meter bill added to rent", bg: "var(--green)" },
-  charges: {
-    label: (n) => `${n ?? "New"} rent ${n === "1" ? "charge" : "charges"} created for the month`,
-    bg: "var(--accent)",
-  },
-  reminders: { label: (n) => `${n ?? "Some"} ${n === "1" ? "reminder" : "reminders"} ready to send`, bg: "#25d366" },
-  late_fee: { label: (n) => `${n ?? "A"} late ${n === "1" ? "fee" : "fees"} added`, bg: "var(--red)" },
-  recurring_expense: {
-    label: (n) => `${n ?? "Some"} recurring ${n === "1" ? "expense" : "expenses"} logged`,
-    bg: "var(--indigo)",
-  },
-  lease_alert: { label: (n) => `${n ?? "A"} lease expiry ${n === "1" ? "alert" : "alerts"} sent`, bg: "var(--orange)" },
-  end_tenancy: {
-    label: (n) => `${n ?? "A"} ${n === "1" ? "tenancy" : "tenancies"} ended at move-out`,
-    bg: "var(--purple)",
-  },
-};
+const RUN: Record<string, { label: (n: string | null) => string; bg: string }> =
+  {
+    receipt: { label: () => "Receipt issued for a payment", bg: "var(--teal)" },
+    bill: { label: () => "Meter bill added to rent", bg: "var(--green)" },
+    charges: {
+      label: (n) =>
+        `${n ?? "New"} rent ${n === "1" ? "charge" : "charges"} created for the month`,
+      bg: "var(--accent)",
+    },
+    reminders: {
+      label: (n) =>
+        `${n ?? "Some"} ${n === "1" ? "reminder" : "reminders"} ready to send`,
+      bg: "#25d366",
+    },
+    late_fee: {
+      label: (n) => `${n ?? "A"} late ${n === "1" ? "fee" : "fees"} added`,
+      bg: "var(--red)",
+    },
+    recurring_expense: {
+      label: (n) =>
+        `${n ?? "Some"} recurring ${n === "1" ? "expense" : "expenses"} logged`,
+      bg: "var(--indigo)",
+    },
+    lease_alert: {
+      label: (n) =>
+        `${n ?? "A"} lease expiry ${n === "1" ? "alert" : "alerts"} sent`,
+      bg: "var(--orange)",
+    },
+    end_tenancy: {
+      label: (n) =>
+        `${n ?? "A"} ${n === "1" ? "tenancy" : "tenancies"} ended at move-out`,
+      bg: "var(--purple)",
+    },
+  };
 
 /** Owner: switch the ready-made workflows on or off, tune reminders, and send what's queued. */
 export default function Automations() {
@@ -73,15 +119,29 @@ export default function Automations() {
   }));
   const on = (k: FlowKey) => flows.find((f) => f.key === k)?.enabled ?? false;
 
-  async function save(f: Flow, patch: { enabled?: boolean; config?: Record<string, number> }) {
-    setLocal((l) => ({ ...l, [f.key]: { ...l[f.key], ...patch, config: { ...l[f.key]?.config, ...patch.config } } }));
+  async function save(
+    f: Flow,
+    patch: { enabled?: boolean; config?: Record<string, number> },
+  ) {
+    setLocal((l) => ({
+      ...l,
+      [f.key]: {
+        ...l[f.key],
+        ...patch,
+        config: { ...l[f.key]?.config, ...patch.config },
+      },
+    }));
     setSaving(f.key);
     try {
       await api(`/api/automations/${f.key}`, {
         method: "PATCH",
-        body: { enabled: patch.enabled ?? f.enabled, config: { ...f.config, ...patch.config } },
+        body: {
+          enabled: patch.enabled ?? f.enabled,
+          config: { ...f.config, ...patch.config },
+        },
       });
-      if (patch.enabled !== undefined) toast(patch.enabled ? `${f.title} is on` : `${f.title} is off`);
+      if (patch.enabled !== undefined)
+        toast(patch.enabled ? `${f.title} is on` : `${f.title} is off`);
       invalidate("/api/automations", "/api/reminders", "/api/meters");
     } catch (e) {
       setLocal((l) => {
@@ -89,7 +149,10 @@ export default function Automations() {
         delete n[f.key];
         return n;
       });
-      toast(e instanceof ApiError ? e.message : "Couldn't save that change.", "alert");
+      toast(
+        e instanceof ApiError ? e.message : "Couldn't save that change.",
+        "alert",
+      );
     } finally {
       setSaving("");
     }
@@ -102,7 +165,10 @@ export default function Automations() {
           <Skeleton rows={4} />
         </Section>
       ) : auto.error || !auto.data ? (
-        <ErrorState error={auto.error ?? { message: "Couldn't load automations." }} retry={auto.reload} />
+        <ErrorState
+          error={auto.error ?? { message: "Couldn't load automations." }}
+          retry={auto.reload}
+        />
       ) : (
         <>
           <Section footer="Each step runs on its own once it's switched on. Rent charges for the new month are created every morning at 6 AM.">
@@ -113,16 +179,24 @@ export default function Automations() {
                   const lit = !s.flow || on(s.flow);
                   return (
                     <div key={s.title}>
-                      {i > 0 && <div className={`flow-link ${lit ? "on" : ""}`} />}
+                      {i > 0 && (
+                        <div className={`flow-link ${lit ? "on" : ""}`} />
+                      )}
                       <div className={`flow-step ${lit ? "" : "off"}`}>
                         <span className="icon-sq" style={{ background: s.bg }}>
                           <Icon name={s.icon} />
                         </span>
                         <span className="grow">
-                          <span className="t-callout w6" style={{ display: "block" }}>
+                          <span
+                            className="t-callout w6"
+                            style={{ display: "block" }}
+                          >
                             {s.title}
                           </span>
-                          <span className="t-foot c2" style={{ display: "block" }}>
+                          <span
+                            className="t-foot c2"
+                            style={{ display: "block" }}
+                          >
                             {lit ? s.sub : t("Switched off")}
                           </span>
                         </span>
@@ -191,7 +265,10 @@ export default function Automations() {
                         "Tenants can clear dues and pay up to {n} {value} ahead in one UPI transfer, never past the lease end. Each month gets its share and one receipt covers the lot.",
                         {
                           n: f.config.maxMonthsAhead ?? 12,
-                          value: (f.config.maxMonthsAhead ?? 12) === 1 ? t("month") : t("months"),
+                          value:
+                            (f.config.maxMonthsAhead ?? 12) === 1
+                              ? t("month")
+                              : t("months"),
                         },
                       )
                     : t(
@@ -267,7 +344,12 @@ export default function Automations() {
           {flows
             .filter((f) => f.key === "late_fees" && f.enabled)
             .map((f) => (
-              <LateFeeSettings key={f.key} f={f} busy={saving === f.key} save={(config) => save(f, { config })} />
+              <LateFeeSettings
+                key={f.key}
+                f={f}
+                busy={saving === f.key}
+                save={(config) => save(f, { config })}
+              />
             ))}
 
           {on("recurring_expenses") && (
@@ -294,7 +376,10 @@ export default function Automations() {
             {auto.data.runs.length ? (
               <div className="list">
                 {auto.data.runs.map((r) => {
-                  const m = RUN[r.action] ?? { label: () => r.action, bg: "var(--label-2)" };
+                  const m = RUN[r.action] ?? {
+                    label: () => r.action,
+                    bg: "var(--label-2)",
+                  };
                   return (
                     <div className="row" key={r.id}>
                       <span className="run-dot" style={{ background: m.bg }} />
@@ -304,7 +389,9 @@ export default function Automations() {
                         </span>
                       </span>
                       <span className="end">
-                        <span className="t-foot c2">{relTime(r.createdAt)}</span>
+                        <span className="t-foot c2">
+                          {relTime(r.createdAt)}
+                        </span>
                       </span>
                     </div>
                   );
@@ -312,7 +399,9 @@ export default function Automations() {
               </div>
             ) : (
               <div className="card tight t-sub c2 center-text">
-                {t("Nothing has run yet. Activity shows up here after the next payment, reading or morning run.")}
+                {t(
+                  "Nothing has run yet. Activity shows up here after the next payment, reading or morning run.",
+                )}
               </div>
             )}
           </Section>
@@ -373,7 +462,11 @@ function StepperRow({
   );
 }
 
-function ReminderQueue({ q }: { q: ReturnType<typeof useApi<RemindersResponse>> }) {
+function ReminderQueue({
+  q,
+}: {
+  q: ReturnType<typeof useApi<RemindersResponse>>;
+}) {
   const t = useT();
   const { me } = useAuth();
   const owner = me?.profile?.fullName || "Owner";
@@ -412,14 +505,24 @@ function ReminderQueue({ q }: { q: ReturnType<typeof useApi<RemindersResponse>> 
               sub={`${r.unitLabel} · ${monthLabel(r.month)} · ${rupees(r.balance)}`}
               end={
                 <>
-                  <span className={`pill ${r.overdue ? "red" : "orange"}`}>{r.reason}</span>
+                  <span className={`pill ${r.overdue ? "red" : "orange"}`}>
+                    {r.reason}
+                  </span>
                   {r.tenantPhone ? (
                     <a
                       className="circle-btn plain wa"
-                      href={whatsappLink(r.tenantPhone, (r.overdue ? reminderText : upcomingReminderText)(r, owner))}
+                      href={whatsappLink(
+                        r.tenantPhone,
+                        (r.overdue ? reminderText : upcomingReminderText)(
+                          r,
+                          owner,
+                        ),
+                      )}
                       target="_blank"
                       rel="noopener noreferrer"
-                      aria-label={t("Send WhatsApp reminder to {tenantName}", { tenantName: r.tenantName })}
+                      aria-label={t("Send WhatsApp reminder to {tenantName}", {
+                        tenantName: r.tenantName,
+                      })}
                       onClick={() => mark(r)}
                     >
                       <I.chat />
@@ -432,7 +535,9 @@ function ReminderQueue({ q }: { q: ReturnType<typeof useApi<RemindersResponse>> 
         </div>
       ) : (
         <div className="card tight t-sub c2 center-text">
-          <I.checkCircle style={{ width: 16, height: 16, verticalAlign: "-3px" }} />{" "}
+          <I.checkCircle
+            style={{ width: 16, height: 16, verticalAlign: "-3px" }}
+          />{" "}
           {t("All caught up. No reminders due right now.")}
         </div>
       )}
@@ -454,7 +559,8 @@ function LateFeeSettings({
   const mode = f.config.mode ?? 0;
   const [amount, setAmount] = useState(String(f.config.amount ?? 500));
   const [cap, setCap] = useState(String(f.config.cap ?? 0));
-  const n = (v: string) => Math.max(0, Math.round(Number(v.replace(/[,\s%₹]/g, "")) || 0));
+  const n = (v: string) =>
+    Math.max(0, Math.round(Number(v.replace(/[,\s%₹]/g, "")) || 0));
   const amountN = n(amount);
   const example =
     mode === 1
@@ -471,7 +577,8 @@ function LateFeeSettings({
           n: f.config.graceDays ?? 5,
           value: (f.config.graceDays ?? 5) === 1 ? t("day") : t("days"),
           example,
-          value2: n(cap) && mode !== 0 ? `, up to ${rupees(n(cap))} a month` : "",
+          value2:
+            n(cap) && mode !== 0 ? `, up to ${rupees(n(cap))} a month` : "",
         },
       )}
     >
@@ -500,9 +607,19 @@ function LateFeeSettings({
           busy={busy}
           onChange={(v) => save({ graceDays: v })}
         />
-        <div onBlur={() => amountN !== f.config.amount && save({ amount: amountN })}>
+        <div
+          onBlur={() =>
+            amountN !== f.config.amount && save({ amount: amountN })
+          }
+        >
           <Field
-            label={mode === 1 ? t("Percent") : mode === 2 ? t("Per day") : t("Amount")}
+            label={
+              mode === 1
+                ? t("Percent")
+                : mode === 2
+                  ? t("Per day")
+                  : t("Amount")
+            }
             value={amount}
             onChange={setAmount}
             inputMode="numeric"

@@ -1,7 +1,7 @@
 /*
  * Receipts and rental agreements: numbering, lists, and the data each printable document needs. The PDFs
- * themselves are drawn in the browser (shared/pdf/), which keeps pdf-lib out of the Worker and every request
- * well inside the Cloudflare free plan's 10 ms CPU limit.
+ * themselves are drawn in the browser (shared/pdf/), which keeps pdf-lib out of the serverless function and
+ * every request fast.
  */
 import { and, desc, eq, inArray } from "drizzle-orm";
 import {
@@ -16,18 +16,33 @@ import {
   tenants,
   units,
 } from "../../db/index.ts";
-import type { AgreementModel, ReceiptLine, ReceiptModel } from "../../../shared/pdf/models.ts";
+import type {
+  AgreementModel,
+  ReceiptLine,
+  ReceiptModel,
+} from "../../../shared/pdf/models.ts";
 import { batchInfo } from "../domain/data.ts";
 import { signedCode } from "../core/codes.ts";
 import { defaultLeaseEnd, todayIST } from "../core/util.ts";
-import { effectiveRates, receiptNumber, rupeesInWords } from "../domain/billing.ts";
+import {
+  effectiveRates,
+  receiptNumber,
+  rupeesInWords,
+} from "../domain/billing.ts";
 
 /* ---------- data ---------- */
 
 /** A confirmed payment with everything a receipt needs, scoped to the workspace. */
 export async function paymentContext(ownerId: string, paymentId: number) {
   const [row] = await db
-    .select({ p: payments, c: charges, tn: tenancies, u: units, pr: properties, t: tenants })
+    .select({
+      p: payments,
+      c: charges,
+      tn: tenancies,
+      u: units,
+      pr: properties,
+      t: tenants,
+    })
     .from(payments)
     .innerJoin(charges, eq(payments.chargeId, charges.id))
     .innerJoin(tenancies, eq(charges.tenancyId, tenancies.id))
@@ -41,24 +56,41 @@ export async function paymentContext(ownerId: string, paymentId: number) {
 /** Issues the receipt for a confirmed payment once. Repeats return the same receipt. */
 export async function ensureReceipt(ownerId: string, paymentId: number) {
   const ctx = await paymentContext(ownerId, paymentId);
-  if (!ctx || (ctx.p.status !== "confirmed" && ctx.p.status !== "void")) return null;
+  if (!ctx || (ctx.p.status !== "confirmed" && ctx.p.status !== "void"))
+    return null;
   // Any month of a multi-month payment leads to the batch's one receipt.
   if (ctx.p.batchId != null) return ensureBatchReceipt(ownerId, ctx.p.batchId);
-  const [existing] = await db.select().from(documents).where(eq(documents.paymentId, paymentId));
+  const [existing] = await db
+    .select()
+    .from(documents)
+    .where(eq(documents.paymentId, paymentId));
   if (existing) return { doc: existing, created: false };
   // A voided payment keeps the receipt it already had, but never gets a new one.
   if (ctx.p.status !== "confirmed") return null;
   const inserted = await db
     .insert(documents)
-    .values({ ownerId, tenancyId: ctx.tn.id, paymentId, kind: "receipt", number: "" })
+    .values({
+      ownerId,
+      tenancyId: ctx.tn.id,
+      paymentId,
+      kind: "receipt",
+      number: "",
+    })
     .onConflictDoNothing()
     .returning();
   if (!inserted.length) {
-    const [again] = await db.select().from(documents).where(eq(documents.paymentId, paymentId));
+    const [again] = await db
+      .select()
+      .from(documents)
+      .where(eq(documents.paymentId, paymentId));
     return { doc: again, created: false };
   }
   const number = receiptNumber(inserted[0].id, ctx.p.paidOn);
-  const [doc] = await db.update(documents).set({ number }).where(eq(documents.id, inserted[0].id)).returning();
+  const [doc] = await db
+    .update(documents)
+    .set({ number })
+    .where(eq(documents.id, inserted[0].id))
+    .returning();
   return { doc, created: true };
 }
 
@@ -70,9 +102,14 @@ async function ensureBatchReceipt(ownerId: string, batchId: number) {
   const [b] = await db
     .select()
     .from(paymentBatches)
-    .where(and(eq(paymentBatches.id, batchId), eq(paymentBatches.ownerId, ownerId)));
+    .where(
+      and(eq(paymentBatches.id, batchId), eq(paymentBatches.ownerId, ownerId)),
+    );
   if (!b || (b.status !== "confirmed" && b.status !== "void")) return null;
-  const [existing] = await db.select().from(documents).where(eq(documents.batchId, batchId));
+  const [existing] = await db
+    .select()
+    .from(documents)
+    .where(eq(documents.batchId, batchId));
   if (existing) return { doc: existing, created: false };
   if (b.status !== "confirmed") return null;
   const [anchor] = await db
@@ -84,15 +121,29 @@ async function ensureBatchReceipt(ownerId: string, batchId: number) {
   if (!anchor) return null;
   const inserted = await db
     .insert(documents)
-    .values({ ownerId, tenancyId: b.tenancyId, paymentId: anchor.id, batchId, kind: "receipt", number: "" })
+    .values({
+      ownerId,
+      tenancyId: b.tenancyId,
+      paymentId: anchor.id,
+      batchId,
+      kind: "receipt",
+      number: "",
+    })
     .onConflictDoNothing()
     .returning();
   if (!inserted.length) {
-    const [again] = await db.select().from(documents).where(eq(documents.batchId, batchId));
+    const [again] = await db
+      .select()
+      .from(documents)
+      .where(eq(documents.batchId, batchId));
     return again ? { doc: again, created: false } : null;
   }
   const number = receiptNumber(inserted[0].id, b.paidOn);
-  const [doc] = await db.update(documents).set({ number }).where(eq(documents.id, inserted[0].id)).returning();
+  const [doc] = await db
+    .update(documents)
+    .set({ number })
+    .where(eq(documents.id, inserted[0].id))
+    .returning();
   return { doc, created: true };
 }
 
@@ -101,11 +152,22 @@ export async function ensureAgreement(ownerId: string, tenancyId: number) {
   const [existing] = await db
     .select()
     .from(documents)
-    .where(and(eq(documents.tenancyId, tenancyId), eq(documents.kind, "agreement"), eq(documents.ownerId, ownerId)));
+    .where(
+      and(
+        eq(documents.tenancyId, tenancyId),
+        eq(documents.kind, "agreement"),
+        eq(documents.ownerId, ownerId),
+      ),
+    );
   if (existing) return existing;
   const [doc] = await db
     .insert(documents)
-    .values({ ownerId, tenancyId, kind: "agreement", number: `A-${String(tenancyId).padStart(4, "0")}` })
+    .values({
+      ownerId,
+      tenancyId,
+      kind: "agreement",
+      number: `A-${String(tenancyId).padStart(4, "0")}`,
+    })
     .returning();
   return doc;
 }
@@ -125,7 +187,11 @@ async function tenancyContext(ownerId: string, tenancyId: number) {
 export async function listReceipts(ownerId: string, tenancyIds?: number[]) {
   if (tenancyIds && !tenancyIds.length) return [];
   const where = tenancyIds
-    ? and(eq(documents.ownerId, ownerId), eq(documents.kind, "receipt"), inArray(documents.tenancyId, tenancyIds))
+    ? and(
+        eq(documents.ownerId, ownerId),
+        eq(documents.kind, "receipt"),
+        inArray(documents.tenancyId, tenancyIds),
+      )
     : and(eq(documents.ownerId, ownerId), eq(documents.kind, "receipt"));
   const rows = await db
     .select({ d: documents, p: payments, c: charges, t: tenants, u: units })
@@ -138,7 +204,9 @@ export async function listReceipts(ownerId: string, tenancyIds?: number[]) {
     .where(where)
     .orderBy(desc(payments.paidOn), desc(documents.id))
     .limit(200);
-  const batches = await batchInfo(rows.map((r) => r.d.batchId).filter((x): x is number => x != null));
+  const batches = await batchInfo(
+    rows.map((r) => r.d.batchId).filter((x): x is number => x != null),
+  );
   return rows.map(({ d, p, c, t, u }) => {
     const b = d.batchId != null ? batches.get(d.batchId) : undefined;
     return {
@@ -169,12 +237,20 @@ const isoDay = (d: Date) => d.toISOString().slice(0, 10);
  * Everything the browser needs to draw a receipt, or null when none was issued for this payment. With `origin` (the app's address), it also carries the verification link printed as a QR
  * code on the receipt, so anyone holding the paper can check it at `/verify/<code>`.
  */
-export async function receiptData(ownerId: string, paymentId: number, origin?: string): Promise<ReceiptModel | null> {
+export async function receiptData(
+  ownerId: string,
+  paymentId: number,
+  origin?: string,
+): Promise<ReceiptModel | null> {
   const ctx = await paymentContext(ownerId, paymentId);
-  if (!ctx || (ctx.p.status !== "confirmed" && ctx.p.status !== "void")) return null;
+  if (!ctx || (ctx.p.status !== "confirmed" && ctx.p.status !== "void"))
+    return null;
   const data =
-    ctx.p.batchId != null ? await batchReceiptData(ownerId, ctx.p.batchId, ctx) : await singleReceiptData(ownerId, ctx);
-  if (data && origin) data.verifyUrl = `${origin}/verify/${await signedCode("receipt", data.documentId)}`;
+    ctx.p.batchId != null
+      ? await batchReceiptData(ownerId, ctx.p.batchId, ctx)
+      : await singleReceiptData(ownerId, ctx);
+  if (data && origin)
+    data.verifyUrl = `${origin}/verify/${await signedCode("receipt", data.documentId)}`;
   return data;
 }
 
@@ -189,7 +265,9 @@ async function singleReceiptData(
     db
       .select()
       .from(payments)
-      .where(and(eq(payments.chargeId, ctx.c.id), eq(payments.status, "confirmed"))),
+      .where(
+        and(eq(payments.chargeId, ctx.c.id), eq(payments.status, "confirmed")),
+      ),
   ]);
   if (!docRow) return null;
   const paidTotal = pays.reduce((s, x) => s + x.amount, 0);
@@ -235,12 +313,17 @@ async function batchReceiptData(
     db
       .select()
       .from(paymentBatches)
-      .where(and(eq(paymentBatches.id, batchId), eq(paymentBatches.ownerId, ownerId))),
+      .where(
+        and(
+          eq(paymentBatches.id, batchId),
+          eq(paymentBatches.ownerId, ownerId),
+        ),
+      ),
     db.select().from(documents).where(eq(documents.batchId, batchId)),
     db.select().from(profiles).where(eq(profiles.id, ownerId)),
   ]);
-  // Kept out of the batch: D1 batch results come back keyed by column name, so a join of two tables that share
-  // column names (id, amount, status…) would overwrite one table's values with the other's.
+  // A separate query (not in the batch above): the nested { p, c } selection keeps the two tables' same-named columns
+  // (id, amount, status…) apart.
   const parts = await db
     .select({ p: payments, c: charges })
     .from(payments)
@@ -252,8 +335,16 @@ async function batchReceiptData(
   const confirmed = await db
     .select({ chargeId: payments.chargeId, amount: payments.amount })
     .from(payments)
-    .where(and(inArray(payments.chargeId, chargeIds), eq(payments.status, "confirmed")));
-  const paidOn = (id: number) => confirmed.filter((x) => x.chargeId === id).reduce((s, x) => s + x.amount, 0);
+    .where(
+      and(
+        inArray(payments.chargeId, chargeIds),
+        eq(payments.status, "confirmed"),
+      ),
+    );
+  const paidOn = (id: number) =>
+    confirmed
+      .filter((x) => x.chargeId === id)
+      .reduce((s, x) => s + x.amount, 0);
   const lines: ReceiptLine[] = parts.map(({ p, c }) => ({
     month: c.month,
     rent: c.amount - c.extra,
@@ -297,16 +388,32 @@ async function batchReceiptData(
 }
 
 /** Everything the browser needs to draw a rental agreement (numbering it on first use). */
-export async function agreementData(ownerId: string, tenancyId: number): Promise<AgreementModel | null> {
+export async function agreementData(
+  ownerId: string,
+  tenancyId: number,
+): Promise<AgreementModel | null> {
   const ctx = await tenancyContext(ownerId, tenancyId);
   if (!ctx) return null;
   const docRow = await ensureAgreement(ownerId, tenancyId);
-  const [owner] = await db.select().from(profiles).where(eq(profiles.id, ownerId));
+  const [owner] = await db
+    .select()
+    .from(profiles)
+    .where(eq(profiles.id, ownerId));
   const { tn, u, pr, t } = ctx;
   const end = tn.endDate ?? defaultLeaseEnd(tn.startDate);
-  const months = Math.max(1, Math.round((Date.parse(end) - Date.parse(tn.startDate)) / (30.44 * 86400000)));
-  const r = effectiveRates({ electricity: owner?.electricityRate ?? 0, water: owner?.waterRate ?? 0 }, pr);
-  const place = pr.address ? pr.address.split(",").slice(-1)[0].replace(/\d+/g, "").trim() || pr.name : pr.name;
+  const months = Math.max(
+    1,
+    Math.round(
+      (Date.parse(end) - Date.parse(tn.startDate)) / (30.44 * 86400000),
+    ),
+  );
+  const r = effectiveRates(
+    { electricity: owner?.electricityRate ?? 0, water: owner?.waterRate ?? 0 },
+    pr,
+  );
+  const place = pr.address
+    ? pr.address.split(",").slice(-1)[0].replace(/\d+/g, "").trim() || pr.name
+    : pr.name;
   return {
     kind: "agreement",
     filename: `Rental-agreement-${u.label.replace(/\W+/g, "-")}.pdf`,

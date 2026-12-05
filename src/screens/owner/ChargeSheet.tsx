@@ -3,9 +3,22 @@ import { api, ApiError, invalidate, useApi } from "../../lib/api";
 import { haptic } from "../../lib/ui/perf";
 import { features } from "../../lib/features";
 import { useAuth } from "../../lib/auth";
-import { batchNote, dateLabel, daysFromToday, monthLabel, rupees, todayISO } from "../../lib/format";
-import { reminderText, telLink, whatsappLink } from "../../lib/links";
-import type { ChargeFeesResponse, ChargeResponse, LedgerRow, Payment } from "../../lib/types";
+import {
+  batchNote,
+  dateLabel,
+  daysFromToday,
+  monthLabel,
+  rupees,
+  todayISO,
+} from "../../lib/format";
+import { telLink, validUpiId, whatsappLink } from "../../lib/links";
+import type { UpiRequestData } from "../../lib/share/upiRequest";
+import type {
+  ChargeFeesResponse,
+  ChargeResponse,
+  LedgerRow,
+  Payment,
+} from "../../lib/types";
 import {
   ErrorState,
   Field,
@@ -20,14 +33,24 @@ import {
 } from "../../components/kit";
 import { I, Icon, type IconName } from "../../components/icons";
 import { METHOD } from "../tenant/History";
-import { shareReceipt, usePaymentDecisions } from "./confirm";
+import { shareReceipt, usePaymentDecisions } from "./Confirm";
 import { useWhatsAppReceipt } from "../../lib/share/useWhatsAppReceipt";
 import { MultiPaySheet } from "../shared/MultiPaySheet";
 import { ProofChip } from "../../components/ProofChip";
+import { FollowUpSection } from "./FollowUps";
+import {
+  markReminded as logReminded,
+  smartReminder,
+} from "../../lib/followups";
 import "../../styles/ops.css";
 import "../../styles/owner.css";
 import { useLocale, useT } from "../../lib/i18n";
-import { draftReminder, type AssistantLang, type AssistantSource, type ReminderTone } from "../../lib/assistant";
+import {
+  draftReminder,
+  type AssistantLang,
+  type AssistantSource,
+  type ReminderTone,
+} from "../../lib/assistant";
 
 /** Everything that shows rent numbers. Call after any payment change. */
 export function refreshRent() {
@@ -35,6 +58,7 @@ export function refreshRent() {
     "/api/charges",
     "/api/ledger",
     "/api/dashboard",
+    "/api/collections",
     "/api/tenants",
     "/api/receipts",
     "/api/reports",
@@ -44,24 +68,22 @@ export function refreshRent() {
   );
 }
 
-/** Logs a WhatsApp reminder so the reminder queue and automations know the tenant was told. */
-function markReminded(chargeId: number) {
-  if (!features.automations) return;
-  void api(`/api/charges/${chargeId}/reminded`, { method: "POST" })
-    .then(() => invalidate("/api/reminders"))
-    .catch(() => {
-      /* the reminder itself went out on WhatsApp; only the log entry failed */
-    });
-}
-
-export function chargeSub(c: Pick<LedgerRow, "status" | "dueDate" | "paid" | "balance" | "pending" | "overdue">) {
+export function chargeSub(
+  c: Pick<
+    LedgerRow,
+    "status" | "dueDate" | "paid" | "balance" | "pending" | "overdue"
+  >,
+) {
   const d = daysFromToday(c.dueDate);
   if (c.status === "paid") return "Paid in full";
   if (c.status === "awaiting") return `${rupees(c.pending)} to confirm`;
-  if (c.overdue) return `${-d} ${-d === 1 ? "day" : "days"} late${c.paid ? ` · ${rupees(c.paid)} paid` : ""}`;
+  if (c.overdue)
+    return `${-d} ${-d === 1 ? "day" : "days"} late${c.paid ? ` · ${rupees(c.paid)} paid` : ""}`;
   if (c.paid > 0) return `${rupees(c.paid)} paid · ${rupees(c.balance)} left`;
   if (d === 0) return "Due today";
-  return d > 0 ? `Due ${dateLabel(c.dueDate)} · in ${d}d` : `Due ${dateLabel(c.dueDate)}`;
+  return d > 0
+    ? `Due ${dateLabel(c.dueDate)} · in ${d}d`
+    : `Due ${dateLabel(c.dueDate)}`;
 }
 
 type Method = "cash" | "bank" | "upi";
@@ -75,10 +97,13 @@ export function ChargeSheet({
   onClose,
   record = false,
   amount,
+  dock = false,
 }: {
   chargeId: number | null;
   onClose: () => void;
   record?: boolean;
+  /** Beside the list on wide screens (Rent). */
+  dock?: boolean;
   /** Pre-fills the amount when recording (a quick search command like "paid 12000 ravi"). */
   amount?: number;
 }) {
@@ -88,20 +113,28 @@ export function ChargeSheet({
   useEffect(() => {
     if (chargeId) setShown(chargeId);
   }, [chargeId]);
-  const { data, error, loading, reload } = useApi<ChargeResponse>(shown ? `/api/charges/${shown}` : null);
+  const { data, error, loading, reload } = useApi<ChargeResponse>(
+    shown ? `/api/charges/${shown}` : null,
+  );
   const c = data?.charge;
   return (
     <Sheet
       open={!!chargeId}
       onClose={onClose}
-      title={c ? t("{value} rent", { value: monthLabel(c.month, true) }) : t("Rent")}
+      dock={dock}
+      title={
+        c ? t("{value} rent", { value: monthLabel(c.month, true) }) : t("Rent")
+      }
     >
       {loading ? (
         <Section>
           <Skeleton rows={3} avatar={false} />
         </Section>
       ) : error || !c ? (
-        <ErrorState error={error ?? { message: "Couldn't load this charge." }} retry={reload} />
+        <ErrorState
+          error={error ?? { message: "Couldn't load this charge." }}
+          retry={reload}
+        />
       ) : (
         <ChargeBody
           key={c.id}
@@ -128,7 +161,9 @@ function ChargeBody({
   const toast = useToast();
   const decide = usePaymentDecisions();
   const [recording, setRecording] = useState(startRecording);
-  const [amount, setAmount] = useState(String(startAmount && startAmount > 0 ? startAmount : c.balance));
+  const [amount, setAmount] = useState(
+    String(startAmount && startAmount > 0 ? startAmount : c.balance),
+  );
   const [method, setMethod] = useState<Method>("cash");
   const [paidOn, setPaidOn] = useState(todayISO());
   const [utr, setUtr] = useState("");
@@ -146,7 +181,12 @@ function ChargeBody({
   const owner = me?.profile?.fullName || "Owner";
   const pct = c.amount ? Math.min(1, c.paid / c.amount) : 0;
 
-  async function run(tag: string, fn: () => Promise<unknown>, done: string, after?: (result: unknown) => void) {
+  async function run(
+    tag: string,
+    fn: () => Promise<unknown>,
+    done: string,
+    after?: (result: unknown) => void,
+  ) {
     setBusy(tag);
     setErr("");
     try {
@@ -156,7 +196,11 @@ function ChargeBody({
       else toast(done);
       return true;
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "That didn't work. Please try again.");
+      setErr(
+        e instanceof ApiError
+          ? e.message
+          : "That didn't work. Please try again.",
+      );
       return false;
     } finally {
       setBusy("");
@@ -166,26 +210,45 @@ function ChargeBody({
   async function record() {
     const n = Math.round(Number(amount.replace(/[,\s]/g, "")));
     if (!n || n < 1) return setErr("Enter the amount received.");
-    if (n > c.balance) return setErr(`That's more than the ${rupees(c.balance)} still due.`);
+    if (n > c.balance)
+      return setErr(`That's more than the ${rupees(c.balance)} still due.`);
+    if (!paidOn) return setErr("Pick the date it was received.");
+    if (paidOn > todayISO())
+      return setErr("The payment date can't be in the future.");
     const ok = await run(
       "record",
       () =>
         api(`/api/charges/${c.id}/payments`, {
-          body: { amount: n, method, paidOn, utr: utr.trim(), note: note.trim() },
+          body: {
+            amount: n,
+            method,
+            paidOn,
+            utr: utr.trim(),
+            note: note.trim(),
+          },
         }),
-      n < c.balance ? `${rupees(n)} recorded · ${rupees(c.balance - n)} left` : "Marked as paid",
+      n < c.balance
+        ? `${rupees(n)} recorded · ${rupees(c.balance - n)} left`
+        : "Marked as paid",
       (result) => {
         haptic("money");
         const id = (result as { paymentId?: number })?.paymentId;
         toast(
-          n < c.balance ? `${rupees(n)} recorded · ${rupees(c.balance - n)} left` : "Marked as paid",
+          n < c.balance
+            ? `${rupees(n)} recorded · ${rupees(c.balance - n)} left`
+            : "Marked as paid",
           "checkCircle",
           features.receipts && id
             ? {
                 label: "Share receipt",
                 run: () =>
                   void shareReceipt(id).catch((e) =>
-                    toast(e instanceof ApiError ? e.message : "Couldn't prepare the receipt.", "alert"),
+                    toast(
+                      e instanceof ApiError
+                        ? e.message
+                        : "Couldn't prepare the receipt.",
+                      "alert",
+                    ),
                   ),
               }
             : undefined,
@@ -202,17 +265,28 @@ function ChargeBody({
         <div className="t-sub c2">
           {c.unitLabel} · {c.propertyName}
         </div>
-        <div className="amount-lg mt12">{rupees(c.balance > 0 ? c.balance : c.amount)}</div>
-        <div className="hstack" style={{ justifyContent: "center", marginTop: 6 }}>
+        <div className="amount-lg mt12">
+          {rupees(c.balance > 0 ? c.balance : c.amount)}
+        </div>
+        <div
+          className="hstack"
+          style={{ justifyContent: "center", marginTop: 6 }}
+        >
           <StatusPill status={c.status} />
           <span className="t-sub c2">
             {c.balance > 0
-              ? t("of {amount} · due {date}", { amount: rupees(c.amount), date: dateLabel(c.dueDate) })
+              ? t("of {amount} · due {date}", {
+                  amount: rupees(c.amount),
+                  date: dateLabel(c.dueDate),
+                })
               : t("Due {date}", { date: dateLabel(c.dueDate, true) })}
           </span>
         </div>
         {c.paid > 0 && c.balance > 0 && (
-          <div className="meter mt16" style={{ maxWidth: 260, margin: "16px auto 0" }}>
+          <div
+            className="meter mt16"
+            style={{ maxWidth: 260, margin: "16px auto 0" }}
+          >
             <span style={{ "--p": pct } as React.CSSProperties} />
           </div>
         )}
@@ -225,7 +299,8 @@ function ChargeBody({
               <div>
                 <div className="amount-sm">{rupees(p.amount)}</div>
                 <div className="t-sub c2">
-                  {METHOD[p.method]?.label ?? p.method} · {dateLabel(p.paidOn, true)}
+                  {METHOD[p.method]?.label ?? p.method} ·{" "}
+                  {dateLabel(p.paidOn, true)}
                 </div>
               </div>
               <span className="row-gap-8">
@@ -243,10 +318,18 @@ function ChargeBody({
               )}
             </div>
             <div className="btn-row mt12">
-              <button className="btn gray md" disabled={!!decide.busy} onClick={() => decide.reject(p)}>
+              <button
+                className="btn gray md"
+                disabled={!!decide.busy}
+                onClick={() => decide.reject(p)}
+              >
                 {decide.busy === `rej${p.id}` ? <Spinner /> : t("Not received")}
               </button>
-              <button className="btn green md" disabled={!!decide.busy} onClick={() => decide.confirm(p, c.tenantName)}>
+              <button
+                className="btn green md"
+                disabled={!!decide.busy}
+                onClick={() => decide.confirm(p, c.tenantName)}
+              >
                 {decide.busy === `ok${p.id}` ? (
                   <Spinner />
                 ) : (
@@ -258,10 +341,13 @@ function ChargeBody({
             </div>
             {p.batch && p.batch.months > 1 && (
               <div className="t-foot c2 mt8">
-                {t("{value}. Confirming or rejecting acts on all {n} months together, and one receipt covers them.", {
-                  value: batchNote(p.batch),
-                  n: p.batch.months,
-                })}
+                {t(
+                  "{value}. Confirming or rejecting acts on all {n} months together, and one receipt covers them.",
+                  {
+                    value: batchNote(p.batch),
+                    n: p.batch.months,
+                  },
+                )}
               </div>
             )}
             {!p.batch && p.amount < c.balance && (
@@ -283,7 +369,13 @@ function ChargeBody({
               className="btn"
               onClick={() => {
                 setRecording(true);
-                setAmount(String(c.balance - c.pending > 0 ? c.balance - c.pending : c.balance));
+                setAmount(
+                  String(
+                    c.balance - c.pending > 0
+                      ? c.balance - c.pending
+                      : c.balance,
+                  ),
+                );
               }}
             >
               <I.plus /> {t("Record payment")}
@@ -291,14 +383,15 @@ function ChargeBody({
             <button className="btn tinted md" onClick={() => setMulti(true)}>
               <I.calendar /> {t("Several months or ahead")}
             </button>
+            {isOwner && <UpiRequestButton c={c} />}
             {c.tenantPhone && (
               <div className="btn-row">
                 <a
                   className="btn whatsapp md"
-                  href={whatsappLink(c.tenantPhone, reminderText(c, owner))}
+                  href={whatsappLink(c.tenantPhone, smartReminder(c, owner))}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => markReminded(c.id)}
+                  onClick={() => logReminded([c.id])}
                 >
                   <I.chat /> {c.overdue ? t("Send reminder") : t("WhatsApp")}
                 </a>
@@ -308,7 +401,10 @@ function ChargeBody({
               </div>
             )}
             {c.tenantPhone && isOwner && !drafting && (
-              <button className="btn plain md" onClick={() => setDrafting(true)}>
+              <button
+                className="btn plain md"
+                onClick={() => setDrafting(true)}
+              >
                 <I.sparkle /> {t("Draft reminder")}
               </button>
             )}
@@ -318,8 +414,20 @@ function ChargeBody({
 
       {c.balance > 0 && !recording && drafting && isOwner && (
         <Section title="Draft reminder">
-          <ReminderDraft c={c} owner={owner} onClose={() => setDrafting(false)} />
+          <ReminderDraft
+            c={c}
+            owner={owner}
+            onClose={() => setDrafting(false)}
+          />
         </Section>
+      )}
+
+      {isOwner && c.balance > 0 && !recording && (
+        <FollowUpSection
+          chargeId={c.id}
+          tenantName={c.tenantName}
+          balance={c.balance}
+        />
       )}
 
       {recording && (
@@ -328,9 +436,20 @@ function ChargeBody({
           footer="Use this for cash, bank transfers, or UPI you've already seen in your bank app. A smaller amount is saved as a partial payment."
         >
           <div className="list">
-            <Field label="Amount" value={amount} onChange={setAmount} inputMode="numeric" prefix="₹" big autoFocus />
+            <Field
+              label="Amount"
+              value={amount}
+              onChange={setAmount}
+              inputMode="numeric"
+              prefix="₹"
+              big
+              autoFocus
+            />
           </div>
-          <div className="chips mt8" style={{ margin: "8px 0 0", padding: "2px 0 4px" }}>
+          <div
+            className="chips mt8"
+            style={{ margin: "8px 0 0", padding: "2px 0 4px" }}
+          >
             <button
               type="button"
               className="chip"
@@ -346,7 +465,9 @@ function ChargeBody({
                 aria-pressed={amount === String(Math.round(c.balance / 2))}
                 onClick={() => setAmount(String(Math.round(c.balance / 2)))}
               >
-                {t("Half {amount}", { amount: rupees(Math.round(c.balance / 2)) })}
+                {t("Half {amount}", {
+                  amount: rupees(Math.round(c.balance / 2)),
+                })}
               </button>
             )}
           </div>
@@ -363,7 +484,12 @@ function ChargeBody({
             />
           </div>
           <div className="list mt12">
-            <Field label="Received on" type="date" value={paidOn} onChange={setPaidOn} />
+            <Field
+              label="Received on"
+              type="date"
+              value={paidOn}
+              onChange={setPaidOn}
+            />
             {method !== "cash" && (
               <Field
                 label={method === "upi" ? t("UTR") : t("Reference")}
@@ -373,7 +499,13 @@ function ChargeBody({
                 maxLength={40}
               />
             )}
-            <Field label="Note" value={note} onChange={setNote} placeholder="Optional" maxLength={200} />
+            <Field
+              label="Note"
+              value={note}
+              onChange={setNote}
+              placeholder="Optional"
+              maxLength={200}
+            />
           </div>
           <FormError text={err} />
           <div className="btn-row mt12">
@@ -387,7 +519,11 @@ function ChargeBody({
             >
               {t("Cancel")}
             </button>
-            <button className="btn" onClick={record} disabled={busy === "record"}>
+            <button
+              className="btn"
+              onClick={record}
+              disabled={busy === "record"}
+            >
               {busy === "record" ? <Spinner /> : t("Save")}
             </button>
           </div>
@@ -424,17 +560,22 @@ function ChargeBody({
                     return setConfirmDelete(p.id);
                   }
                   if (p.status === "confirmed") return setConfirmDelete(null);
-                  run(`del${p.id}`, () => api(`/api/payments/${p.id}`, { method: "DELETE" }), "Payment removed").then(
-                    () => setConfirmDelete(null),
-                  );
+                  run(
+                    `del${p.id}`,
+                    () => api(`/api/payments/${p.id}`, { method: "DELETE" }),
+                    "Payment removed",
+                  ).then(() => setConfirmDelete(null));
                 }}
               />
             ))}
           </div>
         ) : (
-          <div className="card tight t-sub c2 center-text">{t("No payments recorded yet.")}</div>
+          <div className="card tight t-sub c2 center-text">
+            {t("No payments recorded yet.")}
+          </div>
         )}
-        {confirmDelete && others.find((p) => p.id === confirmDelete)?.status === "confirmed" ? (
+        {confirmDelete &&
+        others.find((p) => p.id === confirmDelete)?.status === "confirmed" ? (
           <div className="void-form mt12">
             <div className="list">
               <Field
@@ -452,7 +593,11 @@ function ChargeBody({
               )}
             </div>
             <div className="btn-row mt8">
-              <button className="btn gray md" onClick={() => setConfirmDelete(null)} disabled={!!busy}>
+              <button
+                className="btn gray md"
+                onClick={() => setConfirmDelete(null)}
+                disabled={!!busy}
+              >
                 {t("Cancel")}
               </button>
               <button
@@ -461,20 +606,29 @@ function ChargeBody({
                 onClick={() =>
                   run(
                     `void${confirmDelete}`,
-                    () => api(`/api/payments/${confirmDelete}/void`, { body: { reason: voidReason.trim() } }),
+                    () =>
+                      api(`/api/payments/${confirmDelete}/void`, {
+                        body: { reason: voidReason.trim() },
+                      }),
                     "Payment voided",
                   ).then((ok) => {
                     if (ok) setConfirmDelete(null);
                   })
                 }
               >
-                {busy === `void${confirmDelete}` ? <Spinner /> : t("Void payment")}
+                {busy === `void${confirmDelete}` ? (
+                  <Spinner />
+                ) : (
+                  t("Void payment")
+                )}
               </button>
             </div>
           </div>
         ) : confirmDelete ? (
           <div className="confirm-text">
-            {t("Tap the bin again to remove this payment. The balance updates right away.")}
+            {t(
+              "Tap the bin again to remove this payment. The balance updates right away.",
+            )}
           </div>
         ) : null}
       </Section>
@@ -494,7 +648,11 @@ function PayLine({
   busy: boolean;
 }) {
   const t = useT();
-  const m = METHOD[p.method] ?? { label: p.method, icon: "wallet" as IconName, bg: "var(--label-2)" };
+  const m = METHOD[p.method] ?? {
+    label: p.method,
+    icon: "wallet" as IconName,
+    bg: "var(--label-2)",
+  };
   const voided = p.status === "void";
   const struck = voided || p.status === "rejected";
   return (
@@ -508,9 +666,15 @@ function PayLine({
         </span>
         <span className="sub" style={{ display: "block" }}>
           {voided
-            ? t("Voided{value}", { value: p.voidReason ? ` · ${p.voidReason}` : "" })
-            : [batchNote(p.batch), p.utr && `Ref ${p.utr}`, p.note].filter(Boolean).join(" · ") ||
-              (p.status === "rejected" ? t("Marked not received") : t("No reference"))}
+            ? t("Voided{value}", {
+                value: p.voidReason ? ` · ${p.voidReason}` : "",
+              })
+            : [batchNote(p.batch), p.utr && `Ref ${p.utr}`, p.note]
+                .filter(Boolean)
+                .join(" · ") ||
+              (p.status === "rejected"
+                ? t("Marked not received")
+                : t("No reference"))}
         </span>
       </span>
       <span className="end">
@@ -521,21 +685,106 @@ function PayLine({
           {rupees(p.amount)}
         </span>
         <ProofChip url={p.proofUrl} compact />
-        {features.receipts && (p.status === "confirmed" || voided) && <WhatsAppReceiptButton paymentId={p.id} />}
-        {features.receipts && (p.status === "confirmed" || voided) && <ReceiptButton paymentId={p.id} />}
+        {features.receipts && (p.status === "confirmed" || voided) && (
+          <WhatsAppReceiptButton paymentId={p.id} />
+        )}
+        {features.receipts && (p.status === "confirmed" || voided) && (
+          <ReceiptButton paymentId={p.id} />
+        )}
         {!voided && (
           <button
             className="circle-btn plain tap44"
-            aria-label={p.status === "confirmed" ? t("Void payment") : t("Remove payment")}
+            aria-label={
+              p.status === "confirmed" ? t("Void payment") : t("Remove payment")
+            }
             onClick={onDelete}
             disabled={busy}
             style={{ color: confirming ? "var(--red-text)" : "var(--label-2)" }}
           >
-            {busy ? <Spinner size={16} /> : <I.trash style={{ width: 18, height: 18 }} />}
+            {busy ? (
+              <Spinner size={16} />
+            ) : (
+              <I.trash style={{ width: 18, height: 18 }} />
+            )}
           </button>
         )}
       </span>
     </div>
+  );
+}
+
+/**
+ * "Request ₹X by UPI": the charge's open amount as a UPI payment card (QR) and message for the tenant
+ * (src/lib/share/upiRequest.ts). Shown to owners who have a valid UPI ID in Settings.
+ */
+function UpiRequestButton({ c }: { c: LedgerRow }) {
+  const t = useT();
+  const toast = useToast();
+  const { me } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const upiId = me?.profile?.upiId?.trim() ?? "";
+  const amount = c.balance - c.pending > 0 ? c.balance - c.pending : 0;
+  const data: UpiRequestData | null =
+    amount > 0 && validUpiId(upiId)
+      ? {
+          chargeId: c.id,
+          tenantName: c.tenantName,
+          tenantPhone: c.tenantPhone ?? "",
+          month: c.month,
+          unitLabel: c.unitLabel,
+          amount,
+          payee: { name: me?.profile?.fullName || "Owner", upiId },
+        }
+      : null;
+  const dataKey = data ? JSON.stringify(data) : "";
+
+  // Draw the card as soon as the sheet opens, so the share sheet opens inside the tap window.
+  useEffect(() => {
+    if (!data) return;
+    void import("../../lib/share/upiRequest").then((m) =>
+      m.warmUpiRequest(data),
+    );
+  }, [dataKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!data) return null;
+
+  async function send(d: UpiRequestData) {
+    const m = await import("../../lib/share/upiRequest");
+    const res = await m.shareUpiRequest(d);
+    const text = m.upiRequestToast(res);
+    if (res.kind === "retry")
+      toast(text ?? "QR card ready", "qr", {
+        label: "Send",
+        run: () =>
+          void m
+            .shareUpiRequest(d)
+            .then((r) => {
+              const again = m.upiRequestToast(r);
+              if (again && r.kind !== "retry") toast(again, "qr");
+            })
+            .catch(() => toast("Couldn't share the UPI request.", "alert")),
+      });
+    else if (text) toast(text, "qr");
+  }
+
+  return (
+    <button
+      className="btn tinted md"
+      disabled={busy}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          await send(data);
+        } catch {
+          toast("Couldn't share the UPI request.", "alert");
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      {busy ? <Spinner size={16} /> : <I.qr />}{" "}
+      {t("Request {amount} by UPI", { amount: rupees(amount) })}
+    </button>
   );
 }
 
@@ -552,7 +801,11 @@ function WhatsAppReceiptButton({ paymentId }: { paymentId: number }) {
       style={{ color: "#13844b" }}
       onClick={() => void send(paymentId)}
     >
-      {busy === paymentId ? <Spinner size={16} /> : <I.chat style={{ width: 18, height: 18 }} />}
+      {busy === paymentId ? (
+        <Spinner size={16} />
+      ) : (
+        <I.chat style={{ width: 18, height: 18 }} />
+      )}
     </button>
   );
 }
@@ -574,13 +827,20 @@ function ReceiptButton({ paymentId }: { paymentId: number }) {
           const res = await shareReceipt(paymentId);
           if (res === "downloaded") toast("Receipt downloaded", "receipt");
         } catch (e) {
-          toast(e instanceof ApiError ? e.message : "Couldn't prepare the receipt.", "alert");
+          toast(
+            e instanceof ApiError ? e.message : "Couldn't prepare the receipt.",
+            "alert",
+          );
         } finally {
           setBusy(false);
         }
       }}
     >
-      {busy ? <Spinner size={16} /> : <I.receipt style={{ width: 18, height: 18 }} />}
+      {busy ? (
+        <Spinner size={16} />
+      ) : (
+        <I.receipt style={{ width: 18, height: 18 }} />
+      )}
     </button>
   );
 }
@@ -596,7 +856,9 @@ function Breakdown({ c }: { c: LedgerRow }) {
   const fees = c.fees ?? 0;
   const extra = c.extra ?? 0;
   const prorated = c.rentPart != null && !!c.proratedDays;
-  const { data } = useApi<ChargeFeesResponse>(fees > 0 || c.overdue ? `/api/charges/${c.id}/fees` : null);
+  const { data } = useApi<ChargeFeesResponse>(
+    fees > 0 || c.overdue ? `/api/charges/${c.id}/fees` : null,
+  );
   const toast = useToast();
   const [waiving, setWaiving] = useState<number | null>(null);
   const [reason, setReason] = useState("");
@@ -616,7 +878,10 @@ function Breakdown({ c }: { c: LedgerRow }) {
       setWaiving(null);
       setReason("");
     } catch (e) {
-      toast(e instanceof ApiError ? e.message : "Couldn't waive the fee.", "alert");
+      toast(
+        e instanceof ApiError ? e.message : "Couldn't waive the fee.",
+        "alert",
+      );
     } finally {
       setBusy(false);
     }
@@ -632,7 +897,8 @@ function Breakdown({ c }: { c: LedgerRow }) {
             </span>
             {prorated && (
               <span className="sub" style={{ display: "block" }}>
-                {t("Pro-rated ·")} {c.proratedDays} {c.proratedDays === 1 ? t("day") : t("days")}
+                {t("Pro-rated ·")} {c.proratedDays}{" "}
+                {c.proratedDays === 1 ? t("day") : t("days")}
               </span>
             )}
           </span>
@@ -655,14 +921,21 @@ function Breakdown({ c }: { c: LedgerRow }) {
             <span className="grow">
               <span
                 className="title"
-                style={{ display: "block", textDecoration: f.waivedAt ? "line-through" : undefined }}
+                style={{
+                  display: "block",
+                  textDecoration: f.waivedAt ? "line-through" : undefined,
+                }}
               >
                 {t("Late fee{value}", { value: f.note ? ` · ${f.note}` : "" })}
               </span>
               <span className="sub" style={{ display: "block" }}>
                 {f.waivedAt
-                  ? t("Waived{value}", { value: f.waiveReason ? ` · ${f.waiveReason}` : "" })
-                  : t("Added {date}", { date: dateLabel(f.createdAt.slice(0, 10), true) })}
+                  ? t("Waived{value}", {
+                      value: f.waiveReason ? ` · ${f.waiveReason}` : "",
+                    })
+                  : t("Added {date}", {
+                      date: dateLabel(f.createdAt.slice(0, 10), true),
+                    })}
               </span>
             </span>
             <span className="end">
@@ -695,10 +968,18 @@ function Breakdown({ c }: { c: LedgerRow }) {
             />
           </div>
           <div className="btn-row mt8">
-            <button className="btn gray md" onClick={() => setWaiving(null)} disabled={busy}>
+            <button
+              className="btn gray md"
+              onClick={() => setWaiving(null)}
+              disabled={busy}
+            >
               {t("Cancel")}
             </button>
-            <button className="btn md" disabled={busy || !reason.trim()} onClick={() => waive(waiving)}>
+            <button
+              className="btn md"
+              disabled={busy || !reason.trim()}
+              onClick={() => waive(waiving)}
+            >
               {busy ? <Spinner /> : t("Waive fee")}
             </button>
           </div>
@@ -709,15 +990,27 @@ function Breakdown({ c }: { c: LedgerRow }) {
 }
 
 /**
- * The assistant's WhatsApp reminder (Workers AI, worker/server/domain/assistant.ts): friendly or firm, in English or
+ * The assistant's WhatsApp reminder (AI Gateway, worker/server/domain/assistant.ts): friendly or firm, in English or
  * Hindi. The text is editable before it goes out; AI text is labelled as a draft, and the template version is one tap
  * away. Opening WhatsApp logs the reminder like the quick button does.
  */
-function ReminderDraft({ c, owner, onClose }: { c: LedgerRow; owner: string; onClose: () => void }) {
+function ReminderDraft({
+  c,
+  owner,
+  onClose,
+}: {
+  c: LedgerRow;
+  owner: string;
+  onClose: () => void;
+}) {
   const t = useT();
   const locale = useLocale();
-  const [tone, setTone] = useState<ReminderTone>(c.overdue ? "firm" : "friendly");
-  const [lang, setLang] = useState<AssistantLang>(locale === "hi" ? "hi" : "en");
+  const [tone, setTone] = useState<ReminderTone>(
+    c.overdue ? "firm" : "friendly",
+  );
+  const [lang, setLang] = useState<AssistantLang>(
+    locale === "hi" ? "hi" : "en",
+  );
   const [text, setText] = useState("");
   const [template, setTemplate] = useState("");
   const [source, setSource] = useState<AssistantSource>("template");
@@ -741,9 +1034,11 @@ function ReminderDraft({ c, owner, onClose }: { c: LedgerRow; owner: string; onC
       .catch((e) => {
         if (!live) return;
         // Offline or refused: the plain reminder still works, so offer it to edit.
-        setText((cur) => cur || reminderText(c, owner));
+        setText((cur) => cur || smartReminder(c, owner));
         setSource("template");
-        setErr(e instanceof ApiError ? e.message : "Couldn't draft the reminder.");
+        setErr(
+          e instanceof ApiError ? e.message : "Couldn't draft the reminder.",
+        );
       })
       .finally(() => live && setBusy(false));
     return () => {
@@ -785,20 +1080,37 @@ function ReminderDraft({ c, owner, onClose }: { c: LedgerRow; owner: string; onC
             <I.sparkle /> {t("Draft by AI — check before sending")}
           </span>
         ) : (
-          <span className="assist-tag">{t("Written by pOS from this charge")}</span>
+          <span className="assist-tag">
+            {t("Written by pOS from this charge")}
+          </span>
         )}
       </div>
       <div className="list mt8">
-        <Field label="Message" type="textarea" value={text} onChange={setText} maxLength={1000} stack />
+        <Field
+          label="Message"
+          type="textarea"
+          value={text}
+          onChange={setText}
+          maxLength={1000}
+          stack
+        />
       </div>
       <FormError text={err} />
       <div className="btn-row mt12">
         {source === "ai" && template && text !== template ? (
-          <button className="btn gray md" disabled={busy} onClick={() => setText(template)}>
+          <button
+            className="btn gray md"
+            disabled={busy}
+            onClick={() => setText(template)}
+          >
             {t("Use template")}
           </button>
         ) : (
-          <button className="btn gray md" disabled={busy} onClick={() => setRound((n) => n + 1)}>
+          <button
+            className="btn gray md"
+            disabled={busy}
+            onClick={() => setRound((n) => n + 1)}
+          >
             <I.refresh /> {t("Try again")}
           </button>
         )}
@@ -810,7 +1122,7 @@ function ReminderDraft({ c, owner, onClose }: { c: LedgerRow; owner: string; onC
           rel="noopener noreferrer"
           onClick={(e) => {
             if (busy || !text.trim()) return e.preventDefault();
-            markReminded(c.id);
+            logReminded([c.id]);
             onClose();
           }}
         >

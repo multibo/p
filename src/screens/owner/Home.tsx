@@ -12,11 +12,18 @@ import {
   monthLabel,
   monthName,
   rupees,
+  todayISO,
 } from "../../lib/format";
-import { reminderText, whatsappLink } from "../../lib/links";
+import { whatsappLink } from "../../lib/links";
 import { haptic } from "../../lib/ui/perf";
 import { useT } from "../../lib/i18n";
-import type { Dashboard, LedgerResponse, LedgerRow, RemindersResponse, TenantListItem } from "../../lib/types";
+import type {
+  Dashboard,
+  LedgerResponse,
+  LedgerRow,
+  RemindersResponse,
+  TenantListItem,
+} from "../../lib/types";
 import { features } from "../../lib/features";
 import {
   Avatar,
@@ -36,13 +43,18 @@ import { I, Icon, type IconName } from "../../components/icons";
 import { InstallCard } from "../../components/InstallCard";
 import { UpdateReadyCard, WhatsNewCard } from "../../components/UpdateCards";
 import { ChargeSheet, chargeSub } from "./ChargeSheet";
-import { AwaitingCard, pendingOf } from "./confirm";
+import { AwaitingCard, pendingOf } from "./Confirm";
 import { AiScanCard } from "../../components/AiScanCard";
 import { SmartInsights } from "../../components/SmartInsights";
 import { Bell } from "../../components/Bell";
 import { OutboxButton } from "../../components/OutboxButton";
 import { openQuickSearch } from "../../components/QuickSearch";
+import { markReminded, smartReminder } from "../../lib/followups";
+import { FollowBadge } from "./FollowUps";
+import { Band, WeekStrip } from "./HomeBands";
+import { buildInsights } from "../../lib/smart/insights";
 import "../../styles/owner.css";
+import "../../styles/collect.css";
 
 /**
  * Owner Home is a command center, not a status board: the first thing on screen answers "what needs me right now?"
@@ -53,9 +65,15 @@ export default function OwnerHome() {
   const { me } = useAuth();
   const { data, error, loading, reload } = useApi<Dashboard>("/api/dashboard");
   // The ledger carries payment ids (for one-tap confirm) and per-unit status (for the property bars).
-  const ledger = useApi<LedgerResponse>(data?.hasProperties ? "/api/ledger" : null);
-  const reminders = useApi<RemindersResponse>(features.automations && data?.hasProperties ? "/api/reminders" : null);
-  const [charge, setCharge] = useState<{ id: number; record?: boolean } | null>(null);
+  const ledger = useApi<LedgerResponse>(
+    data?.hasProperties ? "/api/ledger" : null,
+  );
+  const reminders = useApi<RemindersResponse>(
+    features.automations && data?.hasProperties ? "/api/reminders" : null,
+  );
+  const [charge, setCharge] = useState<{ id: number; record?: boolean } | null>(
+    null,
+  );
   const [collecting, setCollecting] = useState(false);
   const nav = useNavigate();
   const name = firstName(me?.profile?.fullName ?? "");
@@ -64,23 +82,56 @@ export default function OwnerHome() {
   const settings = (
     <>
       <OutboxButton />
-      <NavButton icon="search" label="Search" tour="search" onClick={() => openQuickSearch()} />
+      <NavButton
+        icon="search"
+        label="Search"
+        tour="search"
+        onClick={() => openQuickSearch()}
+      />
       <Bell />
-      <NavButton icon="gear" label="Settings" tour="settings" onClick={() => nav("/settings")} />
+      <NavButton
+        icon="gear"
+        label="Settings"
+        tour="settings"
+        onClick={() => nav("/settings")}
+      />
     </>
   );
 
   const rows = useMemo(() => ledger.data?.rows ?? [], [ledger.data]);
   const awaitingRows = useMemo(
-    () => rows.filter((r) => pendingOf(r).length > 0).sort((a, b) => a.month.localeCompare(b.month)),
+    () =>
+      rows
+        .filter((r) => pendingOf(r).length > 0)
+        .sort((a, b) => a.month.localeCompare(b.month)),
     [rows],
   );
   const collectable = useMemo(
     () =>
       rows
-        .filter((r) => r.balance > 0 && r.pending === 0 && (r.month <= (data?.month ?? "") || r.overdue))
-        .sort((a, b) => Number(b.overdue) - Number(a.overdue) || a.month.localeCompare(b.month)),
+        .filter(
+          (r) =>
+            r.balance > 0 &&
+            r.pending === 0 &&
+            (r.month <= (data?.month ?? "") || r.overdue),
+        )
+        .sort(
+          (a, b) =>
+            Number(b.overdue) - Number(a.overdue) ||
+            a.month.localeCompare(b.month),
+        ),
     [rows, data?.month],
+  );
+
+  // The month's forecast sits in the "This month" hero; Insights shows the rest of the cards.
+  const forecast = useMemo(
+    () =>
+      ledger.data && data?.month
+        ? buildInsights(rows, data.month, todayISO(), 12).find(
+            (i) => i.kind === "forecast",
+          )
+        : undefined,
+    [rows, ledger.data, data?.month],
   );
 
   if (loading)
@@ -89,10 +140,13 @@ export default function OwnerHome() {
         <SkeletonPage />
       </Page>
     );
-  if (error || !data)
+  if (error || !data || !data.month)
     return (
       <Page title="Home" right={settings} search={false}>
-        <ErrorState error={error ?? { message: "Couldn't load your dashboard." }} retry={reload} />
+        <ErrorState
+          error={error ?? { message: "Couldn't load your dashboard." }}
+          retry={reload}
+        />
       </Page>
     );
 
@@ -106,16 +160,31 @@ export default function OwnerHome() {
               title="Let's set up your rent ledger"
               text="Three short steps and pOS creates each month's rent, reminders and receipts for you."
               action={
-                <button className="btn md auto" onClick={() => nav("/more/properties?new=1")}>
+                <button
+                  className="btn md auto"
+                  onClick={() => nav("/more/properties?new=1")}
+                >
                   <I.plus /> {tx("Add your first property")}
                 </button>
               }
             />
             <SetupSteps
               steps={[
-                { label: "Add a property and its units", sub: "Name, address and base rent per unit", done: false },
-                { label: "Add your first tenant", sub: "Monthly rent and due day", done: false },
-                { label: "Invite them to pOS", sub: "They pay by UPI and tap “I have paid”", done: false },
+                {
+                  label: "Add a property and its units",
+                  sub: "Name, address and base rent per unit",
+                  done: false,
+                },
+                {
+                  label: "Add your first tenant",
+                  sub: "Monthly rent and due day",
+                  done: false,
+                },
+                {
+                  label: "Invite them to pOS",
+                  sub: "They pay by UPI and tap “I have paid”",
+                  done: false,
+                },
               ]}
               onGo={() => nav("/more/properties?new=1")}
             />
@@ -128,18 +197,22 @@ export default function OwnerHome() {
 
   const pct = data.due ? Math.min(1, data.collected / data.due) : 0;
   const left = Math.max(0, data.due - data.collected);
-  const urgentRequests = data.openRequests.filter((r) => r.priority === "high");
-  const otherRequests = data.openRequests.filter((r) => r.priority !== "high");
-  const reminderCount = reminders.data?.items.length ?? 0;
-  const soonLeases = data.leasesEnding.filter((l) => daysFromToday(l.endDate) <= 30);
+  const openRequests = data.openRequests ?? [];
+  const urgentRequests = openRequests.filter((r) => r.priority === "high");
+  const otherRequests = openRequests.filter((r) => r.priority !== "high");
+  const reminderCount = reminders.data?.items?.length ?? 0;
+  const soonLeases = (data.leasesEnding ?? []).filter(
+    (l) => daysFromToday(l.endDate) <= 30,
+  );
 
   // A month the tenant has already claimed is in the "Tenant says paid" cards above; listing it again as overdue (with
   // Remind and Paid buttons) would ask the owner to chase money that is waiting on their own confirmation.
-  const overdue = data.overdue
+  const overdue = (data.overdue ?? [])
     .map((c) => ({ ...c, balance: Math.max(0, c.balance - (c.pending ?? 0)) }))
     .filter((c) => c.balance > 0);
+  const awaiting = data.awaiting ?? [];
   // While the ledger loads, the dashboard's slim list still lets the owner open each claim.
-  const awaitingCount = ledger.data ? awaitingRows.length : data.awaiting.length;
+  const awaitingCount = ledger.data ? awaitingRows.length : awaiting.length;
   const inboxCount =
     awaitingCount +
     overdue.length +
@@ -147,33 +220,86 @@ export default function OwnerHome() {
     (data.pendingExpenseCount ? 1 : 0) +
     (reminderCount ? 1 : 0);
 
-  const quick: { label: string; icon: IconName; bg: string; run: () => void }[] = [
-    { label: "Cash received", icon: "cash", bg: "var(--green)", run: () => setCollecting(true) },
+  const quick: {
+    label: string;
+    icon: IconName;
+    bg: string;
+    run: () => void;
+  }[] = [
+    {
+      label: "Cash received",
+      icon: "cash",
+      bg: "var(--green)",
+      run: () => setCollecting(true),
+    },
     ...(features.meterReadings
-      ? [{ label: "Meter reading", icon: "gauge" as IconName, bg: "var(--yellow)", run: () => nav("/more/meters") }]
-      : [{ label: "Add tenant", icon: "userPlus" as IconName, bg: "var(--accent)", run: () => nav("/tenants?new=1") }]),
-    { label: "Add expense", icon: "wallet", bg: "var(--indigo)", run: () => nav("/more/expenses?new=1") },
-    { label: "New request", icon: "wrench", bg: "var(--orange)", run: () => nav("/requests?new=1") },
+      ? [
+          {
+            label: "Meter reading",
+            icon: "gauge" as IconName,
+            bg: "var(--yellow)",
+            run: () => nav("/more/meters"),
+          },
+        ]
+      : [
+          {
+            label: "Add tenant",
+            icon: "userPlus" as IconName,
+            bg: "var(--accent)",
+            run: () => nav("/tenants?new=1"),
+          },
+        ]),
+    {
+      label: "Add expense",
+      icon: "wallet",
+      bg: "var(--indigo)",
+      run: () => nav("/more/expenses?new=1"),
+    },
+    {
+      label: "New request",
+      icon: "wrench",
+      bg: "var(--orange)",
+      run: () => nav("/requests?new=1"),
+    },
   ];
 
   return (
-    <Page title={title} eyebrow={longToday()} right={settings} search={false}>
+    <Page
+      title={title}
+      eyebrow={longToday()}
+      right={settings}
+      search={false}
+      wide
+    >
       <UpdateReadyCard />
-      <SetupChecklist data={data} ledgerRows={ledger.data ? rows.length : null} />
+      <SetupChecklist
+        data={data}
+        ledgerRows={ledger.data ? rows.length : null}
+      />
 
-      {/* ---------- Action Inbox ---------- */}
-      <Section
-        title={
-          <span className="inbox-head">
-            {tx("Needs you now")} {inboxCount > 0 && <span className="count-pill">{inboxCount}</span>}
-          </span>
+      <div className="wide-cols home-cols">
+      <div className="wide-col">
+      {/* ---------- Band 1: Needs you now (the action inbox and today's collection round) ---------- */}
+      <Band
+        id="now"
+        title="Needs you now"
+        count={inboxCount}
+        summary={
+          inboxCount === 0
+            ? tx("You're all caught up")
+            : inboxCount === 1
+              ? tx("1 thing to handle")
+              : tx("{n} things to handle", { n: inboxCount })
         }
         action={
           awaitingCount > 1 ? (
-            <button onClick={() => nav("/rent?view=awaiting")}>{tx("Confirm in bulk")}</button>
+            <button onClick={() => nav("/rent?view=awaiting")}>
+              {tx("Confirm in bulk")}
+            </button>
           ) : undefined
         }
       >
+      <Section>
         {inboxCount === 0 ? (
           <div className="card tight caught-up">
             <span className="cu-ic">
@@ -183,7 +309,11 @@ export default function OwnerHome() {
               <span className="t-headline" style={{ display: "block" }}>
                 {tx("You're all caught up")}
               </span>
-              <span className="t-sub c2">{tx("No payments to confirm, nothing overdue, no urgent requests.")}</span>
+              <span className="t-sub c2">
+                {tx(
+                  "No payments to confirm, nothing overdue, no urgent requests.",
+                )}
+              </span>
             </span>
           </div>
         ) : (
@@ -191,10 +321,16 @@ export default function OwnerHome() {
             {ledger.data
               ? awaitingRows
                   .slice(0, 3)
-                  .map((r) => <AwaitingCard key={r.id} row={r} onOpen={() => setCharge({ id: r.id })} />)
-              : data.awaiting.length > 0 && (
+                  .map((r) => (
+                    <AwaitingCard
+                      key={r.id}
+                      row={r}
+                      onOpen={() => setCharge({ id: r.id })}
+                    />
+                  ))
+              : awaiting.length > 0 && (
                   <div className="list">
-                    {data.awaiting.slice(0, 3).map((c) => (
+                    {awaiting.slice(0, 3).map((c) => (
                       <Row
                         key={c.id}
                         avatar={c.tenantName}
@@ -211,47 +347,75 @@ export default function OwnerHome() {
                   </div>
                 )}
             {awaitingCount > 3 && (
-              <button className="btn tinted md mt12" onClick={() => nav("/rent?view=awaiting")}>
-                {tx("See all {awaitingCount} payments to confirm", { awaitingCount })}
+              <button
+                className="btn tinted md mt12"
+                onClick={() => nav("/rent?view=awaiting")}
+              >
+                {tx("See all {awaitingCount} payments to confirm", {
+                  awaitingCount,
+                })}
               </button>
             )}
 
-            {(overdue.length > 0 || urgentRequests.length > 0 || !!data.pendingExpenseCount || !!reminderCount) && (
+            {(overdue.length > 0 ||
+              urgentRequests.length > 0 ||
+              !!data.pendingExpenseCount ||
+              !!reminderCount) && (
               <div className={`list ${awaitingCount ? "inbox-list" : ""}`}>
                 {overdue.slice(0, 5).map((c) => {
                   const late = -daysFromToday(c.dueDate);
                   return (
                     <div className="row inbox-row" key={c.id}>
-                      <button type="button" className="row" onClick={() => setCharge({ id: c.id })}>
+                      <button
+                        type="button"
+                        className="row"
+                        onClick={() => setCharge({ id: c.id })}
+                      >
                         <Avatar name={c.tenantName} />
                         <span className="grow">
                           <span className="title" style={{ display: "block" }}>
                             {c.tenantName}
                           </span>
                           <span className="sub" style={{ display: "block" }}>
-                            <span className="money c-red">{rupees(c.balance)}</span> · {late}{" "}
-                            {late === 1 ? tx("day") : tx("days")} {tx("late")}
+                            <span className="money c-red">
+                              {rupees(c.balance)}
+                            </span>{" "}
+                            · {late} {late === 1 ? tx("day") : tx("days")}{" "}
+                            {tx("late")}
                           </span>
+                          <FollowBadge f={c.followUp} />
                         </span>
                       </button>
                       <span className="row-actions">
                         {c.tenantPhone && (
                           <a
                             className="mini-btn wa-btn"
-                            href={whatsappLink(c.tenantPhone, reminderText(c, owner))}
+                            href={whatsappLink(
+                              c.tenantPhone,
+                              smartReminder({ ...c, overdue: true }, owner),
+                            )}
                             target="_blank"
                             rel="noopener noreferrer"
-                            onClick={() => haptic()}
-                            aria-label={tx("Send WhatsApp reminder to {tenantName}", { tenantName: c.tenantName })}
+                            onClick={() => {
+                              haptic();
+                              markReminded([c.id]);
+                            }}
+                            aria-label={tx(
+                              "Send WhatsApp reminder to {tenantName}",
+                              { tenantName: c.tenantName },
+                            )}
                           >
-                            <I.chat /> <span className="mini-label">{tx("Remind")}</span>
+                            <I.chat />{" "}
+                            <span className="mini-label">{tx("Remind")}</span>
                           </a>
                         )}
                         <button
                           type="button"
                           className="mini-btn"
                           onClick={() => setCharge({ id: c.id, record: true })}
-                          aria-label={tx("Record a payment from {tenantName}", { tenantName: c.tenantName })}
+                          aria-label={tx("Record a payment from {tenantName}", {
+                            tenantName: c.tenantName,
+                          })}
                         >
                           <I.rupee /> {tx("Paid")}
                         </button>
@@ -285,7 +449,10 @@ export default function OwnerHome() {
                     iconBg="var(--indigo)"
                     title={tx("{n} {value} to approve", {
                       n: data.pendingExpenseCount,
-                      value: data.pendingExpenseCount === 1 ? tx("expense") : tx("expenses"),
+                      value:
+                        data.pendingExpenseCount === 1
+                          ? tx("expense")
+                          : tx("expenses"),
                     })}
                     sub="Logged by your staff"
                     end={<span className="mini-btn">{tx("Review")}</span>}
@@ -298,11 +465,12 @@ export default function OwnerHome() {
                     iconBg="#25d366"
                     title={tx("{reminderCount} {value} to send", {
                       reminderCount,
-                      value: reminderCount === 1 ? tx("reminder") : tx("reminders"),
+                      value:
+                        reminderCount === 1 ? tx("reminder") : tx("reminders"),
                     })}
                     sub={
-                      reminders
-                        .data!.items.slice(0, 3)
+                      (reminders.data?.items ?? [])
+                        .slice(0, 3)
                         .map((r) => firstName(r.tenantName))
                         .join(", ") + (reminderCount > 3 ? " and others" : "")
                     }
@@ -316,17 +484,91 @@ export default function OwnerHome() {
         )}
       </Section>
 
-      {/* ---------- Smart insights, worked out from the ledger on this phone ---------- */}
-      {ledger.data && <SmartInsights rows={rows} month={data.month} owner={owner} />}
+      {/* ---------- Collect today (the daily collection round) ---------- */}
+      {data.round && (data.round.count > 0 || data.round.onHold > 0) && (
+        <Section>
+          {data.round.count > 0 ? (
+            <button
+              type="button"
+              className="round-cta"
+              onClick={() => nav("/collect")}
+              onPointerDown={() => prefetch("/api/collections/round")}
+            >
+              <span className="icon-sq">
+                <I.compass />
+              </span>
+              <span className="grow">
+                <b>{tx("Collect today")}</b>
+                <span className="sub">
+                  {data.round.count === 1
+                    ? tx("1 tenant to chase · {amount}", {
+                        amount: rupees(data.round.amount),
+                      })
+                    : tx("{n} tenants to chase · {amount}", {
+                        n: data.round.count,
+                        amount: rupees(data.round.amount),
+                      })}
+                </span>
+                {(data.round.broken > 0 ||
+                  data.round.promisedToday > 0 ||
+                  data.round.onHold > 0) && (
+                  <span className="sub" style={{ fontSize: 13, marginTop: 2 }}>
+                    {[
+                      data.round.broken > 0 &&
+                        (data.round.broken === 1
+                          ? tx("1 missed promise")
+                          : tx("{n} missed promises", {
+                              n: data.round.broken,
+                            })),
+                      data.round.promisedToday > 0 &&
+                        tx("{n} promised today", {
+                          n: data.round.promisedToday,
+                        }),
+                      data.round.onHold > 0 &&
+                        tx("{n} on hold", { n: data.round.onHold }),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                )}
+              </span>
+              <I.chevR className="chev" />
+            </button>
+          ) : (
+            <div className="list icons">
+              <Row
+                icon="clock"
+                iconBg="var(--purple)"
+                title="Collection round"
+                sub={
+                  data.round.onHold === 1
+                    ? tx("All caught up today · 1 on hold")
+                    : tx("All caught up today · {n} on hold", {
+                        n: data.round.onHold,
+                      })
+                }
+                chevron
+                to="/collect"
+              />
+            </div>
+          )}
+        </Section>
+      )}
 
-      <WhatsNewCard />
+      </Band>
+      </div>
 
-      {/* ---------- AI payment scanner ---------- */}
-      <Section>
-        <AiScanCard role="owner" />
-      </Section>
-
-      {/* ---------- This month ---------- */}
+      <div className="wide-col">
+      {/* ---------- Band 2: This month (collection, forecast, the next 7 days, quick actions) ---------- */}
+      <Band
+        id="month"
+        title="This month"
+        summary={tx("{pct}% · {collected} of {due}", {
+          pct: Math.round(pct * 100),
+          collected: rupees(data.collected),
+          due: rupees(data.due),
+        })}
+      >
       <Section>
         <div className="hero collect-hero">
           <button
@@ -336,16 +578,28 @@ export default function OwnerHome() {
             onPointerDown={() => prefetch("/api/ledger")}
           >
             <div className="between">
-              <span className="k">{tx("{value} rent collected", { value: monthName(data.month) })}</span>
+              <span className="k">
+                {tx("{value} rent collected", { value: monthName(data.month) })}
+              </span>
               <span className="pill green">
-                <CountUp id="home-pct" value={Math.round(pct * 100)} format={(n) => `${n}%`} />
+                <CountUp
+                  id="home-pct"
+                  value={Math.round(pct * 100)}
+                  format={(n) => `${n}%`}
+                />
               </span>
             </div>
             <div className="mt8">
               <span className="amount">
-                <CountUp id="home-collected" value={data.collected} format={rupees} />
+                <CountUp
+                  id="home-collected"
+                  value={data.collected}
+                  format={rupees}
+                />
               </span>{" "}
-              <span className="of">{tx("of {amount}", { amount: rupees(data.due) })}</span>
+              <span className="of">
+                {tx("of {amount}", { amount: rupees(data.due) })}
+              </span>
             </div>
             <div className="meter">
               <span style={{ "--p": pct } as CSSProperties} />
@@ -355,23 +609,40 @@ export default function OwnerHome() {
                 <i style={{ background: "var(--green)" }} /> {tx("Collected")}
               </span>
               <span>
-                <i style={{ background: "var(--fill)" }} /> {rupees(left)} {tx("to collect")}
+                <i style={{ background: "var(--fill)" }} /> {rupees(left)}{" "}
+                {tx("to collect")}
               </span>
               {data.outstanding > left && (
                 <span>
-                  <i style={{ background: "var(--red)" }} /> {rupees(data.outstanding)} {tx("total outstanding")}
+                  <i style={{ background: "var(--red)" }} />{" "}
+                  {rupees(data.outstanding)} {tx("total outstanding")}
                 </span>
               )}
               {(data.advance ?? 0) > 0 && (
                 <span>
-                  <i style={{ background: "var(--indigo)" }} /> {rupees(data.advance)} {tx("paid ahead")}
+                  <i style={{ background: "var(--indigo)" }} />{" "}
+                  {rupees(data.advance)} {tx("paid ahead")}
                 </span>
               )}
             </div>
+            {forecast && (
+              <div className="forecast-line">
+                <I.chart />
+                <span>
+                  <b>{tx(forecast.title, forecast.titleVars)}</b>
+                </span>
+              </div>
+            )}
           </button>
           <PropertyProgress rows={rows} month={data.month} />
         </div>
       </Section>
+
+      {ledger.data && rows.length > 0 && (
+        <Section>
+          <WeekStrip rows={rows} />
+        </Section>
+      )}
 
       <Section>
         <div className="quick">
@@ -385,7 +656,9 @@ export default function OwnerHome() {
             >
               <span
                 className="q-ic"
-                style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${q.bg} 78%, white), ${q.bg})` }}
+                style={{
+                  background: `linear-gradient(160deg, color-mix(in srgb, ${q.bg} 78%, white), ${q.bg})`,
+                }}
               >
                 <Icon name={q.icon} />
               </span>
@@ -402,7 +675,11 @@ export default function OwnerHome() {
             color="var(--accent)"
             k="Occupancy"
             v={`${data.occupied}/${data.totalUnits}`}
-            s={data.totalUnits - data.occupied ? `${data.totalUnits - data.occupied} vacant` : "All units let"}
+            s={
+              data.totalUnits - data.occupied
+                ? `${data.totalUnits - data.occupied} vacant`
+                : "All units let"
+            }
             onClick={() => nav("/more/properties")}
           />
           <StatTile
@@ -415,9 +692,53 @@ export default function OwnerHome() {
           />
         </div>
       </Section>
+      </Band>
+
+      {/* ---------- Band 3: Insights (worked out on this phone), requests and leases to keep an eye on ---------- */}
+      <Band
+        id="insights"
+        title="Insights"
+        icon={<I.sparkle style={{ color: "var(--purple)" }} />}
+        summary={
+          [
+            otherRequests.length
+              ? otherRequests.length === 1
+                ? tx("1 open request")
+                : tx("{n} open requests", { n: otherRequests.length })
+              : "",
+            soonLeases.length
+              ? soonLeases.length === 1
+                ? tx("1 lease ending")
+                : tx("{n} leases ending", { n: soonLeases.length })
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" · ") || tx("Tips from your rent ledger")
+        }
+      >
+      <WhatsNewCard />
+      {ledger.data && (
+        <SmartInsights
+          rows={rows}
+          month={data.month}
+          owner={owner}
+          exclude={["forecast"]}
+          bare
+        />
+      )}
+
+      {/* ---------- AI payment scanner ---------- */}
+      <Section>
+        <AiScanCard role="owner" />
+      </Section>
 
       {otherRequests.length > 0 && (
-        <Section title="Open requests" action={<button onClick={() => nav("/requests")}>{tx("See all")}</button>}>
+        <Section
+          title="Open requests"
+          action={
+            <button onClick={() => nav("/requests")}>{tx("See all")}</button>
+          }
+        >
           <div className="list">
             {otherRequests.slice(0, 3).map((r) => (
               <Row
@@ -425,7 +746,13 @@ export default function OwnerHome() {
                 className="req-row"
                 title={
                   <span className="hstack" style={{ gap: 10 }}>
-                    <span className="dot" style={{ background: PRIORITY_COLOR[r.priority], marginTop: 0 }} />
+                    <span
+                      className="dot"
+                      style={{
+                        background: PRIORITY_COLOR[r.priority],
+                        marginTop: 0,
+                      }}
+                    />
                     {r.title}
                   </span>
                 }
@@ -448,9 +775,18 @@ export default function OwnerHome() {
                 <Row
                   key={l.tenancyId}
                   icon="calendar"
-                  iconBg={d < 0 ? "var(--red)" : d <= 14 ? "var(--orange)" : "var(--teal)"}
+                  iconBg={
+                    d < 0
+                      ? "var(--red)"
+                      : d <= 14
+                        ? "var(--orange)"
+                        : "var(--teal)"
+                  }
                   title={l.tenantName}
-                  sub={tx("{unitLabel} · ends {date}", { unitLabel: l.unitLabel, date: dateLabel(l.endDate, true) })}
+                  sub={tx("{unitLabel} · ends {date}", {
+                    unitLabel: l.unitLabel,
+                    date: dateLabel(l.endDate, true),
+                  })}
                   value={d < 0 ? "Ended" : d === 0 ? "Today" : `${d}d`}
                   chevron
                   to={`/tenants/${l.tenantId}`}
@@ -460,6 +796,9 @@ export default function OwnerHome() {
           </div>
         </Section>
       )}
+      </Band>
+      </div>
+      </div>
 
       <InstallCard />
       <div style={{ height: 56 }} aria-hidden="true" />
@@ -481,13 +820,23 @@ export default function OwnerHome() {
           setCharge({ id: r.id, record: true });
         }}
       />
-      <ChargeSheet chargeId={charge?.id ?? null} record={charge?.record} onClose={() => setCharge(null)} />
+      <ChargeSheet
+        chargeId={charge?.id ?? null}
+        record={charge?.record}
+        onClose={() => setCharge(null)}
+      />
     </Page>
   );
 }
 
 /** "3/5 paid" per property, one segment per unit coloured by its status this month. */
-function PropertyProgress({ rows, month }: { rows: LedgerRow[]; month: string }) {
+function PropertyProgress({
+  rows,
+  month,
+}: {
+  rows: LedgerRow[];
+  month: string;
+}) {
   const tx = useT();
   const props = useMemo(() => {
     const m = new Map<number, { name: string; rows: LedgerRow[] }>();
@@ -514,12 +863,16 @@ function PropertyProgress({ rows, month }: { rows: LedgerRow[]; month: string })
     <div className="prop-progress" aria-label={tx("Collection by property")}>
       {props.map((p) => {
         const paid = p.rows.filter((r) => r.status === "paid").length;
-        const sorted = [...p.rows].sort((a, b) => a.unitLabel.localeCompare(b.unitLabel));
+        const sorted = [...p.rows].sort((a, b) =>
+          a.unitLabel.localeCompare(b.unitLabel),
+        );
         return (
           <div className="prop-line" key={p.name}>
             <div className="between">
               <b>{p.name}</b>
-              <span className="num">{tx("{paid}/{n} paid", { paid, n: p.rows.length })}</span>
+              <span className="num">
+                {tx("{paid}/{n} paid", { paid, n: p.rows.length })}
+              </span>
             </div>
             <div className="segs">
               {sorted.map((r, i) => (
@@ -564,7 +917,12 @@ function CollectSheet({
         ) : rows.length ? (
           <div className="list dense">
             {rows.map((r) => (
-              <button type="button" key={r.id} className="row" onClick={() => onPick(r)}>
+              <button
+                type="button"
+                key={r.id}
+                className="row"
+                onClick={() => onPick(r)}
+              >
                 <Avatar name={r.tenantName} />
                 <span className="grow">
                   <span className="title" style={{ display: "block" }}>
@@ -575,7 +933,9 @@ function CollectSheet({
                   </span>
                 </span>
                 <span className="end">
-                  <span className={`num money ${r.overdue ? "c-red" : ""}`}>{rupees(r.balance)}</span>
+                  <span className={`num money ${r.overdue ? "c-red" : ""}`}>
+                    {rupees(r.balance)}
+                  </span>
                   <I.chevR className="chev" />
                 </span>
               </button>
@@ -596,7 +956,13 @@ function CollectSheet({
 }
 
 /** Guided first run: units → first tenant → invite → the ledger appears. Hidden once done or dismissed. */
-function SetupChecklist({ data, ledgerRows }: { data: Dashboard; ledgerRows: number | null }) {
+function SetupChecklist({
+  data,
+  ledgerRows,
+}: {
+  data: Dashboard;
+  ledgerRows: number | null;
+}) {
   const tx = useT();
   const nav = useNavigate();
   const [hidden, setHidden] = useState(() => {
@@ -610,7 +976,12 @@ function SetupChecklist({ data, ledgerRows }: { data: Dashboard; ledgerRows: num
   const tenants = useApi<TenantListItem[]>(needTenants ? "/api/tenants" : null);
   const list = tenants.data ?? [];
   const steps = [
-    { label: "Add a property", sub: "Done", done: true, to: "/more/properties" },
+    {
+      label: "Add a property",
+      sub: "Done",
+      done: true,
+      to: "/more/properties",
+    },
     {
       label: "Add units",
       sub: "Label, type and base rent for each flat",
@@ -629,11 +1000,22 @@ function SetupChecklist({ data, ledgerRows }: { data: Dashboard; ledgerRows: num
       done: list.some((t) => t.linked),
       to: "/more/invites",
     },
-    { label: "See the rent ledger", sub: "One charge per tenant per month", done: (ledgerRows ?? 0) > 0, to: "/rent" },
+    {
+      label: "See the rent ledger",
+      sub: "One charge per tenant per month",
+      done: (ledgerRows ?? 0) > 0,
+      to: "/rent",
+    },
   ];
   const doneCount = steps.filter((s) => s.done).length;
   // Wait for the facts before deciding, so the card doesn't flash for owners who are already set up.
-  if (hidden || ledgerRows === null || (needTenants && tenants.loading) || doneCount === steps.length) return null;
+  if (
+    hidden ||
+    ledgerRows === null ||
+    (needTenants && tenants.loading) ||
+    doneCount === steps.length
+  )
+    return null;
   const dismiss = () => {
     try {
       localStorage.setItem("pos.setupDone", "1");
@@ -657,7 +1039,9 @@ function SetupChecklist({ data, ledgerRows }: { data: Dashboard; ledgerRows: num
               <i key={i} className={s.done ? "on" : ""} />
             ))}
           </span>
-          <span className="t-foot c2">{tx("{doneCount} of {n} done", { doneCount, n: steps.length })}</span>
+          <span className="t-foot c2">
+            {tx("{doneCount} of {n} done", { doneCount, n: steps.length })}
+          </span>
         </div>
         <SetupSteps steps={steps} onGo={(to) => nav(to)} />
       </div>

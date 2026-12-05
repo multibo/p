@@ -85,7 +85,10 @@ export function Swipeable({
     if (!el) return;
     el.style.transition = animate ? "transform 0.38s var(--spring)" : "none";
     el.style.transform = x ? `translate3d(${x}px, 0, 0)` : "";
-    wrap.current?.style.setProperty("--reveal-p", Math.min(1, Math.abs(x) / 160).toFixed(3));
+    wrap.current?.style.setProperty(
+      "--reveal-p",
+      Math.min(1, Math.abs(x) / 160).toFixed(3),
+    );
   };
   const close = () => {
     st.current.base = 0;
@@ -100,7 +103,12 @@ export function Swipeable({
   useEffect(() => {
     if (!side) return;
     const off = (e: Event) => {
-      if (wrap.current && e.target instanceof Node && wrap.current.contains(e.target)) return;
+      if (
+        wrap.current &&
+        e.target instanceof Node &&
+        wrap.current.contains(e.target)
+      )
+        return;
       closeRef.current();
     };
     const onScroll = () => closeRef.current();
@@ -123,7 +131,8 @@ export function Swipeable({
     haptic(a.full ? "success" : "tap");
     close();
     if (a.href) {
-      if (/^https?:/.test(a.href)) window.open(a.href, "_blank", "noopener,noreferrer");
+      if (/^https?:/.test(a.href))
+        window.open(a.href, "_blank", "noopener,noreferrer");
       else window.location.href = a.href;
     }
     a.run?.();
@@ -180,8 +189,18 @@ export function Swipeable({
     const w = wrap.current?.clientWidth ?? 360;
     const fullStart = start[0]?.full;
     const fullEnd = end[0]?.full;
-    if (x > 0) x = !start.length ? x * 0.12 : x > startW && !fullStart ? startW + (x - startW) * 0.25 : x;
-    if (x < 0) x = !end.length ? x * 0.12 : -x > endW && !fullEnd ? -endW + (x + endW) * 0.25 : x;
+    if (x > 0)
+      x = !start.length
+        ? x * 0.12
+        : x > startW && !fullStart
+          ? startW + (x - startW) * 0.25
+          : x;
+    if (x < 0)
+      x = !end.length
+        ? x * 0.12
+        : -x > endW && !fullEnd
+          ? -endW + (x + endW) * 0.25
+          : x;
     const nowFull = (x > 0 ? fullStart : fullEnd) && Math.abs(x) > w * 0.55;
     if (!!nowFull !== s.full) {
       s.full = !!nowFull;
@@ -287,7 +306,12 @@ export function Swipeable({
         {children}
       </div>
       {menuOpen && (
-        <RowMenu title={title} actions={[...start, ...end, ...menu]} onClose={() => setMenuOpen(false)} onRun={run} />
+        <RowMenu
+          title={title}
+          actions={[...start, ...end, ...menu]}
+          onClose={() => setMenuOpen(false)}
+          onRun={run}
+        />
       )}
     </div>
   );
@@ -320,7 +344,12 @@ function RowMenu({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   return createPortal(
-    <div className="row-menu-root" role="dialog" aria-modal="true" aria-label={title}>
+    <div
+      className="row-menu-root"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+    >
       <div className="scrim" onClick={onClose} />
       <div className="row-menu">
         <div className="row-menu-head">{title}</div>

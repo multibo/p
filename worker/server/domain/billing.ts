@@ -5,12 +5,16 @@
 import { daysBetween } from "../core/util.ts";
 
 /** Bill in whole rupees for `usage` units at `ratePaise` per unit. */
-export const billFor = (usage: number, ratePaise: number) => Math.max(0, Math.round((usage * ratePaise) / 100));
+export const billFor = (usage: number, ratePaise: number) =>
+  Math.max(0, Math.round((usage * ratePaise) / 100));
 
 /** A property's own rate wins; a null column falls back to the owner's default (paise per unit). */
 export const effectiveRates = (
   defaults: { electricity: number; water: number },
-  property?: { electricityRate: number | null; waterRate: number | null } | null,
+  property?: {
+    electricityRate: number | null;
+    waterRate: number | null;
+  } | null,
 ) => ({
   electricity: property?.electricityRate ?? defaults.electricity,
   water: property?.waterRate ?? defaults.water,
@@ -20,7 +24,11 @@ export const effectiveRates = (
  * Units used since the previous reading. A first reading (no previous) or a replaced meter (`reset`) uses 0.
  * Returns null when the new reading is lower than the previous one and the meter wasn't reset (a typo, most likely).
  */
-export function meterUsage(reading: number, previous: number | null, reset = false): number | null {
+export function meterUsage(
+  reading: number,
+  previous: number | null,
+  reset = false,
+): number | null {
   if (previous === null || reset) return 0;
   if (reading < previous) return null;
   return Math.round((reading - previous) * 10) / 10;
@@ -52,14 +60,29 @@ const ONES = [
   "Eighteen",
   "Nineteen",
 ];
-const TENS = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+const TENS = [
+  "",
+  "",
+  "Twenty",
+  "Thirty",
+  "Forty",
+  "Fifty",
+  "Sixty",
+  "Seventy",
+  "Eighty",
+  "Ninety",
+];
 function twoDigits(n: number) {
-  return n < 20 ? ONES[n] : `${TENS[Math.floor(n / 10)]}${n % 10 ? `-${ONES[n % 10]}` : ""}`;
+  return n < 20
+    ? ONES[n]
+    : `${TENS[Math.floor(n / 10)]}${n % 10 ? `-${ONES[n % 10]}` : ""}`;
 }
 function threeDigits(n: number) {
   const h = Math.floor(n / 100),
     r = n % 100;
-  return [h ? `${ONES[h]} Hundred` : "", r ? twoDigits(r) : ""].filter(Boolean).join(" ");
+  return [h ? `${ONES[h]} Hundred` : "", r ? twoDigits(r) : ""]
+    .filter(Boolean)
+    .join(" ");
 }
 /** Indian numbering: 1,23,45,678 → One Crore Twenty-Three Lakh Forty-Five Thousand Six Hundred Seventy-Eight. */
 export function rupeesInWords(n: number): string {
@@ -70,7 +93,9 @@ export function rupeesInWords(n: number): string {
     thousand = Math.floor((n % 1e5) / 1e3),
     rest = n % 1e3;
   const parts = [
-    crore ? `${crore >= 100 ? threeDigits(crore) : twoDigits(crore)} Crore` : "",
+    crore
+      ? `${crore >= 100 ? threeDigits(crore) : twoDigits(crore)} Crore`
+      : "",
     lakh ? `${twoDigits(lakh)} Lakh` : "",
     thousand ? `${twoDigits(thousand)} Thousand` : "",
     rest ? threeDigits(rest) : "",
@@ -84,7 +109,11 @@ export function inReminderWindow(
   today: string,
   daysBefore: number,
 ) {
-  return c.balance > 0 && c.status !== "awaiting" && daysBetween(today, c.dueDate) <= daysBefore;
+  return (
+    c.balance > 0 &&
+    c.status !== "awaiting" &&
+    daysBetween(today, c.dueDate) <= daysBefore
+  );
 }
 
 /** Short, human reason shown next to a queued reminder. */
@@ -101,11 +130,17 @@ export function reminderReason(dueDate: string, today: string) {
 
 /** Indian financial year that a month falls in, by its starting year: 2026-03 → 2025 (FY 2025–26). */
 export const fyOf = (month: string) =>
-  Number(month.slice(5, 7)) >= 4 ? Number(month.slice(0, 4)) : Number(month.slice(0, 4)) - 1;
-export const fyLabel = (fy: number) => `FY ${fy}–${String((fy + 1) % 100).padStart(2, "0")}`;
+  Number(month.slice(5, 7)) >= 4
+    ? Number(month.slice(0, 4))
+    : Number(month.slice(0, 4)) - 1;
+export const fyLabel = (fy: number) =>
+  `FY ${fy}–${String((fy + 1) % 100).padStart(2, "0")}`;
 
 /** Monthly usage above this is always flagged, whatever the unit's history (kWh for electricity, units for water). */
-const USAGE_CEILING: Record<"electricity" | "water", number> = { electricity: 1500, water: 100 };
+const USAGE_CEILING: Record<"electricity" | "water", number> = {
+  electricity: 1500,
+  water: 100,
+};
 /** Usage more than this many times the unit's recent average is flagged. */
 const USAGE_SPIKE_FACTOR = 3;
 
@@ -113,7 +148,11 @@ const USAGE_SPIKE_FACTOR = 3;
  * Sanity check for a new reading. Returns a short reason when usage looks wrong (a misread digit, most often),
  * or null when it looks normal. `recent` holds the usage of the unit's last few readings of the same meter.
  */
-export function unusualUsage(usage: number, recent: number[], kind: "electricity" | "water"): string | null {
+export function unusualUsage(
+  usage: number,
+  recent: number[],
+  kind: "electricity" | "water",
+): string | null {
   const unit = kind === "water" ? "units" : "kWh";
   if (usage > USAGE_CEILING[kind]) {
     return `${usage} ${unit} is above the ${USAGE_CEILING[kind]} ${unit} limit for one reading.`;
@@ -159,15 +198,28 @@ export interface TdsResult {
 
 export function tds194IB(i: TdsInput): TdsResult {
   const fyEnd = `${i.fy + 1}-03`;
-  const inYear = i.months.filter((m) => m.month >= `${i.fy}-04` && m.month <= fyEnd && m.rent > 0);
+  const inYear = i.months.filter(
+    (m) => m.month >= `${i.fy}-04` && m.month <= fyEnd && m.rent > 0,
+  );
   const rentForYear = inYear.reduce((s, m) => s + m.rent, 0);
   const applies = inYear.some((m) => m.rent > TDS_194IB_THRESHOLD);
   const deductIn = i.endMonth && i.endMonth < fyEnd ? i.endMonth : fyEnd;
   const rate = i.landlordHasPan ? TDS_194IB_RATE : TDS_194IB_RATE_NO_PAN;
   const last = inYear.filter((m) => m.month <= deductIn).at(-1)?.rent ?? 0;
-  const tds = applies ? Math.min(Math.round(rentForYear * rate), last || Infinity) : 0;
+  const tds = applies
+    ? Math.min(Math.round(rentForYear * rate), last || Infinity)
+    : 0;
   const [y, m] = deductIn.split("-").map(Number);
   const monthEnd = new Date(Date.UTC(y, m, 0));
-  const due = new Date(monthEnd.getTime() + 30 * 86_400_000).toISOString().slice(0, 10);
-  return { applies, rentForYear, rate, tds: Number.isFinite(tds) ? tds : 0, deductIn, form26qcBy: due };
+  const due = new Date(monthEnd.getTime() + 30 * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  return {
+    applies,
+    rentForYear,
+    rate,
+    tds: Number.isFinite(tds) ? tds : 0,
+    deductIn,
+    form26qcBy: due,
+  };
 }

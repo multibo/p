@@ -25,14 +25,19 @@ import { useT } from "../../lib/i18n";
  * else signed in learns only which unit it is. Signed out, it asks the person to sign in first.
  */
 
-const METER: Record<string, string> = { electricity: "Electricity", water: "Water" };
+const METER: Record<string, string> = {
+  electricity: "Electricity",
+  water: "Water",
+};
 
 export default function ScanUnit() {
   const t = useT();
   const { code = "" } = useParams();
   const { status, me } = useAuth();
   const signedIn = status === "ready" && !!me?.profile;
-  const { data, error, loading, reload } = useApi<ScanResponse>(signedIn ? `/api/u/${encodeURIComponent(code)}` : null);
+  const { data, error, loading, reload } = useApi<ScanResponse>(
+    signedIn ? `/api/u/${encodeURIComponent(code)}` : null,
+  );
 
   if (!signedIn)
     return (
@@ -62,7 +67,10 @@ export default function ScanUnit() {
         {error?.status === 404 ? (
           <Empty icon="qr" title="Not one of your units" text={error.message} />
         ) : (
-          <ErrorState error={error ?? { message: "Couldn't open this unit." }} retry={reload} />
+          <ErrorState
+            error={error ?? { message: "Couldn't open this unit." }}
+            retry={reload}
+          />
         )}
       </Page>
     );
@@ -89,16 +97,30 @@ export default function ScanUnit() {
                 title={tenancy.tenantName}
                 sub={
                   tenancy.endDate
-                    ? t("Lease ends {date}", { date: dateLabel(tenancy.endDate, true) })
+                    ? t("Lease ends {date}", {
+                        date: dateLabel(tenancy.endDate, true),
+                      })
                     : t("Current tenant")
                 }
                 to={`/tenants/${tenancy.tenantId}`}
                 chevron
               />
             ) : (
-              <Row icon="key" iconBg="var(--label-2)" title="Vacant" sub="No one lives here right now" />
+              <Row
+                icon="key"
+                iconBg="var(--label-2)"
+                title="Vacant"
+                sub="No one lives here right now"
+              />
             ))}
-          {data.mine && <Row icon="home" iconBg="var(--green)" title="Your home" sub="You rent this unit" />}
+          {data.mine && (
+            <Row
+              icon="home"
+              iconBg="var(--green)"
+              title="Your home"
+              sub="You rent this unit"
+            />
+          )}
         </div>
       </Section>
 
@@ -116,7 +138,12 @@ export default function ScanUnit() {
               />
             )}
             {team && features.meterReadings && (
-              <Row icon="gauge" title="Log a meter reading" to={`${metersPath}?unit=${unit.id}`} chevron />
+              <Row
+                icon="gauge"
+                title="Log a meter reading"
+                to={`${metersPath}?unit=${unit.id}`}
+                chevron
+              />
             )}
             {data.role === "owner" && tenancy && (
               <Row
@@ -136,7 +163,9 @@ export default function ScanUnit() {
             <div className="grow">
               <b>{t("Nothing more to show")}</b>
               <span>
-                {t("Details of this unit are only for its owner, their staff and the tenant who lives here.")}
+                {t(
+                  "Details of this unit are only for its owner, their staff and the tenant who lives here.",
+                )}
               </span>
             </div>
           </div>
@@ -151,7 +180,11 @@ export default function ScanUnit() {
                 <Row
                   key={r.id}
                   title={r.title}
-                  sub={<span style={{ color: PRIORITY_TEXT[r.priority] }}>{priorityLabel(r.priority, true)}</span>}
+                  sub={
+                    <span style={{ color: PRIORITY_TEXT[r.priority] }}>
+                      {priorityLabel(r.priority, true)}
+                    </span>
+                  }
                   end={<StatusPill status={r.status} />}
                   to={`/requests/${r.id}`}
                   chevron
@@ -159,7 +192,9 @@ export default function ScanUnit() {
               ))}
             </div>
           ) : (
-            <div className="card tight t-sub c2 center-text">{t("No open requests for this unit.")}</div>
+            <div className="card tight t-sub c2 center-text">
+              {t("No open requests for this unit.")}
+            </div>
           )}
         </Section>
       )}

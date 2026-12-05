@@ -1,5 +1,5 @@
 /*
- * Visual polish, loaded last. Small, global refinements that make every screen read calmer and cleaner: softer
+ * Global refinements: small adjustments that make every screen read calmer and cleaner: softer
  * light-mode shadows with a crisp edge, gentler dark-mode hairlines and a lit top edge on raised surfaces, balanced
  * headings, tidier section rhythm, and phone-width fixes for the busiest rows. Colours stay the tokens in base.css.
  */
@@ -8,13 +8,18 @@
 :root {
   /* A hairline edge plus a short, soft drop: cards sit on the page instead of floating over it. */
   --card-shadow:
-    0 0 0 0.5px rgba(0, 0, 0, 0.035), 0 1px 2px rgba(0, 0, 0, 0.035), 0 10px 24px -14px rgba(0, 0, 0, 0.12);
-  --glass-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.05), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+    0 0 0 0.5px rgba(0, 0, 0, 0.035), 0 1px 2px rgba(0, 0, 0, 0.035),
+    0 10px 24px -14px rgba(0, 0, 0, 0.12);
+  --glass-shadow:
+    0 10px 30px -8px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.05),
+    0 0 0 0.5px rgba(0, 0, 0, 0.04);
 }
 /* Dark: no drop shadows to separate surfaces, so a faint lit top edge and a quieter hairline do it instead. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --card-edge: inset 0 0.5px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+    --card-edge:
+      inset 0 0.5px 0 rgba(255, 255, 255, 0.07),
+      inset 0 0 0 0.5px rgba(255, 255, 255, 0.06);
     --card-shadow: var(--card-edge);
   }
   :root:not([data-theme="light"]):not([data-contrast="more"]) {
@@ -22,7 +27,9 @@
   }
 }
 :root[data-theme="dark"] {
-  --card-edge: inset 0 0.5px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+  --card-edge:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.07),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.06);
   --card-shadow: var(--card-edge);
 }
 :root[data-theme="dark"]:not([data-contrast="more"]) {
@@ -88,7 +95,8 @@ p,
 /* ---------- controls ---------- */
 /* Tinted buttons get the same soft edge as cards in light mode, so they don't look flat on white. */
 .mini-btn {
-  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: inset 0 0 0 0.5px
+    color-mix(in srgb, var(--accent) 14%, transparent);
 }
 .mini-btn.wa-btn {
   box-shadow: inset 0 0 0 0.5px color-mix(in srgb, #25d366 22%, transparent);
@@ -202,7 +210,8 @@ p,
   min-height: 100dvh;
   display: grid;
   place-items: center;
-  padding: calc(var(--safe-t) + 24px) calc(var(--safe-r) + 20px) calc(var(--safe-b) + 24px) calc(var(--safe-l) + 20px);
+  padding: calc(var(--safe-t) + 24px) calc(var(--safe-r) + 20px)
+    calc(var(--safe-b) + 24px) calc(var(--safe-l) + 20px);
 }
 .full-error > .info-card {
   width: min(100%, 420px);

@@ -3,7 +3,13 @@ import { useNavigate } from "react-router";
 import { Section } from "./kit";
 import { I, Icon, type IconName } from "./icons";
 import { Swipeable } from "./Swipeable";
-import { buildInsights, hiddenInsights, hideInsight, type Insight, type InsightKind } from "../lib/smart/insights";
+import {
+  buildInsights,
+  hiddenInsights,
+  hideInsight,
+  type Insight,
+  type InsightKind,
+} from "../lib/smart/insights";
 import { daysFromToday, firstName, todayISO } from "../lib/format";
 import { reminderText, upcomingReminderText, whatsappLink } from "../lib/links";
 import { haptic } from "../lib/ui/perf";
@@ -24,10 +30,31 @@ const LOOK: Record<InsightKind, { icon: IconName; tone: string }> = {
  * what is happening and offers the next step (a WhatsApp heads-up, the tenant's page). Swipe a card away, or hold it,
  * to hide it until next month.
  */
-export function SmartInsights({ rows, month, owner }: { rows: LedgerRow[]; month: string; owner: string }) {
+export function SmartInsights({
+  rows,
+  month,
+  owner,
+  exclude,
+  bare = false,
+}: {
+  rows: LedgerRow[];
+  month: string;
+  owner: string;
+  /** Kinds shown elsewhere on the screen (owner Home shows the forecast in its month hero). */
+  exclude?: InsightKind[];
+  /** No section heading: the screen's band already titles it (owner Home). */
+  bare?: boolean;
+}) {
   const t = useT();
   const [hidden, setHidden] = useState(hiddenInsights);
-  const list = useMemo(() => buildInsights(rows, month, todayISO(), 6), [rows, month]);
+  const skip = (exclude ?? []).join(",");
+  const list = useMemo(
+    () =>
+      buildInsights(rows, month, todayISO(), 6 + (skip ? 1 : 0)).filter(
+        (i) => !skip.split(",").includes(i.kind),
+      ),
+    [rows, month, skip],
+  );
   const shown = list.filter((i) => !hidden.has(i.id)).slice(0, 3);
   if (!shown.length) return null;
   const hide = (id: string) => {
@@ -37,9 +64,14 @@ export function SmartInsights({ rows, month, owner }: { rows: LedgerRow[]; month
   return (
     <Section
       title={
+        bare ? undefined : (
         <span className="inbox-head">
-          <I.sparkle style={{ width: 18, height: 18, color: "var(--purple)" }} /> {t("Smart insights")}
+          <I.sparkle
+            style={{ width: 18, height: 18, color: "var(--purple)" }}
+          />{" "}
+          {t("Smart insights")}
         </span>
+        )
       }
     >
       <div className="insights">
@@ -49,7 +81,14 @@ export function SmartInsights({ rows, month, owner }: { rows: LedgerRow[]; month
             className="insight"
             title={t(i.title, i.titleVars)}
             end={[
-              { key: "hide", label: "Hide", icon: "x", tone: "var(--gray-text)", full: true, run: () => hide(i.id) },
+              {
+                key: "hide",
+                label: "Hide",
+                icon: "x",
+                tone: "var(--gray-text)",
+                full: true,
+                run: () => hide(i.id),
+              },
             ]}
           >
             <InsightCard insight={i} owner={owner} />
@@ -57,19 +96,30 @@ export function SmartInsights({ rows, month, owner }: { rows: LedgerRow[]; month
         ))}
       </div>
       <div className="insight-foot">
-        {t("Worked out on this phone from your rent ledger. Swipe a card away to hide it.")}
+        {t(
+          "Worked out on this phone from your rent ledger. Swipe a card away to hide it.",
+        )}
       </div>
     </Section>
   );
 }
 
-function InsightCard({ insight: i, owner }: { insight: Insight; owner: string }) {
+function InsightCard({
+  insight: i,
+  owner,
+}: {
+  insight: Insight;
+  owner: string;
+}) {
   const t = useT();
   const locale = useLocale();
   const nav = useNavigate();
   const look = LOOK[i.kind];
   // Hindi reads the plain day number better than "5th".
-  const textVars = locale === "hi" && i.textVars?.dayNum ? { ...i.textVars, day: i.textVars.dayNum } : i.textVars;
+  const textVars =
+    locale === "hi" && i.textVars?.dayNum
+      ? { ...i.textVars, day: i.textVars.dayNum }
+      : i.textVars;
   const contacts = (i.rows ?? []).filter((r) => r.tenantPhone).slice(0, 3);
   return (
     <div className="insight-card">
@@ -82,7 +132,13 @@ function InsightCard({ insight: i, owner }: { insight: Insight; owner: string })
         {i.meter && (
           <span
             className="insight-meter"
-            style={{ display: "block", "--now": i.meter.now, "--exp": i.meter.expected } as CSSProperties}
+            style={
+              {
+                display: "block",
+                "--now": i.meter.now,
+                "--exp": i.meter.expected,
+              } as CSSProperties
+            }
             aria-hidden="true"
           >
             <i className="expected" />
@@ -97,14 +153,21 @@ function InsightCard({ insight: i, owner }: { insight: Insight; owner: string })
                 className="mini-btn wa-btn"
                 href={whatsappLink(
                   r.tenantPhone,
-                  daysFromToday(r.dueDate) < 0 ? reminderText(r, owner) : upcomingReminderText(r, owner),
+                  daysFromToday(r.dueDate) < 0
+                    ? reminderText(r, owner)
+                    : upcomingReminderText(r, owner),
                 )}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => haptic()}
-                aria-label={t("Send WhatsApp reminder to {tenantName}", { tenantName: r.tenantName })}
+                aria-label={t("Send WhatsApp reminder to {tenantName}", {
+                  tenantName: r.tenantName,
+                })}
               >
-                <I.chat /> {contacts.length > 1 ? firstName(r.tenantName) : t("Send heads-up")}
+                <I.chat />{" "}
+                {contacts.length > 1
+                  ? firstName(r.tenantName)
+                  : t("Send heads-up")}
               </a>
             ))}
             {i.to && (

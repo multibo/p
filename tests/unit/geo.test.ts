@@ -5,11 +5,24 @@ import { locationLabel } from "../../worker/server/core/geo.ts";
 import { activityLabel } from "../../src/lib/format.ts";
 
 test("a sign-in is named by city and country, falling back to region, then country", () => {
-  assert.equal(locationLabel({ city: "Pune", region: "Maharashtra", country: "IN" }), "Pune, India");
-  assert.equal(locationLabel({ region: "Maharashtra", country: "IN" }), "Maharashtra, India");
+  assert.equal(
+    locationLabel({ city: "Pune", region: "Maharashtra", country: "IN" }),
+    "Pune, India",
+  );
+  assert.equal(
+    locationLabel({ region: "Maharashtra", country: "IN" }),
+    "Maharashtra, India",
+  );
   assert.equal(locationLabel({ country: "in" }), "India");
-  assert.equal(locationLabel({ city: "  Navi   Mumbai ", country: "IN" }), "Navi Mumbai, India");
-  assert.equal(locationLabel({ city: "Singapore", country: "SG" }), "Singapore", "no 'Singapore, Singapore'");
+  assert.equal(
+    locationLabel({ city: "  Navi   Mumbai ", country: "IN" }),
+    "Navi Mumbai, India",
+  );
+  assert.equal(
+    locationLabel({ city: "Singapore", country: "SG" }),
+    "Singapore",
+    "no 'Singapore, Singapore'",
+  );
 });
 
 test("unknown, Tor and missing geolocation give no place name", () => {
@@ -24,7 +37,13 @@ test("the people list says how recently someone was active and whether they're s
   const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
   assert.equal(activityLabel(ago(5_000), 1), "Active just now");
   assert.equal(activityLabel(ago(3 * 3_600_000 + 60_000), 2), "Active 3h ago");
-  assert.equal(activityLabel(ago(2 * 86_400_000 + 60_000), 0), "Active 2d ago · signed out");
-  assert.match(activityLabel(ago(40 * 86_400_000), 1), /^Last active \d{1,2} [A-Z][a-z]{2} \d{4}$/);
+  assert.equal(
+    activityLabel(ago(2 * 86_400_000 + 60_000), 0),
+    "Active 2d ago · signed out",
+  );
+  assert.match(
+    activityLabel(ago(40 * 86_400_000), 1),
+    /^Last active \d{1,2} [A-Z][a-z]{2} \d{4}$/,
+  );
   assert.equal(activityLabel(null, 0), "Not signed in");
 });

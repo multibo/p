@@ -2,10 +2,12 @@
 
 :root {
   color-scheme: light dark;
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", "Inter Variable", Inter, system-ui, sans-serif;
+  --font:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro",
+    "Inter Variable", Inter, system-ui, sans-serif;
   --font-display:
-    -apple-system-headline, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter Variable", Inter, system-ui,
-    sans-serif;
+    -apple-system-headline, -apple-system, BlinkMacSystemFont, "SF Pro Display",
+    "Inter Variable", Inter, system-ui, sans-serif;
   --font-round: ui-rounded, "SF Pro Rounded", var(--font);
 
   /* Accent and status colours are tuned for WCAG AA: 4.5:1 for text on the page, on cards and on their own tints.
@@ -145,7 +147,8 @@
     --glass-solid: rgba(30, 30, 33, 0.97);
     --glass-edge: rgba(255, 255, 255, 0.14);
     --glass-rim: rgba(0, 0, 0, 0.4);
-    --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+    --glass-shadow:
+      0 10px 30px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
     --card-shadow: var(--card-edge);
     --scrim: rgba(0, 0, 0, 0.5);
   }
