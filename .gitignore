@@ -1,15 +1,25 @@
+# Dependencies and build output
 node_modules/
 dist/
 dev-dist/
 .vercel/
+*.tsbuildinfo
+coverage/
+
+# Local data and secrets (never commit real values; see .env.example)
 .pglite/
 backups/
 *.keystore
 .env
 .env.*
 !.env.example
+
+# Logs and OS/editor files
 *.log
 .DS_Store
-.netlify/
+.idea/
+.vscode/
+
+# Supabase CLI scratch
 supabase/.temp/
 supabase/.branches/

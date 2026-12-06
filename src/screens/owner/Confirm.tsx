@@ -277,6 +277,18 @@ export function AwaitingCard({
         )}
       </div>
 
+      {p.duplicateUtrOn && (
+        <div className="utr-dup" role="note">
+          <I.alert />
+          <span>
+            {t(
+              "This UTR was already used for a payment on {date}. It may be a duplicate.",
+              { date: dateLabel(p.duplicateUtrOn) },
+            )}
+          </span>
+        </div>
+      )}
+
       {done ? (
         <div className={`await-done ${done}`} role="status">
           {done === "ok" ? (

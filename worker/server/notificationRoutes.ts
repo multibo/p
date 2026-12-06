@@ -3,7 +3,7 @@ import { and, count, desc, eq, inArray, isNull, lt } from "drizzle-orm";
 import { db, notifications, pushSubscriptions } from "../db/index.ts";
 import { actorOf, roles, type Env } from "./core/auth.ts";
 import { body } from "./core/http.ts";
-import { cleanStr } from "./core/util.ts";
+import { cleanStr, idParam } from "./core/util.ts";
 import { isPushEndpoint, vapidKeys } from "./core/webpush.ts";
 import { notify, sendPendingPushes } from "./domain/notifications.ts";
 
@@ -38,9 +38,10 @@ export function registerNotificationRoutes(api: Hono<Env>) {
 
   api.get("/notifications", everyone, async (c) => {
     const a = actorOf(c);
-    const before = Number(c.req.query("before"));
+    // A malformed or out-of-range id (99999999999) is simply the first page, never a database error.
+    const before = idParam(c.req.query("before"));
     const where =
-      Number.isInteger(before) && before > 0
+      before > 0
         ? and(eq(notifications.recipientId, a.id), lt(notifications.id, before))
         : eq(notifications.recipientId, a.id);
     const rows = await db
@@ -76,7 +77,7 @@ export function registerNotificationRoutes(api: Hono<Env>) {
     const ids = Array.isArray(b.ids)
       ? [
           ...new Set(
-            b.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0),
+            b.ids.map(idParam).filter((n) => n > 0),
           ),
         ].slice(0, 200)
       : null;

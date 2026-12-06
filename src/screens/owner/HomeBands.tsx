@@ -14,7 +14,7 @@ import { haptic } from "../../lib/ui/perf";
 import { weekAhead } from "../../lib/calendar";
 import type { LedgerRow } from "../../lib/types";
 import { I } from "../../components/icons";
-import "../../styles/homebands.css";
+import "../../styles/owner.css";
 
 export type BandId = "now" | "month" | "insights";
 const KEY = "pos.home.bands";
@@ -141,7 +141,8 @@ export function WeekStrip({ rows }: { rows: LedgerRow[] }) {
           const p = d.promised.length;
           const label = [
             d.day === today ? t("Today") : "",
-            dateLabel(d.day, true),
+            // Weekday first, as on the button ("Sat 5"), so the spoken name matches what's visible.
+            `${wd.format(new Date(`${d.day}T00:00:00Z`))} ${dateLabel(d.day, true)}`,
             n ? t("{n} due", { n }) : "",
             p ? t("{n} promised", { n: p }) : "",
             d.amount ? rupees(d.amount) : "",
@@ -158,7 +159,7 @@ export function WeekStrip({ rows }: { rows: LedgerRow[] }) {
               >
                 <span className="wd">
                   {wd.format(new Date(`${d.day}T00:00:00Z`))}
-                </span>
+                </span>{" "}
                 <span className="num">{Number(d.day.slice(8))}</span>
                 <span className="cal-dots" aria-hidden="true">
                   {d.due.slice(0, 3).map((r) => (

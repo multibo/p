@@ -16,6 +16,7 @@ import {
 import { env } from "../core/bindings.ts";
 import { addMonths, monthOf, todayIST } from "../core/util.ts";
 import { syncChargeStatus } from "./data.ts";
+import { cleanLine } from "../../../shared/validate.ts";
 
 /*
  * Meter photos are read by a vision model through the AI Gateway (core/ai.ts). Without an AI key, scanning is
@@ -63,7 +64,7 @@ function parseGuess(raw: unknown): MeterGuess {
   return {
     reading,
     confidence: reading === null ? 0 : confidence,
-    note: String(j.note ?? "").slice(0, 120),
+    note: cleanLine(j.note, 120),
   };
 }
 

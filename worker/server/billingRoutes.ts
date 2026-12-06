@@ -12,7 +12,8 @@ import {
 import { actorOf, roles, type Env } from "./core/auth.ts";
 import { canReadLedger, type Actor } from "./core/access.ts";
 import { body } from "./core/http.ts";
-import { cleanDate, cleanInt, cleanStr, oneOf, todayIST } from "./core/util.ts";
+import { cleanDate, cleanInt, cleanStr, oneOf, todayIST, idParam } from "./core/util.ts";
+import { NEXT_DATE_TOO_LATE, plusYears } from "../../shared/validate.ts";
 import { loadWorkspace, logActivity, syncChargeStatus } from "./domain/data.ts";
 import { flow } from "./domain/automations.ts";
 import { FREQUENCIES } from "./domain/billingRules.ts";
@@ -67,7 +68,7 @@ export function registerBillingRoutes(api: Hono<Env>) {
 
   api.get("/charges/:id/fees", roles("owner", "tenant"), async (c) => {
     const a = actorOf(c);
-    const row = await chargeInWorkspace(a, Number(c.req.param("id")));
+    const row = await chargeInWorkspace(a, idParam(c.req.param("id")));
     if (!row) return c.json({ error: "Charge not found." }, 404);
     const fees = await db
       .select()
@@ -100,7 +101,7 @@ export function registerBillingRoutes(api: Hono<Env>) {
       .from(chargeAdjustments)
       .where(
         and(
-          eq(chargeAdjustments.id, Number(c.req.param("id"))),
+          eq(chargeAdjustments.id, idParam(c.req.param("id"))),
           eq(chargeAdjustments.ownerId, a.ownerId),
         ),
       );
@@ -192,7 +193,7 @@ export function registerBillingRoutes(api: Hono<Env>) {
     const out: Partial<typeof recurringExpenses.$inferInsert> = {};
     if (b.propertyId !== undefined || !cur) {
       const ws = await loadWorkspace(a.ownerId);
-      const p = ws.props.find((x) => x.id === Number(b.propertyId));
+      const p = ws.props.find((x) => x.id === idParam(b.propertyId));
       if (!p) return { error: "Choose a property." };
       out.propertyId = p.id;
     }
@@ -219,6 +220,7 @@ export function registerBillingRoutes(api: Hono<Env>) {
         nextDate < `${Number(todayIST().slice(0, 4)) - 1}${todayIST().slice(4)}`
       )
         return { error: "Choose a date within the last year." };
+      if (nextDate > plusYears(todayIST(), 2)) return { error: NEXT_DATE_TOO_LATE };
       out.nextDate = nextDate;
     }
     if (typeof b.note === "string") out.note = cleanStr(b.note, 200);
@@ -257,7 +259,7 @@ export function registerBillingRoutes(api: Hono<Env>) {
 
   api.patch("/recurring/:id", roles("owner"), async (c) => {
     const a = actorOf(c);
-    const cur = await ownedRule(a, Number(c.req.param("id")));
+    const cur = await ownedRule(a, idParam(c.req.param("id")));
     if (!cur) return c.json({ error: "Recurring expense not found." }, 404);
     const r = await ruleInput(c, a, cur);
     if ("error" in r) return c.json({ error: r.error }, 400);
@@ -277,7 +279,7 @@ export function registerBillingRoutes(api: Hono<Env>) {
 
   api.delete("/recurring/:id", roles("owner"), async (c) => {
     const a = actorOf(c);
-    const cur = await ownedRule(a, Number(c.req.param("id")));
+    const cur = await ownedRule(a, idParam(c.req.param("id")));
     if (!cur) return c.json({ error: "Recurring expense not found." }, 404);
     // Expenses it already logged stay (their recurring_id becomes NULL), so the books don't change.
     await db.delete(recurringExpenses).where(eq(recurringExpenses.id, cur.id));

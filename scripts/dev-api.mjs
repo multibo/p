@@ -10,7 +10,7 @@
 //
 // Routing matches the build output (scripts/vercel-output.mjs): /api/* and the link-preview paths go to the
 // function (worker/vercel.ts), everything else is a file from dist/ or the app shell, with the headers from
-// vercel-headers.json. CRON_SECRET defaults to "dev-cron-secret" here, so the daily cycle can be run by hand:
+// the `headers` list in vercel.json. CRON_SECRET defaults to "dev-cron-secret" here, so the daily cycle can be run by hand:
 //
 //   curl -X POST -H "x-cron-secret: dev-cron-secret" http://localhost:8787/api/cron/daily
 //
@@ -21,7 +21,7 @@ import { extname, join, normalize } from "node:path";
 import { getRequestListener } from "@hono/node-server";
 import { loadEnv, root } from "./lib/env.mjs";
 import { migrate } from "./lib/migrate.mjs";
-import { FUNCTION_ROUTES } from "./vercel-output.mjs";
+import { FUNCTION_ROUTES, readHeaderRules } from "./vercel-output.mjs";
 
 const args = process.argv.slice(2);
 const portArg = args.indexOf("--port");
@@ -59,9 +59,7 @@ if (!existsSync(join(dist, "index.html")))
     "dist/ has no build yet: the API works, the app pages need `npm run build` (or use `npm run dev`).",
   );
 
-const rules = JSON.parse(
-  readFileSync(join(root, "vercel-headers.json"), "utf8"),
-).map((r) => ({
+const rules = readHeaderRules().map((r) => ({
   re: new RegExp(`^${r.source}$`),
   headers: r.headers,
 }));

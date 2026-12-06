@@ -304,11 +304,13 @@ const property = (id: number, name: string): Property => ({
   electricityRate: null,
   waterRate: null,
   createdAt: created,
+  nameKey: name.toLowerCase(),
 });
 const unit = (id: number, label: string, propertyId = 1): Unit => ({
   id,
   propertyId,
   label,
+  labelKey: label.toLowerCase(),
   type: "2BHK",
   baseRent: 10000,
 });

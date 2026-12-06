@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import hi from "../../src/i18n/hi.json" with { type: "json" };
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import {
   addDictionary,
   getLocale,
@@ -140,4 +140,51 @@ test("the scan notes and errors the server can send have a Hindi translation", (
   ];
   assert.ok(texts.length >= 8, `found only ${texts.length} notes and errors`);
   for (const s of texts) assert.ok(dict[s], `no Hindi for "${s}"`);
+});
+
+/*
+ * Every fixed error the server can send reaches the screen through t() (src/lib/api.ts), so each needs Hindi. Found
+ * the way a reader finds them: `error: "…"` literals, `return "…"` from the *Problem() helpers, messages given to
+ * an Error class, and the message constants in shared/validate.ts (plus any constant passed as `error:`). Messages
+ * built from a template literal carry a value and can't be looked up as a whole, so they aren't covered here.
+ */
+test("every fixed error message the server can send has a Hindi translation", () => {
+  // Only reachable by scripts and operators (the cron endpoint and the CSRF guard), never by the app's own screens.
+  const OPS_ONLY = new Set(["Forbidden", "Unknown workspace", "Missing client header."]);
+  const STR = String.raw`"((?:[^"\\]|\\.)*)"`;
+  const files = [
+    ...readdirSync(new URL("../../worker/", import.meta.url), { recursive: true })
+      .map(String)
+      .filter((f) => f.endsWith(".ts"))
+      .map((f) => `worker/${f}`),
+    "shared/validate.ts",
+  ];
+  const constants = new Map<string, string>();
+  const texts = new Map<string, string>();
+  for (const f of files)
+    for (const m of source(f).matchAll(new RegExp(String.raw`\bconst\s+([A-Z][A-Z0-9_]+)\s*=\s*${STR}\s*;`, "g")))
+      constants.set(m[1], m[2]);
+  // A message is a sentence: a capital first, ending in a full stop, question mark or exclamation.
+  const sentence = (s: string) => /^[A-Z]/.test(s) && /[.?!]$/.test(s);
+  for (const f of files) {
+    const s = source(f);
+    for (const re of [
+      new RegExp(String.raw`\berror:\s*\(?\s*${STR}`, "g"),
+      new RegExp(String.raw`\bnew\s+[A-Z]\w*Error\(\s*${STR}`, "g"),
+      new RegExp(String.raw`\breturn\s+"([A-Z][^"\\]{8,}[.?!])"\s*;`, "g"),
+    ])
+      for (const m of s.matchAll(re)) texts.set(m[1], f);
+    for (const m of s.matchAll(/\berror:\s*([A-Z][A-Z0-9_]+)\b/g)) {
+      const v = constants.get(m[1]);
+      if (v) texts.set(v, `${f} (${m[1]})`);
+    }
+    if (f === "shared/validate.ts")
+      for (const m of s.matchAll(new RegExp(String.raw`\bconst\s+([A-Z][A-Z0-9_]+)\s*=\s*${STR}\s*;`, "g")))
+        if (sentence(m[2])) texts.set(m[2], `${f} (${m[1]})`);
+  }
+  assert.ok(texts.size >= 150, `found only ${texts.size} server messages`);
+  const missing = [...texts]
+    .filter(([s]) => !OPS_ONLY.has(s) && !dict[s])
+    .map(([s, where]) => `${where}: "${s}"`);
+  assert.deepEqual(missing, [], `no Hindi for ${missing.length} server messages`);
 });

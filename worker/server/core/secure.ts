@@ -1,6 +1,6 @@
 /**
  * Response hardening for every API response (applied in worker/vercel.ts). Static files get theirs from
- * vercel-headers.json through the build output's routes (scripts/vercel-output.mjs).
+ * the `headers` in vercel.json through the build output's routes (scripts/vercel-output.mjs).
  */
 
 /** True for `/api` and everything under `/api/` (the API routes in worker/server/routes.ts). */

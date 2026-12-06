@@ -104,9 +104,26 @@ import {
 } from "./domain/notifications.ts";
 import {
   isClientKeyConflict,
+  isUniqueConflict,
   KEY_TAKEN,
   offlineKey,
 } from "./core/idempotency.ts";
+import {
+  clip,
+  END_TOO_LATE,
+  expenseDateProblem,
+  nameKey,
+  normalizeOptionalEmail,
+  normalizePhone,
+  normalizeUpiId,
+  normalizeUtr,
+  paymentDateProblem,
+  phoneE164,
+  UTR_USED,
+  plusYears,
+  tenancyDatesProblem,
+  unitKey,
+} from "../../shared/validate.ts";
 import {
   addDays,
   cleanDate,
@@ -121,7 +138,11 @@ import {
   todayIST,
   verifyPin,
   verifySignature,
+  idParam,
+  cleanLine,
+  optionalDate,
 } from "./core/util.ts";
+import { earlierUtrUse } from "./domain/utr.ts";
 import { APP_VERSION } from "./core/version.ts";
 
 const api = new Hono<Env>().basePath("/api");
@@ -348,8 +369,12 @@ api.post("/onboard", async (c) => {
   if (c.get("actor"))
     return c.json({ error: "Your account is already set up." }, 409);
   const b = await body(c);
-  const fullName = cleanStr(b.fullName, 80);
+  const fullName = cleanLine(b.fullName, 80);
   if (!fullName) return c.json({ error: "Enter your name." }, 400);
+  const phone = normalizePhone(b.phone);
+  if (!phone.ok) return c.json({ error: phone.error }, 400);
+  const upiId = normalizeUpiId(b.upiId);
+  if (!upiId.ok) return c.json({ error: upiId.error }, 400);
   // A double tap must not create two workspaces' worth of demo data: only the request that creates the profile seeds.
   const created = await db
     .insert(profiles)
@@ -359,8 +384,8 @@ api.post("/onboard", async (c) => {
       ownerId: user.id,
       fullName,
       email: user.email,
-      phone: cleanStr(b.phone, 20),
-      upiId: cleanStr(b.upiId, 80),
+      phone: phone.value,
+      upiId: upiId.value,
     })
     .onConflictDoNothing()
     .returning({ id: profiles.id });
@@ -570,11 +595,18 @@ api.patch("/profile", roles("owner", "staff", "tenant"), async (c) => {
   const a = actorOf(c);
   const b = await body(c);
   const patch: Partial<typeof profiles.$inferInsert> = {};
-  if (typeof b.fullName === "string" && cleanStr(b.fullName))
-    patch.fullName = cleanStr(b.fullName, 80);
-  if (typeof b.phone === "string") patch.phone = cleanStr(b.phone, 20);
-  if (typeof b.upiId === "string" && a.role === "owner")
-    patch.upiId = cleanStr(b.upiId, 80);
+  if (typeof b.fullName === "string" && cleanLine(b.fullName))
+    patch.fullName = cleanLine(b.fullName, 80);
+  if (typeof b.phone === "string") {
+    const phone = normalizePhone(b.phone);
+    if (!phone.ok) return c.json({ error: phone.error }, 400);
+    patch.phone = phone.value;
+  }
+  if (typeof b.upiId === "string" && a.role === "owner") {
+    const upiId = normalizeUpiId(b.upiId);
+    if (!upiId.ok) return c.json({ error: upiId.error }, 400);
+    patch.upiId = upiId.value;
+  }
   if (b.locale === "en" || b.locale === "hi") patch.locale = b.locale;
   if (Object.keys(patch).length)
     await db.update(profiles).set(patch).where(eq(profiles.id, a.id));
@@ -630,15 +662,52 @@ api.get("/workspace", roles("owner", "staff"), async (c) => {
   });
 });
 
+const PROPERTY_TAKEN = "You already have a property with this name.";
+const UNIT_TAKEN = "This property already has a unit with this name.";
+
+/** Another of the owner's properties already has this name (compared with `nameKey`, so case and spacing don't count). */
+async function propertyNameTaken(ownerId: string, name: string, exceptId = 0) {
+  const key = nameKey(name);
+  const rows = await db
+    .select({ id: properties.id, name: properties.name })
+    .from(properties)
+    .where(eq(properties.ownerId, ownerId));
+  return rows.some((r) => r.id !== exceptId && nameKey(r.name) === key);
+}
+/** Another unit in the property already has this label (compared with `unitKey`: G-1, g1 and "G 1" are one unit). */
+async function unitLabelTaken(propertyId: number, label: string, exceptId = 0) {
+  const key = unitKey(label);
+  const rows = await db
+    .select({ id: units.id, label: units.label })
+    .from(units)
+    .where(eq(units.propertyId, propertyId));
+  return rows.some((r) => r.id !== exceptId && unitKey(r.label) === key);
+}
+
 api.post("/properties", roles("owner"), async (c) => {
   const a = actorOf(c);
   const b = await body(c);
-  const name = cleanStr(b.name, 80);
+  const name = cleanLine(b.name, 80);
   if (!name) return c.json({ error: "Give the property a name." }, 400);
-  const [p] = await db
-    .insert(properties)
-    .values({ ownerId: a.id, name, address: cleanStr(b.address, 200) })
-    .returning();
+  if (await propertyNameTaken(a.ownerId, name))
+    return c.json({ error: PROPERTY_TAKEN }, 409);
+  let p: typeof properties.$inferSelect;
+  try {
+    [p] = await db
+      .insert(properties)
+      .values({
+        ownerId: a.id,
+        name,
+        nameKey: nameKey(name),
+        address: cleanStr(b.address, 200),
+      })
+      .returning();
+  } catch (e) {
+    // Two requests with the same name at once: the other one saved it.
+    if (isUniqueConflict(e, "properties_owner_name_key_uq"))
+      return c.json({ error: PROPERTY_TAKEN }, 409);
+    throw e;
+  }
   await logActivity(a.id, "create", "property", p.id);
   return c.json(p);
 });
@@ -661,23 +730,36 @@ async function ownedUnit(a: Actor, id: number) {
 
 api.patch("/properties/:id", roles("owner"), async (c) => {
   const a = actorOf(c);
-  const p = await ownedProperty(a, Number(c.req.param("id")));
+  const p = await ownedProperty(a, idParam(c.req.param("id")));
   if (!p) return c.json({ error: "Property not found." }, 404);
   const b = await body(c);
-  await db
-    .update(properties)
-    .set({
-      name: cleanStr(b.name, 80) || p.name,
-      address:
-        typeof b.address === "string" ? cleanStr(b.address, 200) : p.address,
-    })
-    .where(eq(properties.id, p.id));
+  // Same rules as creating one: a name that is only spaces or invisible characters is refused, not ignored.
+  if (b.name !== undefined && !cleanLine(b.name, 80))
+    return c.json({ error: "Give the property a name." }, 400);
+  const name = cleanLine(b.name, 80) || p.name;
+  if (name !== p.name && (await propertyNameTaken(a.ownerId, name, p.id)))
+    return c.json({ error: PROPERTY_TAKEN }, 409);
+  try {
+    await db
+      .update(properties)
+      .set({
+        name,
+        nameKey: nameKey(name),
+        address:
+          typeof b.address === "string" ? cleanStr(b.address, 200) : p.address,
+      })
+      .where(eq(properties.id, p.id));
+  } catch (e) {
+    if (isUniqueConflict(e, "properties_owner_name_key_uq"))
+      return c.json({ error: PROPERTY_TAKEN }, 409);
+    throw e;
+  }
   return c.json({ ok: true });
 });
 
 api.delete("/properties/:id", roles("owner"), async (c) => {
   const a = actorOf(c);
-  const p = await ownedProperty(a, Number(c.req.param("id")));
+  const p = await ownedProperty(a, idParam(c.req.param("id")));
   if (!p) return c.json({ error: "Property not found." }, 404);
   const [busy] = await db
     .select({ id: tenancies.id })
@@ -698,49 +780,80 @@ api.delete("/properties/:id", roles("owner"), async (c) => {
 api.post("/units", roles("owner"), async (c) => {
   const a = actorOf(c);
   const b = await body(c);
-  const p = await ownedProperty(a, Number(b.propertyId));
+  const p = await ownedProperty(a, idParam(b.propertyId));
   if (!p) return c.json({ error: "Choose a property." }, 400);
-  const label = cleanStr(b.label, 40);
-  if (!label)
+  const label = cleanLine(b.label, 40);
+  if (!label || !unitKey(label))
     return c.json({ error: "Give the unit a name, like A-101." }, 400);
-  const baseRent = b.baseRent === undefined ? 0 : cleanInt(b.baseRent);
+  const baseRent = b.baseRent === undefined || b.baseRent === "" ? 0 : cleanInt(b.baseRent);
   if (baseRent === null)
     return c.json({ error: "Enter a valid usual rent." }, 400);
-  const [u] = await db
-    .insert(units)
-    .values({
-      propertyId: p.id,
-      label,
-      type: cleanStr(b.type, 20) || "1BHK",
-      baseRent,
-    })
-    .returning();
+  if (await unitLabelTaken(p.id, label))
+    return c.json({ error: UNIT_TAKEN }, 409);
+  let u: typeof units.$inferSelect;
+  try {
+    [u] = await db
+      .insert(units)
+      .values({
+        propertyId: p.id,
+        label,
+        labelKey: unitKey(label),
+        type: cleanLine(b.type, 20) || "1BHK",
+        baseRent,
+      })
+      .returning();
+  } catch (e) {
+    if (isUniqueConflict(e, "units_property_label_key_uq"))
+      return c.json({ error: UNIT_TAKEN }, 409);
+    throw e;
+  }
   return c.json(u);
 });
 
 api.patch("/units/:id", roles("owner"), async (c) => {
   const a = actorOf(c);
-  const row = await ownedUnit(a, Number(c.req.param("id")));
+  const row = await ownedUnit(a, idParam(c.req.param("id")));
   if (!row) return c.json({ error: "Unit not found." }, 404);
   const b = await body(c);
+  // Same rules as creating one: blank usual rent is 0, and a blank label is refused rather than ignored.
   const baseRent =
-    b.baseRent === undefined ? row.u.baseRent : cleanInt(b.baseRent);
+    b.baseRent === undefined
+      ? row.u.baseRent
+      : b.baseRent === ""
+        ? 0
+        : cleanInt(b.baseRent);
   if (baseRent === null)
     return c.json({ error: "Enter a valid usual rent." }, 400);
-  await db
-    .update(units)
-    .set({
-      label: cleanStr(b.label, 40) || row.u.label,
-      type: cleanStr(b.type, 20) || row.u.type,
-      baseRent,
-    })
-    .where(eq(units.id, row.u.id));
+  const typed = cleanLine(b.label, 40);
+  if (b.label !== undefined && (!typed || !unitKey(typed)))
+    return c.json({ error: "Give the unit a name, like A-101." }, 400);
+  const label = typed || row.u.label;
+  if (
+    unitKey(label) !== unitKey(row.u.label) &&
+    (await unitLabelTaken(row.u.propertyId, label, row.u.id))
+  )
+    return c.json({ error: UNIT_TAKEN }, 409);
+  try {
+    await db
+      .update(units)
+      .set({
+        label,
+        labelKey: unitKey(label),
+        type: cleanLine(b.type, 20) || row.u.type,
+        baseRent,
+      })
+      .where(eq(units.id, row.u.id));
+  } catch (e) {
+    if (isUniqueConflict(e, "units_property_label_key_uq"))
+      return c.json({ error: UNIT_TAKEN }, 409);
+    throw e;
+  }
   return c.json({ ok: true });
 });
 
 api.delete("/units/:id", roles("owner"), async (c) => {
   const a = actorOf(c);
-  const row = await ownedUnit(a, Number(c.req.param("id")));
+  const row = await ownedUnit(a, idParam(c.req.param("id")));
   if (!row) return c.json({ error: "Unit not found." }, 404);
   const [busy] = await db
     .select({ id: tenancies.id })
@@ -813,7 +926,7 @@ api.get("/tenants", roles("owner", "staff"), async (c) => {
 
 api.get("/tenants/:id", roles("owner", "staff"), async (c) => {
   const a = actorOf(c);
-  const id = Number(c.req.param("id"));
+  const id = idParam(c.req.param("id"));
   const ws = await loadWorkspace(a.ownerId);
   const t = ws.tenantRows.find((x) => x.id === id);
   if (!t || !canReadTenant(a, { ownerId: t.ownerId, tenantId: t.id }))
@@ -902,6 +1015,31 @@ api.get("/tenants/:id", roles("owner", "staff"), async (c) => {
   });
 });
 
+const SAME_TENANT =
+  "Someone renting from you now has the same phone number or email. Check it isn't the same person, then save again to add them.";
+
+/** A tenant of this owner with an active tenancy and the same phone (any stored shape) or email, or undefined. */
+async function currentTenantWith(ownerId: string, phone: string, email: string) {
+  const rows = await db
+    .selectDistinct({
+      id: tenants.id,
+      fullName: tenants.fullName,
+      phone: tenants.phone,
+      email: tenants.email,
+    })
+    .from(tenants)
+    .innerJoin(tenancies, eq(tenancies.tenantId, tenants.id))
+    .where(and(eq(tenants.ownerId, ownerId), eq(tenancies.status, "active")));
+  const e164 = phone ? phoneE164(phone) : null;
+  return rows
+    .sort((x, y) => x.id - y.id)
+    .find(
+      (r) =>
+        (e164 !== null && phoneE164(r.phone) === e164) ||
+        (email !== "" && r.email.trim().toLowerCase() === email),
+    );
+}
+
 api.post("/tenants", roles("owner"), async (c) => {
   const a = actorOf(c);
   const b = await body(c);
@@ -921,9 +1059,9 @@ api.post("/tenants", roles("owner"), async (c) => {
   };
   const again = await replayed();
   if (again) return again;
-  const fullName = cleanStr(b.fullName, 80);
+  const fullName = cleanLine(b.fullName, 80);
   if (!fullName) return c.json({ error: "Enter the tenant's name." }, 400);
-  const row = await ownedUnit(a, Number(b.unitId));
+  const row = await ownedUnit(a, idParam(b.unitId));
   if (!row) return c.json({ error: "Choose a unit." }, 400);
   const rent = cleanInt(b.rent, 1);
   if (!rent) return c.json({ error: "Enter the monthly rent." }, 400);
@@ -932,22 +1070,39 @@ api.post("/tenants", roles("owner"), async (c) => {
   const endDate = b.endDate ? cleanDate(b.endDate) : null;
   if (b.endDate && !endDate)
     return c.json({ error: "Enter a valid end date." }, 400);
-  if (endDate && endDate < startDate)
-    return c.json({ error: "The end date must be after the start date." }, 400);
+  const datesProblem = tenancyDatesProblem(startDate, endDate, todayIST());
+  if (datesProblem) return c.json({ error: datesProblem }, 400);
+  const phone = normalizePhone(b.phone);
+  if (!phone.ok) return c.json({ error: phone.error }, 400);
+  const email = normalizeOptionalEmail(b.email);
+  if (!email.ok) return c.json({ error: email.error }, 400);
+  const deposit =
+    b.deposit === undefined || b.deposit === "" ? 0 : cleanInt(b.deposit);
+  if (deposit === null) return c.json({ error: "Enter a valid deposit." }, 400);
+  if (b.dueDay !== undefined && b.dueDay !== "" && cleanInt(b.dueDay, 1, 28) === null)
+    return c.json({ error: "The due day must be between 1 and 28." }, 400);
   await ensureCharges(a.ownerId, await loadWorkspace(a.ownerId), true); // ends leases that are past their end date
+  const busyMessage = `${row.u.label} already has an active tenant. End that tenancy first.`;
   const [busy] = await db
     .select()
     .from(tenancies)
     .where(and(eq(tenancies.unitId, row.u.id), eq(tenancies.status, "active")));
-  if (busy)
-    return c.json(
-      {
-        error: `${row.u.label} already has an active tenant. End that tenancy first.`,
-      },
-      409,
-    );
-  const deposit = b.deposit === undefined ? 0 : cleanInt(b.deposit);
-  if (deposit === null) return c.json({ error: "Enter a valid deposit." }, 400);
+  if (busy) return c.json({ error: busyMessage }, 409);
+  // Someone renting now with the same phone or email is probably this person already (added twice, or moving to
+  // another unit): the owner confirms before a second record is made. Two people may share a name.
+  if (b.confirmDuplicate !== true && (phone.value || email.value)) {
+    const same = await currentTenantWith(a.ownerId, phone.value, email.value);
+    if (same)
+      return c.json(
+        {
+          error: SAME_TENANT,
+          code: "possible_duplicate",
+          tenantId: same.id,
+          tenantName: same.fullName,
+        },
+        409,
+      );
+  }
   // A failed tenancy insert must not leave a tenant record with no unit behind, so the tenant is removed again if the
   // second insert fails. (Not one transaction: the client-key conflict below is an expected error, and an error
   // inside a Postgres transaction aborts it.)
@@ -959,8 +1114,8 @@ api.post("/tenants", roles("owner"), async (c) => {
         .values({
           ownerId: a.id,
           fullName,
-          phone: cleanStr(b.phone, 20).replace(/[^\d+]/g, ""),
-          email: cleanStr(b.email, 120),
+          phone: phone.value,
+          email: email.value,
           idNote: cleanStr(b.idNote, 200),
           emergencyContact: cleanStr(b.emergencyContact, 120),
           moveInDate: startDate,
@@ -985,10 +1140,13 @@ api.post("/tenants", roles("owner"), async (c) => {
       });
     } catch (e) {
       await db.delete(tenants).where(eq(tenants.id, created.id));
+      // Another "Add tenant" for the same unit won the race.
+      if (isUniqueConflict(e, "tenancies_active_unit_uq")) return "busy" as const;
       throw e;
     }
     return created;
   })();
+  if (t === "busy") return c.json({ error: busyMessage }, 409);
   if (!t) return (await replayed()) ?? c.json({ error: KEY_TAKEN }, 409);
   await ensureCharges(a.ownerId, undefined, true);
   await logActivity(a.id, "create", "tenant", t.id);
@@ -997,21 +1155,29 @@ api.post("/tenants", roles("owner"), async (c) => {
 
 api.patch("/tenants/:id", roles("owner"), async (c) => {
   const a = actorOf(c);
-  const id = Number(c.req.param("id"));
+  const id = idParam(c.req.param("id"));
   const [t] = await db
     .select()
     .from(tenants)
     .where(and(eq(tenants.id, id), eq(tenants.ownerId, a.ownerId)));
   if (!t) return c.json({ error: "Tenant not found." }, 404);
   const b = await body(c);
+  if (b.fullName !== undefined && !cleanLine(b.fullName, 80))
+    return c.json({ error: "Enter the tenant's name." }, 400);
   const s = (k: string, max: number, cur: string) =>
     typeof b[k] === "string" ? cleanStr(b[k], max) : cur;
+  // The same rules as "Add tenant" (one mobile number in one stored form, a real email or none).
+  const phone = b.phone === undefined ? { ok: true as const, value: t.phone } : normalizePhone(b.phone);
+  if (!phone.ok) return c.json({ error: phone.error }, 400);
+  const email =
+    b.email === undefined ? { ok: true as const, value: t.email } : normalizeOptionalEmail(b.email);
+  if (!email.ok) return c.json({ error: email.error }, 400);
   await db
     .update(tenants)
     .set({
-      fullName: cleanStr(b.fullName, 80) || t.fullName,
-      phone: s("phone", 20, t.phone).replace(/[^\d+]/g, ""),
-      email: s("email", 120, t.email),
+      fullName: cleanLine(b.fullName, 80) || t.fullName,
+      phone: phone.value,
+      email: email.value,
       idNote: s("idNote", 200, t.idNote),
       emergencyContact: s("emergencyContact", 120, t.emergencyContact),
     })
@@ -1031,7 +1197,7 @@ async function ownedTenancy(a: Actor, id: number) {
 
 api.patch("/tenancies/:id", roles("owner"), async (c) => {
   const a = actorOf(c);
-  const tn = await ownedTenancy(a, Number(c.req.param("id")));
+  const tn = await ownedTenancy(a, idParam(c.req.param("id")));
   if (!tn) return c.json({ error: "Tenancy not found." }, 404);
   const b = await body(c);
   const clearing = b.endDate === null || b.endDate === "";
@@ -1045,12 +1211,21 @@ api.patch("/tenancies/:id", roles("owner"), async (c) => {
     return c.json({ error: "Enter a valid end date." }, 400);
   if (endDate && endDate < tn.startDate)
     return c.json({ error: "The end date must be after the start date." }, 400);
-  if (b.dueDay !== undefined && cleanInt(b.dueDay, 1, 28) === null)
+  if (endDate && endDate !== tn.endDate && endDate > plusYears(tn.startDate, 10))
+    return c.json({ error: END_TOO_LATE }, 400);
+  // As in "Add tenant", a blank due day isn't an error: here it keeps the current one.
+  if (b.dueDay !== undefined && b.dueDay !== "" && cleanInt(b.dueDay, 1, 28) === null)
     return c.json({ error: "The due day must be between 1 and 28." }, 400);
   const rent = b.rent === undefined ? tn.rent : cleanInt(b.rent, 1);
   if (rent === null)
     return c.json({ error: "Enter a valid monthly rent." }, 400);
-  const deposit = b.deposit === undefined ? tn.deposit : cleanInt(b.deposit);
+  // Blank deposit is 0, as when the tenant was added.
+  const deposit =
+    b.deposit === undefined
+      ? tn.deposit
+      : b.deposit === ""
+        ? 0
+        : cleanInt(b.deposit);
   if (deposit === null) return c.json({ error: "Enter a valid deposit." }, 400);
   const [after] = await db
     .update(tenancies)
@@ -1069,7 +1244,7 @@ api.patch("/tenancies/:id", roles("owner"), async (c) => {
 
 api.post("/tenancies/:id/end", roles("owner"), async (c) => {
   const a = actorOf(c);
-  const tn = await ownedTenancy(a, Number(c.req.param("id")));
+  const tn = await ownedTenancy(a, idParam(c.req.param("id")));
   if (!tn) return c.json({ error: "Tenancy not found." }, 404);
   if (tn.status !== "active")
     return c.json({ error: "This tenancy has already ended." }, 409);
@@ -1269,7 +1444,7 @@ api.get("/ledger", roles("owner"), async (c) => {
     : undefined;
   const everything = await loadLedger(ws);
   let rows = month ? everything.filter((r) => r.month === month) : everything;
-  const pid = Number(c.req.query("propertyId"));
+  const pid = idParam(c.req.query("propertyId"));
   if (pid) rows = rows.filter((r) => r.propertyId === pid);
   const months = [...new Set(everything.map((r) => r.month))].sort().reverse();
   // Promises, follow-up dates and the last contact on each unpaid month (domain/collections.ts).
@@ -1297,7 +1472,7 @@ async function chargeForActor(a: Actor, id: number) {
 
 api.get("/charges/:id", roles("owner", "tenant"), async (c) => {
   const a = actorOf(c);
-  const row = await chargeForActor(a, Number(c.req.param("id")));
+  const row = await chargeForActor(a, idParam(c.req.param("id")));
   if (!row) return c.json({ error: "Charge not found." }, 404);
   const owner = await ownerProfile(a.ownerId);
   const followUp =
@@ -1312,7 +1487,7 @@ api.get("/charges/:id", roles("owner", "tenant"), async (c) => {
 
 api.post("/charges/:id/payments", roles("owner", "tenant"), async (c) => {
   const a = actorOf(c);
-  const row = await chargeForActor(a, Number(c.req.param("id")));
+  const row = await chargeForActor(a, idParam(c.req.param("id")));
   if (!row) return c.json({ error: "Charge not found." }, 404);
   const b = await body(c);
   // The checks below give friendly messages. The insert re-checks the balance (and, for tenants, that no report is
@@ -1337,12 +1512,16 @@ api.post("/charges/:id/payments", roles("owner", "tenant"), async (c) => {
     if (given && parsed === null)
       return c.json({ error: "Enter a valid amount." }, 400);
     const amount = parsed ?? live.balance;
+    // A UTR that was already used is accepted (the tenant may simply be wrong about which month it was for); the
+    // owner's Confirm card shows the earlier use (`duplicateUtrOn` in the ledger).
+    const utr = normalizeUtr(b.utr);
+    if (!utr.ok) return c.json({ error: utr.error }, 400);
     const id = await insertPaymentIfDue(
       {
         chargeId: row.id,
         amount: Math.min(amount, live.balance),
         method: "upi",
-        utr: cleanStr(b.utr, 40).replace(/\s/g, ""),
+        utr: utr.value,
         status: "pending",
         recordedBy: a.id,
         paidOn: todayIST(),
@@ -1383,17 +1562,29 @@ api.post("/charges/:id/payments", roles("owner", "tenant"), async (c) => {
     );
   const method = oneOf(b.method, ["cash", "bank", "upi"] as const);
   if (!method) return c.json({ error: "Choose how it was paid." }, 400);
-  const givenDate =
-    b.paidOn !== undefined && b.paidOn !== null && b.paidOn !== "";
-  const paidOn = givenDate ? cleanDate(b.paidOn) : todayIST();
+  const paidOn = optionalDate(b.paidOn, todayIST());
   if (!paidOn) return c.json({ error: "Enter a valid date." }, 400);
-  if (paidOn > todayIST())
-    return c.json({ error: "The payment date can't be in the future." }, 400);
+  const tenancyStart =
+    (await loadWorkspace(a.ownerId)).tenancyRows.find(
+      (t) => t.id === row.tenancyId,
+    )?.startDate ?? null;
+  const dateProblem = paymentDateProblem(paidOn, tenancyStart, todayIST());
+  if (dateProblem) return c.json({ error: dateProblem }, 400);
+  const utr = normalizeUtr(b.utr);
+  if (!utr.ok) return c.json({ error: utr.error }, 400);
+  if (utr.value && b.confirmDuplicate !== true) {
+    const used = await earlierUtrUse(a.ownerId, utr.value);
+    if (used)
+      return c.json(
+        { error: UTR_USED, code: "duplicate_utr", paidOn: used.paidOn },
+        409,
+      );
+  }
   const paymentId = await insertPaymentIfDue({
     chargeId: row.id,
     amount,
     method,
-    utr: cleanStr(b.utr, 40),
+    utr: utr.value,
     status: "confirmed",
     recordedBy: a.id,
     paidOn,
@@ -1435,7 +1626,7 @@ async function ownedPayment(a: Actor, id: number) {
 for (const action of ["confirm", "reject"] as const) {
   api.post(`/payments/:id/${action}`, roles("owner"), async (c) => {
     const a = actorOf(c);
-    const p = await ownedPayment(a, Number(c.req.param("id")));
+    const p = await ownedPayment(a, idParam(c.req.param("id")));
     if (!p) return c.json({ error: "Payment not found." }, 404);
     if (p.status !== "pending")
       return c.json({ error: "This payment was already handled." }, 409);
@@ -1517,7 +1708,7 @@ for (const action of ["confirm", "reject"] as const) {
  */
 api.post("/payments/:id/void", roles("owner"), async (c) => {
   const a = actorOf(c);
-  const p = await ownedPayment(a, Number(c.req.param("id")));
+  const p = await ownedPayment(a, idParam(c.req.param("id")));
   if (!p) return c.json({ error: "Payment not found." }, 404);
   if (p.status !== "confirmed")
     return c.json({ error: "Only confirmed payments can be voided." }, 409);
@@ -1553,7 +1744,7 @@ api.post("/payments/:id/void", roles("owner"), async (c) => {
 /** Only payments marked "not received" can be removed. Confirmed ones are voided instead (see above). */
 api.delete("/payments/:id", roles("owner"), async (c) => {
   const a = actorOf(c);
-  const p = await ownedPayment(a, Number(c.req.param("id")));
+  const p = await ownedPayment(a, idParam(c.req.param("id")));
   if (!p) return c.json({ error: "Payment not found." }, 404);
   if (p.status === "confirmed" || p.status === "void") {
     return c.json(
@@ -1703,7 +1894,7 @@ api.post("/requests", roles("owner", "staff", "tenant"), async (c) => {
   const a = actorOf(c);
   const b = await body(c);
   const { ws, unitTenants } = await requestScope(a);
-  let unitId = Number(b.unitId);
+  let unitId = idParam(b.unitId);
   if (a.role === "tenant") {
     const mine = [...unitTenants.entries()]
       .filter(([, ts]) => ts.some((t) => a.tenantIds.includes(t)))
@@ -1796,7 +1987,7 @@ async function readableRequest(a: Actor, id: number) {
 
 api.get("/requests/:id", roles("owner", "staff", "tenant"), async (c) => {
   const a = actorOf(c);
-  const found = await readableRequest(a, Number(c.req.param("id")));
+  const found = await readableRequest(a, idParam(c.req.param("id")));
   if (!found) return c.json({ error: "Request not found." }, 404);
   const { r, ws } = found;
   const comments = await db
@@ -1863,7 +2054,7 @@ api.get("/requests/:id", roles("owner", "staff", "tenant"), async (c) => {
  */
 async function updateRequest(c: Context<Env>) {
   const a = actorOf(c);
-  const found = await readableRequest(a, Number(c.req.param("id")));
+  const found = await readableRequest(a, idParam(c.req.param("id")));
   if (!found) return c.json({ error: "Request not found." }, 404);
   const b = await body(c);
   const patch: Partial<typeof maintenanceRequests.$inferInsert> = {
@@ -1972,7 +2163,7 @@ api.post("/requests/:id/update", roles("owner", "staff"), updateRequest);
 /** The assistant's summary of where a request stands and the next step (AI Gateway, with a template fallback). */
 api.post("/assistant/request/:id", roles("owner", "staff"), async (c) => {
   const a = actorOf(c);
-  const found = await readableRequest(a, Number(c.req.param("id")));
+  const found = await readableRequest(a, idParam(c.req.param("id")));
   if (!found) return c.json({ error: "Request not found." }, 404);
   if (!(await assistantThrottle(a.id)))
     return c.json({ error: SLOW_DOWN }, 429);
@@ -2007,7 +2198,7 @@ api.post("/assistant/request/:id", roles("owner", "staff"), async (c) => {
     assignedName: assignee?.fullName ?? "",
     comments: comments.reverse().map((cm) => ({
       authorName: cm.authorName,
-      body: cm.body.slice(0, 400),
+      body: clip(cm.body, 400),
       on: day(cm.createdAt),
     })),
   };
@@ -2024,7 +2215,7 @@ api.post(
   roles("owner", "staff", "tenant"),
   async (c) => {
     const a = actorOf(c);
-    const found = await readableRequest(a, Number(c.req.param("id")));
+    const found = await readableRequest(a, idParam(c.req.param("id")));
     if (!found) return c.json({ error: "Request not found." }, 404);
     if (!found.canComment)
       return c.json(
@@ -2129,7 +2320,7 @@ api.get("/expenses", roles("owner", "staff"), async (c) => {
 api.post("/expenses", roles("owner", "staff"), async (c) => {
   const a = actorOf(c);
   const b = await body(c);
-  const p = await ownedProperty(a, Number(b.propertyId));
+  const p = await ownedProperty(a, idParam(b.propertyId));
   if (!p) return c.json({ error: "Choose a property." }, 400);
   const amount = cleanInt(b.amount, 1);
   if (!amount) return c.json({ error: "Enter the amount." }, 400);
@@ -2150,6 +2341,11 @@ api.post("/expenses", roles("owner", "staff"), async (c) => {
   };
   const again = await replayed();
   if (again) return again;
+  // Left out means today; given but unreadable ("yesterday", 2026-02-30) is refused, never silently today.
+  const date = optionalDate(b.date, todayIST());
+  if (!date) return c.json({ error: "Enter a valid date." }, 400);
+  const dateProblem = expenseDateProblem(date, todayIST());
+  if (dateProblem) return c.json({ error: dateProblem }, 400);
   let e: typeof expenses.$inferSelect;
   try {
     [e] = await db
@@ -2158,7 +2354,7 @@ api.post("/expenses", roles("owner", "staff"), async (c) => {
         propertyId: p.id,
         category,
         amount,
-        date: cleanDate(b.date) ?? todayIST(),
+        date,
         note: cleanStr(b.note, 300),
         submittedBy: a.id,
         approved: a.role === "owner",
@@ -2199,7 +2395,7 @@ async function ownedExpense(a: Actor, id: number) {
 
 api.post("/expenses/:id/approve", roles("owner"), async (c) => {
   const a = actorOf(c);
-  const e = await ownedExpense(a, Number(c.req.param("id")));
+  const e = await ownedExpense(a, idParam(c.req.param("id")));
   if (!e) return c.json({ error: "Expense not found." }, 404);
   await db
     .update(expenses)
@@ -2210,7 +2406,7 @@ api.post("/expenses/:id/approve", roles("owner"), async (c) => {
 
 api.delete("/expenses/:id", roles("owner", "staff"), async (c) => {
   const a = actorOf(c);
-  const e = await ownedExpense(a, Number(c.req.param("id")));
+  const e = await ownedExpense(a, idParam(c.req.param("id")));
   if (!e) return c.json({ error: "Expense not found." }, 404);
   if (a.role === "staff" && (e.submittedBy !== a.id || e.approved))
     return c.json({ error: "Only the owner can remove this." }, 403);
@@ -2385,7 +2581,7 @@ api.post("/invites/:id/renew", roles("owner"), async (c) => {
     console.error("invite renewal rate limit unavailable", e);
     return c.json({ error: "Invites are temporarily unavailable." }, 503);
   }
-  const id = cleanInt(c.req.param("id"), 1);
+  const id = idParam(c.req.param("id"));
   if (!id) return c.json({ error: "Invite not found." }, 404);
   const [inv] = await db
     .select()
@@ -2434,7 +2630,7 @@ api.post("/invites/:id/renew", roles("owner"), async (c) => {
 
 api.delete("/invites/:id", roles("owner"), async (c) => {
   const a = actorOf(c);
-  const id = cleanInt(c.req.param("id"), 1);
+  const id = idParam(c.req.param("id"));
   if (!id) return c.json({ error: "Invite not found." }, 404);
   await db
     .delete(invites)
@@ -2453,7 +2649,28 @@ registerPaymentRoutes(api);
 registerProofRoutes(api);
 
 api.notFound((c) => c.json({ error: "Not found" }, 404));
+/** The Postgres error code (SQLSTATE) of a failed query, through Drizzle's wrapper. */
+function pgCode(err: unknown): string | null {
+  for (let x: unknown = err, i = 0; x && i < 5; i++) {
+    const code = (x as { code?: unknown }).code;
+    if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return code;
+    x = (x as { cause?: unknown }).cause;
+  }
+  return null;
+}
+/**
+ * Values Postgres can't take (a word where a number goes, an id past int4, a NUL byte, an impossible date) are a
+ * problem with the request, not with the server: 22P02 invalid text, 22003 out of range, 22021/22P05 characters
+ * that can't be stored, 22007/22008 bad dates. Validation catches these first; this is the backstop.
+ */
+const BAD_INPUT_CODES = new Set(["22P02", "22003", "22021", "22P05", "22007", "22008"]);
+
 api.onError((err, c) => {
+  const code = pgCode(err);
+  if (code && BAD_INPUT_CODES.has(code)) {
+    console.warn("refused a value the database can't store", code);
+    return c.json({ error: "Something in this entry isn't valid. Check it and try again." }, 400);
+  }
   console.error(err);
   return c.json(
     { error: "Something went wrong on our side. Please try again." },

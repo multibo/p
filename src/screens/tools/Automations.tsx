@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { parseAmount } from "../../../shared/validate";
 import { api, ApiError, invalidate, useApi } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { monthLabel, relTime, rupees } from "../../lib/format";
@@ -17,6 +18,7 @@ import type {
 import {
   ErrorState,
   Field,
+  FormError,
   Page,
   Row,
   Section,
@@ -27,7 +29,6 @@ import {
 } from "../../components/kit";
 import { I, Icon, type IconName } from "../../components/icons";
 import "../../styles/owner.css";
-import "../../styles/tools.css";
 import { useT } from "../../lib/i18n";
 
 /** The monthly cycle, and which workflow powers each link in it. */
@@ -559,9 +560,18 @@ function LateFeeSettings({
   const mode = f.config.mode ?? 0;
   const [amount, setAmount] = useState(String(f.config.amount ?? 500));
   const [cap, setCap] = useState(String(f.config.cap ?? 0));
-  const n = (v: string) =>
-    Math.max(0, Math.round(Number(v.replace(/[,\s%₹]/g, "")) || 0));
-  const amountN = n(amount);
+  const [err, setErr] = useState("");
+  // Same rules as the server (shared/validate.ts): a mistyped fee is refused, never saved as 0.
+  const read = (v: string, max: number, blank?: number) =>
+    parseAmount(v.replace(/%\s*$/, ""), { min: 0, max, blank });
+  const amountMax = mode === 1 ? 100 : 100_000;
+  const amountRead = read(amount, amountMax);
+  const capRead = read(cap, 1_000_000, 0);
+  const n = (v: string) => {
+    const r = read(v, 1_000_000, 0);
+    return r.ok ? r.value : 0;
+  };
+  const amountN = amountRead.ok ? amountRead.value : 0;
   const example =
     mode === 1
       ? `${amountN}% of the month's rent`
@@ -608,9 +618,12 @@ function LateFeeSettings({
           onChange={(v) => save({ graceDays: v })}
         />
         <div
-          onBlur={() =>
-            amountN !== f.config.amount && save({ amount: amountN })
-          }
+          onBlur={() => {
+            if (!amountRead.ok) return setErr(amountRead.error);
+            setErr("");
+            if (amountRead.value !== f.config.amount)
+              save({ amount: amountRead.value });
+          }}
         >
           <Field
             label={
@@ -627,7 +640,13 @@ function LateFeeSettings({
           />
         </div>
         {mode !== 0 && (
-          <div onBlur={() => n(cap) !== f.config.cap && save({ cap: n(cap) })}>
+          <div
+            onBlur={() => {
+              if (!capRead.ok) return setErr(capRead.error);
+              setErr("");
+              if (capRead.value !== f.config.cap) save({ cap: capRead.value });
+            }}
+          >
             <Field
               label="Cap per month"
               value={cap}
@@ -639,6 +658,7 @@ function LateFeeSettings({
           </div>
         )}
       </div>
+      <FormError text={err} />
     </Section>
   );
 }

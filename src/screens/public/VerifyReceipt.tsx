@@ -7,7 +7,7 @@ import { dateLabel, monthLabel, rupees } from "../../lib/format";
 import type { VerifyResponse } from "../../lib/types";
 import { copyText, Spinner, useToast } from "../../components/kit";
 import { I } from "../../components/icons";
-import "../../styles/verify.css";
+import "../../styles/public.css";
 import { useT } from "../../lib/i18n";
 
 /*
@@ -48,11 +48,13 @@ export default function VerifyReceipt() {
         {t("Skip to result")}
       </a>
       <header className="verify-top">
-        <Link to="/" className="verify-brand" aria-label="pOS home">
+        <Link to="/" className="verify-brand">
           <img src="/icons/icon.svg" alt="" width={34} height={34} />
           <span>
             <b>{t("pOS")}</b>
             <small>{t("Receipt verification")}</small>
+            {/* Spoken after the visible text (voice control matches what it sees). */}
+            <span className="vh">, {t("Home")}</span>
           </span>
         </Link>
         <Link to="/" className="verify-open">

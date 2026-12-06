@@ -160,9 +160,13 @@ function InsightCard({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => haptic()}
-                aria-label={t("Send WhatsApp reminder to {tenantName}", {
-                  tenantName: r.tenantName,
-                })}
+                // Starts with what the button shows, so voice control ("tap Send heads-up") finds it.
+                aria-label={t(
+                  contacts.length > 1
+                    ? "Remind {tenantName} on WhatsApp"
+                    : "Send heads-up to {tenantName} on WhatsApp",
+                  { tenantName: r.tenantName },
+                )}
               >
                 <I.chat />{" "}
                 {contacts.length > 1

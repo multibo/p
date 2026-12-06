@@ -9,6 +9,7 @@ import {
 import { actorOf, roles, type Env } from "./core/auth.ts";
 import type { Actor } from "./core/access.ts";
 import { body } from "./core/http.ts";
+import { tenancyDatesProblem } from "../../shared/validate.ts";
 import {
   addDays,
   addMonths,
@@ -20,6 +21,7 @@ import {
   monthOf,
   oneOf,
   todayIST,
+  idParam,
 } from "./core/util.ts";
 import {
   ensureCharges,
@@ -150,7 +152,7 @@ async function tenancyFor(c: Context<Env>, id: number) {
 /** Lease renewals, holdovers, move-out and deposit settlements. */
 export function registerLeaseRoutes(api: Hono<Env>) {
   api.get("/tenancies/:id/lease", roles("owner", "tenant"), async (c) => {
-    const { a, ws, tn } = await tenancyFor(c, Number(c.req.param("id")));
+    const { a, ws, tn } = await tenancyFor(c, idParam(c.req.param("id")));
     if (!tn) return c.json({ error: "Tenancy not found." }, 404);
     return c.json(await leaseJson(a.ownerId, ws, tn, a.role === "owner"));
   });
@@ -168,7 +170,7 @@ export function registerLeaseRoutes(api: Hono<Env>) {
 
   /** Renewal (new end date, usually new rent) or revision (new rent from a date, same lease). */
   api.post("/tenancies/:id/renew", roles("owner"), async (c) => {
-    const { a, tn } = await tenancyFor(c, Number(c.req.param("id")));
+    const { a, tn } = await tenancyFor(c, idParam(c.req.param("id")));
     if (!tn) return c.json({ error: "Tenancy not found." }, 404);
     const b = await body(c);
     const kind = oneOf(b.kind, ["renewal", "revision"] as const) ?? "renewal";
@@ -195,6 +197,13 @@ export function registerLeaseRoutes(api: Hono<Env>) {
         -1,
       );
     } else if (kind === "renewal") endDate = defaultLeaseEnd(effectiveFrom); // 11 months from the chosen start
+    // The same bounds as a new tenancy (a revision that keeps the current end date isn't held to them again).
+    const datesProblem = tenancyDatesProblem(
+      effectiveFrom,
+      endDate !== tn.endDate ? endDate : null,
+      todayIST(),
+    );
+    if (datesProblem) return c.json({ error: datesProblem }, 400);
     const rent =
       b.rent === undefined || b.rent === "" ? tn.rent : cleanInt(b.rent, 1);
     if (!rent) return c.json({ error: "Enter the monthly rent." }, 400);
@@ -261,7 +270,7 @@ export function registerLeaseRoutes(api: Hono<Env>) {
 
   /** Cancels a scheduled move-out: billing carries on as before (and the move-out month is repriced in full). */
   api.post("/tenancies/:id/move-out/cancel", roles("owner"), async (c) => {
-    const { a, tn } = await tenancyFor(c, Number(c.req.param("id")));
+    const { a, tn } = await tenancyFor(c, idParam(c.req.param("id")));
     if (!tn) return c.json({ error: "Tenancy not found." }, 404);
     if (tn.status !== "active" || !tn.moveOutDate)
       return c.json({ error: "No move-out is scheduled." }, 409);
@@ -292,7 +301,7 @@ export function registerLeaseRoutes(api: Hono<Env>) {
 
   /** The settlement, or a preview of the numbers when none has been started. */
   api.get("/tenancies/:id/settlement", roles("owner"), async (c) => {
-    const { ws, tn } = await tenancyFor(c, Number(c.req.param("id")));
+    const { ws, tn } = await tenancyFor(c, idParam(c.req.param("id")));
     if (!tn) return c.json({ error: "Tenancy not found." }, 404);
     const { u, p, t } = describe(ws, tn);
     let st = await settlementOf(tn.id);
@@ -337,7 +346,7 @@ export function registerLeaseRoutes(api: Hono<Env>) {
    * the next time charges are generated). Idempotent.
    */
   api.post("/tenancies/:id/settlement", roles("owner"), async (c) => {
-    const { a, ws, tn } = await tenancyFor(c, Number(c.req.param("id")));
+    const { a, ws, tn } = await tenancyFor(c, idParam(c.req.param("id")));
     if (!tn) return c.json({ error: "Tenancy not found." }, 404);
     const b = await body(c);
     const moveOutDate = b.moveOutDate
@@ -389,7 +398,7 @@ export function registerLeaseRoutes(api: Hono<Env>) {
       .from(settlements)
       .where(
         and(
-          eq(settlements.id, Number(c.req.param("id"))),
+          eq(settlements.id, idParam(c.req.param("id"))),
           eq(settlements.ownerId, a.ownerId),
         ),
       );
@@ -438,7 +447,7 @@ export function registerLeaseRoutes(api: Hono<Env>) {
       .delete(settlementDeductions)
       .where(
         and(
-          eq(settlementDeductions.id, Number(c.req.param("did"))),
+          eq(settlementDeductions.id, idParam(c.req.param("did"))),
           eq(settlementDeductions.settlementId, found.s.id),
         ),
       );
@@ -542,7 +551,7 @@ export function registerLeaseRoutes(api: Hono<Env>) {
     async (c) => {
       const a = actorOf(c);
       const ws = await loadWorkspace(a.ownerId);
-      const tn = visibleTenancy(ws, a, Number(c.req.param("id")));
+      const tn = visibleTenancy(ws, a, idParam(c.req.param("id")));
       if (!tn) return c.json({ error: "Settlement not found." }, 404);
       const st = await settlementOf(tn.id);
       if (!st || (a.role === "tenant" && st.s.status !== "final"))

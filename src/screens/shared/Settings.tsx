@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../../lib/auth";
 import { api, ApiError, invalidate, useApi } from "../../lib/api";
 import { loginKey } from "../../../shared/loginKey";
+import { passwordProblem } from "../../../shared/validate";
 import { deviceInfo, deviceLabel } from "../../lib/device";
 import { relTime } from "../../lib/format";
 import { validUpiId } from "../../lib/links";
@@ -548,10 +549,8 @@ function PasswordSheet({
 
   async function save() {
     if (!current) return setErr("Enter your current password.");
-    if (next.length < MIN_PASSWORD)
-      return setErr(
-        `Use a new password with at least ${MIN_PASSWORD} characters.`,
-      );
+    const weak = passwordProblem(next);
+    if (weak) return setErr(weak);
     if (next !== confirm) return setErr("The new passwords don't match.");
     setErr("");
     setBusy(true);

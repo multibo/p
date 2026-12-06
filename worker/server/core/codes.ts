@@ -40,6 +40,7 @@ export async function readCode(
   const m = /^([0-9a-z]{1,10})-([\w-]{12})$/.exec(code ?? "");
   if (!m) return null;
   const id = parseInt(m[1], 36);
-  if (!Number.isSafeInteger(id) || id <= 0) return null;
+  // Row ids are Postgres integers; a bigger number would be a database error, not "no such receipt".
+  if (!Number.isSafeInteger(id) || id <= 0 || id > 2_147_483_647) return null;
   return (await safeEqual(m[2], await mac(kind, id))) ? id : null;
 }

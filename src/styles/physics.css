@@ -1,0 +1,689 @@
+/*
+ * Motion physics, imported last so it can tune what the earlier partials set up.
+ *
+ *  - Spring tokens generated from real damped springs (stiffness / damping below), not hand-drawn curves.
+ *  - Presses: a control sinks almost at once under the finger and springs back when it lifts, the way UIKit buttons do.
+ *    (A spring in both directions made a press feel late.)
+ *  - Screens arrive from the direction the person went (lib/ui/motion.ts sets data-enter on .page): push from the right,
+ *    back from the left with a parallax, tabs glide sideways, and an edge swipe back is not animated twice.
+ *  - Sheets follow the finger and the scrim lightens with them; content inside a sheet settles in after it.
+ *  - The large title stretches when pulled down and hands over to a small title in the top bar once it scrolls away.
+ *  - The tab bar's highlight stretches along its path; switches stretch their knob while held.
+ *
+ * Reduced motion (the phone's or Settings → Display) still cuts every duration through components.css;
+ * Lite mode skips the decorative parts here.
+ */
+
+/* ---------- Spring tokens ---------- */
+
+:root {
+  /* Fallbacks for browsers without linear(). */
+  --spring-snappy: cubic-bezier(0.25, 0.9, 0.3, 1);
+  --spring-smooth: cubic-bezier(0.32, 0.72, 0, 1);
+  --spring-bouncy: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --ease-out-quick: cubic-bezier(0.2, 0.75, 0.3, 1);
+  --press-in: cubic-bezier(0.3, 0, 0.5, 1);
+}
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    /* stiffness 380, damping 36 (critically damped): settles in ~330ms, no overshoot. */
+    --spring-snappy: linear(
+      0,
+      0.042 5%,
+      0.139 10%,
+      0.258 15%,
+      0.381 20%,
+      0.497 25%,
+      0.599 30%,
+      0.687 35%,
+      0.759 40%,
+      0.818 45%,
+      0.864 50%,
+      0.9 55%,
+      0.928 60%,
+      0.949 65%,
+      0.964 70%,
+      0.976 75%,
+      0.984 80%,
+      0.989 85%,
+      0.993 90%,
+      0.996 95%,
+      1
+    );
+    /* stiffness 300, damping 20: ~11% overshoot, one soft rebound. For pops and snap-backs. */
+    --spring-bouncy: linear(
+      0,
+      0.098 5%,
+      0.315 10%,
+      0.561 15%,
+      0.779 20%,
+      0.869 22.5%,
+      0.943 25%,
+      1.002 27.5%,
+      1.046 30%,
+      1.077 32.5%,
+      1.097 35%,
+      1.108 40%,
+      1.095 45%,
+      1.071 50%,
+      1.044 55%,
+      1.021 60%,
+      1.004 65%,
+      0.994 70%,
+      0.989 75%,
+      0.988 80%,
+      0.99 85%,
+      0.993 90%,
+      0.996 95%,
+      1
+    );
+  }
+}
+
+/* iOS Safari: no grey flash on tap, and no callout on long press over controls (the app has its own long press). */
+button,
+a,
+.row,
+.tab,
+.chip {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+/* ---------- Presses: sink fast, spring back ---------- */
+
+.btn,
+.circle-btn,
+.pill-btn,
+.chip,
+.action,
+.quick button,
+.mini-btn,
+.proof-chip,
+.ai-scan-card,
+.tab {
+  transition-timing-function: var(--spring-bouncy);
+}
+:is(
+    .btn,
+    .circle-btn,
+    .pill-btn,
+    .chip,
+    .action,
+    .quick button,
+    .mini-btn,
+    .proof-chip,
+    .ai-scan-card,
+    .tab
+  ):active {
+  transition-duration: 80ms;
+  transition-timing-function: var(--press-in);
+}
+.mini-btn:active {
+  transform: scale(0.92);
+}
+/* List rows light up the instant they're touched and fade out after, instead of blinking. */
+button.row,
+a.row,
+.row.tap {
+  transition-duration: 0.4s;
+  transition-timing-function: ease-out;
+}
+button.row:active,
+a.row:active,
+.row.tap:active {
+  transition-duration: 0s;
+}
+
+/* ---------- Screens arrive from where you went ---------- */
+
+/* `backwards` only, so no transform is left on .page afterwards (see base.css: it would trap the fixed navbar). */
+.page[data-enter="push"] {
+  animation: nav-push 0.5s var(--spring-snappy) backwards;
+}
+.page[data-enter="back"] {
+  animation: nav-back 0.46s var(--spring-snappy) backwards;
+}
+.page[data-enter="tab-next"] {
+  animation: nav-tab-next 0.38s var(--spring-snappy) backwards;
+}
+.page[data-enter="tab-prev"] {
+  animation: nav-tab-prev 0.38s var(--spring-snappy) backwards;
+}
+.page[data-enter="swiped"] {
+  animation: nav-swiped 0.22s ease-out backwards;
+}
+.page[data-enter="fade"] {
+  animation: fade-in 0.26s var(--ease-out-quick) backwards;
+}
+@keyframes nav-push {
+  from {
+    transform: translate3d(36%, 0, 0);
+    opacity: 0;
+  }
+  45% {
+    opacity: 1;
+  }
+}
+/* The screen underneath comes back from a little to the left and a little dimmer, as if it had been behind. */
+@keyframes nav-back {
+  from {
+    transform: translate3d(-22%, 0, 0);
+    opacity: 0.35;
+    filter: brightness(0.92);
+  }
+}
+@keyframes nav-tab-next {
+  from {
+    transform: translate3d(7%, 0, 0);
+    opacity: 0;
+  }
+}
+@keyframes nav-tab-prev {
+  from {
+    transform: translate3d(-7%, 0, 0);
+    opacity: 0;
+  }
+}
+@keyframes nav-swiped {
+  from {
+    opacity: 0.6;
+    filter: brightness(0.94);
+  }
+}
+/* Lite mode: a plain cross-fade, no sliding or filters. */
+:root[data-perf="lite"] .page[data-enter] {
+  animation: fade-in 0.2s ease-out backwards;
+}
+
+/* ---------- Edge swipe back ---------- */
+
+/* Move the screen's children rather than .page itself: a translated .page becomes the containing block of its fixed
+   top buttons, which then jumped to the top of a scrolled page mid-swipe. The buttons are fixed themselves, so
+   translating them directly is fine. The leading-edge shadow moves to a fixed strip that rides with the finger. */
+:root[data-edge] .page {
+  translate: none;
+  box-shadow: none;
+}
+:root[data-edge] .page > * {
+  translate: var(--edge, 0px) 0;
+}
+:root[data-edge="settling"] .page > * {
+  transition: translate 0.34s var(--spring-snappy);
+}
+:root[data-edge] .page::before {
+  content: "";
+  position: fixed;
+  z-index: 29;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+  translate: var(--edge, 0px) 0;
+  box-shadow: -14px 0 36px rgba(0, 0, 0, calc(0.2 - var(--edge-p, 0) * 0.08));
+}
+:root[data-edge="settling"] .page::before {
+  transition: translate 0.34s var(--spring-snappy);
+}
+:root[data-perf="lite"][data-edge] .page::before {
+  box-shadow: none;
+}
+
+/* ---------- Sheets ---------- */
+
+/* While dragged, the scrim follows the sheet (kit.tsx sets --sheet-p from 0, open, to 1, off screen). */
+.sheet-root[data-drag] .scrim {
+  animation: none;
+  opacity: calc(1 - var(--sheet-p, 0));
+}
+.sheet-root[data-drag="release"] .scrim {
+  transition: opacity var(--release-ms, 0.3s) var(--ease-out-quick);
+}
+/* The content settles in just behind the sheet, so it reads as one object arriving, not a block appearing. */
+:root:not([data-perf="lite"])
+  .sheet-root:not(.docked)
+  > .sheet:not(.closing)
+  .sheet-body
+  > :nth-child(-n + 6) {
+  animation: sheet-content-in 0.5s var(--spring-snappy) backwards;
+}
+:root:not([data-perf="lite"]) .sheet-body > :nth-child(1) {
+  animation-delay: 60ms;
+}
+:root:not([data-perf="lite"]) .sheet-body > :nth-child(2) {
+  animation-delay: 90ms;
+}
+:root:not([data-perf="lite"]) .sheet-body > :nth-child(3) {
+  animation-delay: 120ms;
+}
+:root:not([data-perf="lite"]) .sheet-body > :nth-child(4) {
+  animation-delay: 150ms;
+}
+:root:not([data-perf="lite"]) .sheet-body > :nth-child(5) {
+  animation-delay: 170ms;
+}
+:root:not([data-perf="lite"]) .sheet-body > :nth-child(6) {
+  animation-delay: 190ms;
+}
+@keyframes sheet-content-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+}
+/* The grabber widens a touch while the sheet is held. */
+.sheet-head::before {
+  transition:
+    width 0.3s var(--spring-bouncy),
+    margin 0.3s var(--spring-bouncy),
+    opacity 0.2s;
+}
+.sheet-root[data-drag=""] .sheet-head::before {
+  width: 44px;
+  margin-left: -22px;
+  opacity: 0.9;
+}
+
+/* ---------- Toast (Dynamic Island) ---------- */
+
+.toast {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  animation-timing-function: var(--spring-bouncy);
+}
+.toast.out {
+  animation-timing-function: cubic-bezier(0.4, 0, 1, 1);
+}
+.toast-pop {
+  animation-timing-function: var(--spring-bouncy);
+}
+
+/* ---------- Pops ---------- */
+
+.tab .badge {
+  animation-timing-function: var(--spring-bouncy);
+}
+.tab[aria-current="page"] svg {
+  animation-timing-function: var(--spring-snappy);
+}
+
+/* ---------- Tab bar: the highlight stretches along its path ---------- */
+
+.tab-lens {
+  transition:
+    transform 0.52s var(--spring-bouncy),
+    opacity 0.2s ease;
+  transform-origin: calc(50% - var(--dir, 1) * 50%) 50%;
+}
+:root:not([data-perf="lite"]) .tab-lens[data-move="a"] {
+  animation: lens-a 0.48s var(--spring-smooth);
+}
+:root:not([data-perf="lite"]) .tab-lens[data-move="b"] {
+  animation: lens-b 0.48s var(--spring-smooth);
+}
+@keyframes lens-a {
+  35% {
+    scale: 1.22 0.9;
+  }
+}
+@keyframes lens-b {
+  35% {
+    scale: 1.22 0.9;
+  }
+}
+/* Side rail (tablets and computers): the highlight travels vertically there, so it stretches along that path instead,
+   from its trailing edge, and lands with the same soft rebound. */
+@media (min-width: 768px) and (min-height: 500px) {
+  .tab-lens {
+    transform-origin: 50% calc(50% - var(--dir, 1) * 50%);
+  }
+  :root:not([data-perf="lite"]) .tab-lens[data-move="a"] {
+    animation: lens-va 0.5s var(--spring-smooth);
+  }
+  :root:not([data-perf="lite"]) .tab-lens[data-move="b"] {
+    animation: lens-vb 0.5s var(--spring-smooth);
+  }
+}
+@keyframes lens-va {
+  35% {
+    scale: 0.97 1.16;
+  }
+}
+@keyframes lens-vb {
+  35% {
+    scale: 0.97 1.16;
+  }
+}
+
+/* ---------- Switches and segmented controls ---------- */
+
+/* Holding a switch stretches its knob toward where it will go, as on iOS. */
+.switch span::after {
+  transition:
+    transform 0.4s var(--spring-bouncy),
+    width 0.3s var(--spring-snappy);
+}
+.switch input:active:not(:disabled) + span::after {
+  width: 33px;
+  transition-duration: 0.4s, 0.15s;
+}
+.switch input:checked:active:not(:disabled) + span::after {
+  transform: translateX(14px);
+}
+.switch span {
+  transition: background-color 0.3s ease;
+}
+/* The segmented control's thumb gives a little while pressed and slides with a spring. */
+.seg::before {
+  transition:
+    transform 0.42s var(--spring-bouncy),
+    scale 0.2s var(--spring-snappy);
+}
+.seg:active::before {
+  scale: 0.96;
+}
+
+/* ---------- Large title ---------- */
+
+/* Pulling the content down (pull to refresh) stretches the large title a little, from its leading edge. */
+.large-title h1 {
+  transform-origin: 0 50%;
+  scale: calc(1 + var(--pull-p, 0) * 0.06);
+}
+:root[data-pull="settling"] .large-title h1,
+:root[data-pull="refreshing"] .large-title h1 {
+  transition: scale 0.48s var(--spring-snappy);
+}
+
+/* The small title in the top bar: hidden until the large title has scrolled away, then fades and rises in. Only
+   where scroll-driven animations exist; elsewhere it stays hidden, as before. */
+.nav-title {
+  position: absolute;
+  left: 50%;
+  top: max(calc(var(--safe-t) + 6px), 12px);
+  height: 44px;
+  line-height: 44px;
+  max-width: calc(100% - 232px);
+  translate: -50% 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--label);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+}
+@supports (animation-timeline: scroll()) {
+  .nav-title {
+    visibility: visible;
+    animation: nav-title-in linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 34px 72px;
+  }
+  @keyframes nav-title-in {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 6px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  /* The large title shrinks and fades a touch as it slides under the top bar. */
+  :root:not([data-perf="lite"]) .large-title h1 {
+    animation: large-title-out linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0 64px;
+  }
+  @keyframes large-title-out {
+    to {
+      opacity: 0.25;
+      transform: scale(0.96);
+    }
+  }
+}
+/* Crowded top bars (three buttons on a side) have no room for it. */
+.navbar:has(.nav-left > :nth-child(3), .nav-right > :nth-child(3)) .nav-title {
+  display: none;
+}
+@media (max-width: 380px) {
+  .nav-title {
+    max-width: calc(100% - 208px);
+    font-size: 16px;
+  }
+}
+/* On the side-rail layouts the bar sits over a wider column; the title stays centred within it. */
+@media (min-width: 768px) and (min-height: 500px) {
+  .nav-title {
+    max-width: calc(100% - 320px);
+  }
+}
+
+/* ---------- Pull to refresh ---------- */
+
+/* The indicator lands with a little bounce instead of stopping dead. */
+:root[data-pull="settling"] .ptr,
+:root[data-pull="refreshing"] .ptr {
+  transition:
+    transform 0.5s var(--spring-bouncy),
+    opacity 0.3s ease;
+}
+
+/* ---------- Wide screens: motion scaled to the canvas ---------- */
+/*
+ * Tablets, laptops and desktops (the side-rail layouts, wide.css).
+ *
+ *  - Distance, not percentage: a 36% push travels 400px+ across a 1200px column, which reads as a heavy slide. On the
+ *    big canvas screens move a short, fixed distance and let the spring do the work.
+ *  - Tabs live in a vertical rail there, so switching tabs moves the screen vertically, in the direction travelled.
+ *  - The two columns settle in one after another, left column first, so the eye lands where reading starts.
+ *  - Sections further down rise softly into place as they scroll into view (scroll-driven, no JavaScript).
+ *  - Things that can be clicked respond to the pointer: cards and tiles lift on hover and sink when pressed.
+ *  - Dialogs and the docked charge pane arrive on a spring instead of a plain ease.
+ *
+ * Lite mode skips the decorative parts; reduce motion (the device's or Settings → Display) cuts them out entirely.
+ */
+@media (min-width: 768px) and (min-height: 500px) {
+  .page[data-enter="push"] {
+    animation-name: nav-push-wide;
+    animation-duration: 0.56s;
+  }
+  .page[data-enter="back"] {
+    animation-name: nav-back-wide;
+    animation-duration: 0.5s;
+  }
+  .page[data-enter="tab-next"] {
+    animation-name: nav-tab-down;
+    animation-duration: 0.44s;
+  }
+  .page[data-enter="tab-prev"] {
+    animation-name: nav-tab-up;
+    animation-duration: 0.44s;
+  }
+  :root[data-perf="lite"] .page[data-enter] {
+    animation: fade-in 0.2s ease-out backwards;
+  }
+
+  /* The columns settle in: each block of a screen rises a few pixels, one after another. `backwards` only, so no
+     transform is left behind (it would trap fixed children, see base.css). An edge-swiped screen is already in
+     place, so it doesn't replay. */
+  :root:not([data-perf="lite"])
+    :is(
+      .page.auto-cols[data-enter]:not([data-enter="swiped"])
+        > :not(.navbar, .large-title, .fab, .bulk-bar, .composer),
+      .page[data-enter]:not([data-enter="swiped"]) :is(.wide-col, .hub-grid) > *
+    ) {
+    animation: col-in 0.62s var(--spring-snappy) backwards;
+  }
+  :root:not([data-perf="lite"])
+    :is(.page.auto-cols[data-enter], .page[data-enter] :is(.wide-col, .hub-grid))
+    > :nth-child(3) {
+    animation-delay: 40ms;
+  }
+  :root:not([data-perf="lite"])
+    :is(.page.auto-cols[data-enter], .page[data-enter] :is(.wide-col, .hub-grid))
+    > :nth-child(4) {
+    animation-delay: 80ms;
+  }
+  :root:not([data-perf="lite"])
+    :is(.page.auto-cols[data-enter], .page[data-enter] :is(.wide-col, .hub-grid))
+    > :nth-child(5) {
+    animation-delay: 120ms;
+  }
+  :root:not([data-perf="lite"])
+    :is(.page.auto-cols[data-enter], .page[data-enter] :is(.wide-col, .hub-grid))
+    > :nth-child(6) {
+    animation-delay: 160ms;
+  }
+  :root:not([data-perf="lite"])
+    :is(.page.auto-cols[data-enter], .page[data-enter] :is(.wide-col, .hub-grid))
+    > :nth-child(n + 7) {
+    animation-delay: 200ms;
+  }
+  /* The right-hand column of the two-column pages starts a beat after the left. */
+  :root:not([data-perf="lite"]) .page[data-enter] .wide-col + .wide-col > * {
+    animation-delay: 70ms;
+  }
+  :root:not([data-perf="lite"]) .page[data-enter] .wide-col + .wide-col > :nth-child(n + 2) {
+    animation-delay: 130ms;
+  }
+  :root:not([data-perf="lite"]) .page[data-enter] .wide-col + .wide-col > :nth-child(n + 4) {
+    animation-delay: 190ms;
+  }
+
+  /* Dialogs land on a spring with a hint of overshoot in scale only, so they feel placed rather than faded in. */
+  .sheet:not(.closing) {
+    animation-name: dialog-in-wide;
+    animation-duration: 0.46s;
+    animation-timing-function: var(--spring-bouncy);
+  }
+  .sheet-root.docked .sheet:not(.closing) {
+    animation: dock-in-wide 0.5s var(--spring-snappy) both;
+  }
+  .sheet-root .scrim {
+    transition: opacity 0.3s ease;
+  }
+}
+
+@keyframes nav-push-wide {
+  from {
+    transform: translate3d(64px, 0, 0);
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes nav-back-wide {
+  from {
+    transform: translate3d(-40px, 0, 0);
+    opacity: 0.3;
+    filter: brightness(0.95);
+  }
+}
+@keyframes nav-tab-down {
+  from {
+    transform: translate3d(0, 22px, 0);
+    opacity: 0;
+  }
+}
+@keyframes nav-tab-up {
+  from {
+    transform: translate3d(0, -22px, 0);
+    opacity: 0;
+  }
+}
+@keyframes col-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.985);
+  }
+}
+@keyframes dialog-in-wide {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.95);
+  }
+  40% {
+    opacity: 1;
+  }
+}
+@keyframes dock-in-wide {
+  from {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0) scale(0.98);
+  }
+  45% {
+    opacity: 1;
+  }
+}
+
+/* Sections below the fold rise into place as they scroll into view. Only the cards and lists inside a section move
+   (not the section itself, whose `translate` pull to refresh and edge swipe use). Content already on screen when the
+   page opens is past the range, so it doesn't replay. */
+@supports (animation-timeline: view()) {
+  @media (min-width: 768px) and (min-height: 500px) and (prefers-reduced-motion: no-preference) {
+    :root:not([data-perf="lite"]):not([data-motion="reduce"])
+      .page
+      .section
+      > :is(.card, .list) {
+      animation: scroll-rise linear both;
+      animation-timeline: view();
+      /* Fully in place once its top is 160px into the screen, however tall it is. */
+      animation-range: entry 0% entry 160px;
+    }
+  }
+}
+@keyframes scroll-rise {
+  from {
+    opacity: 0.35;
+    translate: 0 28px;
+    scale: 0.985;
+  }
+}
+
+/* Pointer devices on wide screens: what can be clicked answers the pointer. */
+@media (min-width: 768px) and (min-height: 500px) and (hover: hover) and (pointer: fine) {
+  :is(a.card, button.card, .choice, .action, .quick button, .hub-tile, .stat.tap, .ai-scan-card) {
+    transition:
+      transform 0.42s var(--spring-bouncy),
+      box-shadow 0.3s ease,
+      background-color 0.15s ease;
+  }
+  :is(a.card, button.card, .choice, .action, .quick button, .hub-tile, .stat.tap, .ai-scan-card):hover {
+    transform: translate3d(0, -2px, 0);
+    box-shadow:
+      var(--card-shadow),
+      0 10px 28px rgba(20, 16, 40, 0.1);
+  }
+  :is(a.card, button.card, .choice, .action, .quick button, .hub-tile, .stat.tap, .ai-scan-card):active {
+    transform: translate3d(0, 0, 0) scale(0.98);
+    transition-duration: 80ms;
+    transition-timing-function: var(--press-in);
+  }
+  /* Rows answer with a soft wash that follows the spring instead of snapping on. */
+  .list > :is(a.row, button.row):hover {
+    background-color: var(--fill-3);
+  }
+  /* The rail's tabs nudge toward the content on hover, so the pointer feels which one it is over. */
+  .tab:not([aria-current="page"]) svg {
+    transition: transform 0.4s var(--spring-bouncy);
+  }
+  .tab:hover:not([aria-current="page"]) svg {
+    transform: translate3d(2px, 0, 0);
+  }
+  .circle-btn:hover {
+    transform: scale(1.06);
+  }
+  .circle-btn:active {
+    transform: scale(0.94);
+  }
+}

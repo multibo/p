@@ -54,7 +54,6 @@ import { FollowBadge } from "./FollowUps";
 import { Band, WeekStrip } from "./HomeBands";
 import { buildInsights } from "../../lib/smart/insights";
 import "../../styles/owner.css";
-import "../../styles/collect.css";
 
 /**
  * Owner Home is a command center, not a status board: the first thing on screen answers "what needs me right now?"
@@ -267,7 +266,25 @@ export default function OwnerHome() {
     <Page
       title={title}
       eyebrow={longToday()}
-      right={settings}
+      right={
+        <>
+          {/* Tablets and computers: "Collect" sits in the toolbar (CSS shows it from 768px and hides the floating button),
+              where the floating one covered the week strip and the cards scrolling under it. */}
+          <button
+            type="button"
+            className="nav-collect"
+            onClick={() => {
+              haptic();
+              setCollecting(true);
+            }}
+            onPointerDown={() => prefetch("/api/ledger")}
+          >
+            <I.plus />
+            {tx("Collect")}
+          </button>
+          {settings}
+        </>
+      }
       search={false}
       wide
     >
@@ -400,10 +417,9 @@ export default function OwnerHome() {
                               haptic();
                               markReminded([c.id]);
                             }}
-                            aria-label={tx(
-                              "Send WhatsApp reminder to {tenantName}",
-                              { tenantName: c.tenantName },
-                            )}
+                            aria-label={tx("Remind {tenantName} on WhatsApp", {
+                              tenantName: c.tenantName,
+                            })}
                           >
                             <I.chat />{" "}
                             <span className="mini-label">{tx("Remind")}</span>
@@ -413,9 +429,10 @@ export default function OwnerHome() {
                           type="button"
                           className="mini-btn"
                           onClick={() => setCharge({ id: c.id, record: true })}
-                          aria-label={tx("Record a payment from {tenantName}", {
-                            tenantName: c.tenantName,
-                          })}
+                          aria-label={tx(
+                            "Paid: record a payment from {tenantName}",
+                            { tenantName: c.tenantName },
+                          )}
                         >
                           <I.rupee /> {tx("Paid")}
                         </button>

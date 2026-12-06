@@ -10,7 +10,7 @@
  *   --kb        height of the keyboard, or 0 (px)
  *   data-kb="open"  while someone is typing into a field on a touch screen
  *
- * The CSS that uses them is in styles/keyboard.css. It also scrolls the focused field into view once the keyboard
+ * The CSS that uses them is in styles/components.css. It also scrolls the focused field into view once the keyboard
  * has finished opening, and lets "Enter" on a phone move to the next field of a sheet instead of doing nothing.
  */
 

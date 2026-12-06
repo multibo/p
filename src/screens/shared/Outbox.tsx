@@ -237,6 +237,18 @@ function EntryRow({
                 {t("Save anyway")}
               </button>
             )}
+            {(e.code === "possible_duplicate" ||
+              e.code === "duplicate_utr") && (
+              <button
+                className="btn tinted sm auto"
+                disabled={busy}
+                onClick={() =>
+                  run(() => retryEntry(e.key, { confirmDuplicate: true }))
+                }
+              >
+                {t("Save anyway")}
+              </button>
+            )}
             {e.kind === "meter" && e.code === "lower" && (
               <button
                 className="btn tinted sm auto"

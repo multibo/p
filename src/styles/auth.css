@@ -151,3 +151,59 @@
   display: inline-flex;
   align-items: center;
 }
+
+/* Heading over the sign-in form: shown beside the intro on tablets and computers, kept for screen readers on phones
+   (where the pOS wordmark sits right above it). */
+.welcome-form-title {
+  margin: 0 0 14px;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-align: center;
+}
+
+/* Phones: the hero art and three perks filled more than a screen, so the sign-in form, what returning owners came
+   for, was below the fold. Smaller art, then the form, then the perks for first-time visitors, then legal links. */
+@media (max-width: 639px) {
+  .welcome-home {
+    display: flex;
+    flex-direction: column;
+  }
+  .welcome-home .welcome-intro,
+  .welcome-home .welcome-form {
+    display: contents;
+  }
+  .welcome-home .welcome-hero {
+    order: 0;
+    padding-bottom: 22px;
+  }
+  .welcome-home .welcome-hero .welcome-art {
+    width: min(74%, 290px);
+    margin-top: -18px;
+  }
+  .welcome-home .welcome-hero h1 {
+    font-size: 38px;
+    line-height: 42px;
+  }
+  .welcome-home .welcome-form-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .welcome-home .welcome-form > * {
+    order: 1;
+  }
+  .welcome-home .perks {
+    order: 2;
+    margin-top: 34px;
+    margin-bottom: 4px;
+  }
+  .welcome-home .welcome-form > .legal-inline {
+    order: 3;
+    margin-top: 12px;
+  }
+}

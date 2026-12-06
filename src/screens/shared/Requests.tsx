@@ -99,7 +99,10 @@ export default function Requests() {
         data
           ? mineAssigned
             ? t("{n} assigned to you", { n: mineAssigned })
-            : t("{n} open", { n: counts.open + counts.in_progress })
+            : counts.in_progress
+              ? // "2 open" read wrong next to the "Open · 1" tab: in-progress requests were counted as open.
+                t("{n} active", { n: counts.open + counts.in_progress })
+              : t("{n} open", { n: counts.open })
           : undefined
       }
       left={

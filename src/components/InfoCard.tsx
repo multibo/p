@@ -8,7 +8,7 @@ import { haptic } from "../lib/ui/perf";
  * Picture cards for the moments worth more than a line of text: an update is ready, what's new, a tip, a note on
  * security, being offline, something that worked or failed. Each scenario has its own small illustration, drawn
  * with CSS and the app's icons (no image files to download), tinted from the theme's tokens, so it looks right in
- * light and dark and under High contrast. Styles: styles/infocard.css.
+ * light and dark and under High contrast. Styles: styles/components.css.
  *
  *   <InfoCard art="update" title="Update ready" text="…" primary={{ label: "Update now", run: install }} />
  *   <InfoCard art="tip" layout="compact" title="…" text="…" onDismiss={hide} />

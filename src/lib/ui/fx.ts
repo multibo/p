@@ -1,5 +1,5 @@
 /**
- * Pointer effects for mouse and trackpad: hero cards get a soft light that follows the pointer (styles/effects.css).
+ * Pointer effects for mouse and trackpad: hero cards get a soft light that follows the pointer (styles/interactions.css).
  * One passive listener, at most one style write per frame, and nothing at all on touch screens.
  */
 export function initPointerGlow() {

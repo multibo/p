@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { parseAmount } from "../../../shared/validate";
 import { useNavigate, useSearchParams } from "react-router";
 import { api, ApiError, invalidate, useApi } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
@@ -446,9 +447,10 @@ function AddExpenseSheet({
   }
 
   async function save() {
-    const n = Math.round(Number(amount.replace(/[,\s]/g, "")));
+    const parsed = parseAmount(amount);
     if (!propertyId) return setErr("Choose the property.");
-    if (!n || n < 1) return setErr("Enter the amount.");
+    if (!parsed.ok) return setErr(parsed.error);
+    const n = parsed.value;
     setBusy(true);
     setErr("");
     try {

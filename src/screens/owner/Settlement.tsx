@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { parseAmount } from "../../../shared/validate";
 import { useParams, useSearchParams } from "react-router";
 import { api, ApiError, invalidate, sharePdf, useApi } from "../../lib/api";
 import { dateLabel, rupees, todayISO } from "../../lib/format";
@@ -604,11 +605,11 @@ function DeductionForm({
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const n = Math.round(Number(amount.replace(/[,\s]/g, "")));
-
   async function save() {
     if (!description.trim()) return setErr("Describe the deduction.");
-    if (!n || n < 1) return setErr("Enter the amount.");
+    const parsed = parseAmount(amount);
+    if (!parsed.ok) return setErr(parsed.error);
+    const n = parsed.value;
     setBusy(true);
     setErr("");
     try {

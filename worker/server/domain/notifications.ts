@@ -10,6 +10,7 @@ import {
   units,
 } from "../../db/index.ts";
 import { env } from "../core/bindings.ts";
+import { clip } from "../../../shared/validate.ts";
 import { sendPush } from "../core/webpush.ts";
 
 /*
@@ -61,8 +62,10 @@ export async function notify(items: NotifyInput[]): Promise<number[]> {
       ownerId: i.ownerId,
       recipientId: i.recipientId,
       kind: i.kind,
-      title: i.title.slice(0, 140),
-      body: (i.body ?? "").slice(0, 400),
+      // Titles and bodies quote what people typed (request titles, comments): cut at a character boundary, so an
+      // emoji or Hindi letter is never split in half (an unpaired surrogate breaks push payloads).
+      title: clip(i.title, 140),
+      body: clip(i.body ?? "", 400),
       url: i.url ?? "/",
       entity: i.entity ?? "",
       entityId: i.entityId == null ? null : String(i.entityId),

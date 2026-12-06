@@ -1,4 +1,6 @@
 import { base64url, fromBase64url } from "./password.ts";
+import { cleanText, isoDate, parseWhole } from "../../../shared/validate.ts";
+export { cleanLine, idParam } from "../../../shared/validate.ts";
 export { hashPin, verifyPin } from "./password.ts";
 
 /*
@@ -194,31 +196,32 @@ export async function safeEqual(a: string, b: string): Promise<boolean> {
   return diff === 0 && a.length === b.length;
 }
 
+/**
+ * Free text from a request, ready to store (shared/validate.ts `cleanText`): no NUL or other control characters
+ * (Postgres refuses NUL, which would be a 500), no zero-width or bidi characters, no half emoji, trimmed and cut to
+ * `max` without splitting a character. Line breaks are kept; one-line fields use `cleanLine`.
+ */
 export function cleanStr(v: unknown, max = 500): string {
-  return typeof v === "string" ? v.trim().slice(0, max) : "";
+  return cleanText(v, max);
 }
+/**
+ * A whole number from a request, or null when it isn't one or falls outside `min`..`max`. Read strictly
+ * (shared/validate.ts `parseAmount`): "1e5", "0x1F4", "5000 6000", "10.000" and decimals are refused, never guessed.
+ */
 export function cleanInt(
   v: unknown,
   min = 0,
   max = 100_000_000,
 ): number | null {
-  const n =
-    typeof v === "number"
-      ? v
-      : typeof v === "string" && v.trim() !== ""
-        ? Number(v)
-        : NaN;
-  if (!Number.isFinite(n)) return null;
-  const r = Math.round(n);
-  return r < min || r > max ? null : r;
+  return parseWhole(v, min, max);
 }
+/** A real calendar date in YYYY-MM-DD, or null. */
 export function cleanDate(v: unknown): string | null {
-  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
-  const date = new Date(v);
-  return Number.isFinite(date.getTime()) &&
-    date.toISOString().slice(0, 10) === v
-    ? v
-    : null;
+  return isoDate(v);
+}
+/** A date the caller may leave out: absent (undefined, null or "") is `fallback`; given but unreadable is null. */
+export function optionalDate(v: unknown, fallback: string): string | null {
+  return v === undefined || v === null || v === "" ? fallback : isoDate(v);
 }
 export function oneOf<T extends string>(
   v: unknown,

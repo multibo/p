@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { parseAmount } from "../../../shared/validate";
 import { api, ApiError, useApi } from "../../lib/api";
 import { dateLabel, rupees, todayISO } from "../../lib/format";
 import {
@@ -25,7 +26,7 @@ import {
   useToast,
 } from "../../components/kit";
 import { I, Icon } from "../../components/icons";
-import "../../styles/collect.css";
+import "../../styles/owner.css";
 
 /** The small pill on a ledger line: promise missed, promised Fri 5 Dec, follow up today, on hold, reminded. */
 export function FollowBadge({ f }: { f: FollowUp | null | undefined }) {
@@ -120,10 +121,9 @@ export function LogFollowUpSheet({
     const input: FollowInput = { kind, note: note.trim() };
     if (kind === "promise") {
       input.promiseOn = promiseOn;
-      const n = Number(amount.replace(/[,\s]/g, ""));
-      if (amount.trim() && (!Number.isFinite(n) || n <= 0))
-        return setErr(t("Enter a valid amount."));
-      if (amount.trim() && !many) input.promiseAmount = Math.round(n);
+      const parsed = parseAmount(amount, { blank: 0 });
+      if (!parsed.ok) return setErr(t(parsed.error));
+      if (parsed.value > 0 && !many) input.promiseAmount = parsed.value;
     } else if (followUpOn) input.followUpOn = followUpOn;
     if (kind === "snooze" && !followUpOn)
       return setErr(t("Pick when to follow up."));

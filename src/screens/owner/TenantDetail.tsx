@@ -13,6 +13,13 @@ import {
   todayISO,
 } from "../../lib/format";
 import { telLink, whatsappLink } from "../../lib/links";
+import {
+  normalizeOptionalEmail,
+  normalizePhone,
+  parseWhole,
+  UNUSUAL_RENT,
+  unusualRent,
+} from "../../../shared/validate";
 import { markReminded, smartReminder } from "../../lib/followups";
 import type { TenantDetailResponse } from "../../lib/types";
 import { onTimeStreak } from "../../lib/streak";
@@ -632,10 +639,18 @@ function EditTenantSheet({
 
   async function save() {
     if (!f.fullName.trim()) return setErr("Enter the tenant's name.");
+    // The same checks as Add tenant and the server (shared/validate.ts).
+    const phone = normalizePhone(f.phone);
+    if (!phone.ok) return setErr(phone.error);
+    const email = normalizeOptionalEmail(f.email);
+    if (!email.ok) return setErr(email.error);
     setBusy(true);
     setErr("");
     try {
-      await api(`/api/tenants/${t.id}`, { method: "PATCH", body: f });
+      await api(`/api/tenants/${t.id}`, {
+        method: "PATCH",
+        body: { ...f, phone: phone.value, email: email.value },
+      });
       refreshRent();
       invalidate("/api/workspace", "/api/requests");
       toast("Details saved");
@@ -740,17 +755,24 @@ function TenancyForm({
   const [ending, setEnding] = useState(false);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
+  /** The unusual rent/deposit the owner was already warned about (saved on the second tap), as in Add tenant. */
+  const [warned, setWarned] = useState("");
 
   async function save() {
-    const d = Number(dueDay);
+    const d = parseWhole(dueDay, 1, 28);
     const monthlyRent = parseRentAmount(rent, 1);
     const depositAmount = parseRentAmount(deposit);
     if (monthlyRent === null) return setErr("Enter a valid monthly rent.");
     if (depositAmount === null) return setErr("Enter a valid deposit.");
-    if (!Number.isInteger(d) || d < 1 || d > 28)
-      return setErr("The due day must be between 1 and 28.");
+    if (d === null) return setErr("The due day must be between 1 and 28.");
     if (endDate && endDate < tn.startDate)
       return setErr("The end date must be after the start date.");
+    const unusual = unusualRent(monthlyRent, depositAmount);
+    const changed = monthlyRent !== tn.rent || depositAmount !== tn.deposit;
+    if (unusual && changed && warned !== `${monthlyRent}/${depositAmount}`) {
+      setWarned(`${monthlyRent}/${depositAmount}`);
+      return setErr(UNUSUAL_RENT[unusual]);
+    }
     setBusy("save");
     setErr("");
     try {

@@ -18,7 +18,6 @@ import {
 } from "../../components/kit";
 import { I } from "../../components/icons";
 import "../../styles/tenant.css";
-import "../../styles/scan.css";
 import { useT } from "../../lib/i18n";
 
 /** Remembers that the UPI app was opened, so a return to pOS (even after the phone reloads it) can ask how it went. */

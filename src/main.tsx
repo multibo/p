@@ -9,6 +9,7 @@ import { loadDictionary, setDictionaryLoader } from "./lib/i18n";
 import { initSounds } from "./lib/ui/sound";
 import { initPointerGlow } from "./lib/ui/fx";
 import { initChrome } from "./lib/ui/chrome";
+import { initTouchPress } from "./lib/ui/motion";
 import { startAppUpdates } from "./lib/sync/appUpdate";
 import "./styles/global.css";
 
@@ -18,6 +19,7 @@ initKeyboard();
 initSounds();
 initPointerGlow();
 initChrome();
+initTouchPress();
 // Start waking the API now so its cold start overlaps with the app starting, not with the first request.
 warmApi();
 

@@ -11,8 +11,8 @@
  *   /               the app's own card, with an absolute image URL (WhatsApp ignores relative ones)
  *
  * The browser gets the very same app shell, so the app itself is unaffected. Any lookup error falls back to the
- * generic card instead of failing the page. Static headers (vercel-headers.json) don't reach function responses, so the
- * page's security headers are set here (PAGE_HEADERS, kept identical to vercel-headers.json by a unit test).
+ * generic card instead of failing the page. Static headers (vercel.json `headers`) don't reach function responses, so the
+ * page's security headers are set here (PAGE_HEADERS, kept identical to the `headers` in vercel.json by a unit test).
  */
 import { eq } from "drizzle-orm";
 import { db, documents, invites, properties, units } from "../db/index.ts";
@@ -29,7 +29,7 @@ export interface Preview {
   imageAlt: string;
 }
 
-/** Same values as the `/(.*)` block in vercel-headers.json (tests/unit/preview.test.ts keeps them in step). */
+/** Same values as the `/(.*)` block in the `headers` in vercel.json (tests/unit/preview.test.ts keeps them in step). */
 export const PAGE_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { parseAmount } from "../../../shared/validate";
 import { api, ApiError, invalidate, useApi } from "../../lib/api";
 import { dateLabel, rupees, todayISO } from "../../lib/format";
 import type {
@@ -282,9 +283,10 @@ function RuleForm({
   const [err, setErr] = useState("");
 
   async function save() {
-    const n = Math.round(Number(amount.replace(/[,\s]/g, "")));
+    const parsed = parseAmount(amount);
     if (!propertyId) return setErr("Choose the property.");
-    if (!n || n < 1) return setErr("Enter the amount.");
+    if (!parsed.ok) return setErr(parsed.error);
+    const n = parsed.value;
     if (!nextDate) return setErr("Enter the date it's next due.");
     setBusy("save");
     setErr("");

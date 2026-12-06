@@ -1,3 +1,9 @@
+/*
+ * Owner screens: Home, Rent, collections, the rent calendar, tools (Reports, Meters, Documents, Automations) and Home bands. Loaded with the screens that use it.
+ */
+
+/* ==== Owner screens ================================================================================================= */
+
 /* Owner screens: dashboard, ledger, tenants, more, locked previews. */
 .amount-sm {
   font-family: var(--font-display);
@@ -128,9 +134,22 @@
   padding: 12px 14px;
   border-radius: 18px;
 }
+.summary-strip .stat {
+  container-type: inline-size;
+  min-width: 0;
+}
+/* Sized to the tile, not the screen: lakh amounts (₹1,18,057) ran into the tile's edge on 360px phones. */
 .summary-strip .stat .v {
   font-size: clamp(16px, 5.2vw, 19px);
+  font-size: clamp(13px, 18.5cqi, 19px);
   line-height: 24px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (max-width: 380px) {
+  .summary-strip .stat {
+    padding: 11px 11px;
+  }
 }
 
 .profile-head {
@@ -425,6 +444,25 @@
 .utr-box.has-utr {
   background: color-mix(in srgb, var(--purple) 10%, var(--fill-3));
 }
+/* A claim whose UTR another payment already used: worth checking before confirming. */
+.utr-dup {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--orange-tint);
+  color: var(--orange-text);
+  font-size: 14px;
+  line-height: 19px;
+}
+.utr-dup svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
 .await-actions {
   display: flex;
   gap: 8px;
@@ -588,7 +626,8 @@
   min-width: 0;
 }
 .inbox-row .row-actions {
-  padding-right: 10px;
+  /* Lines up with the View and Send pills on the rows below. */
+  padding-right: 16px;
   gap: 6px;
 }
 .mini-btn {
@@ -615,7 +654,7 @@
 }
 .mini-btn.wa-btn {
   background: color-mix(in srgb, #25d366 18%, transparent);
-  color: #128a43;
+  color: #0a6b33; /* #128a43 was 3.9:1 on its tint; this passes AA (≥4.5:1). */
 }
 /* On phones the WhatsApp button is icon-only so the tenant's name and amount stay readable. */
 @media (max-width: 430px) {
@@ -859,4 +898,1313 @@
 }
 .banner .btn.sm {
   flex: none;
+}
+
+/* ==== Collections =================================================================================================== */
+
+/* Rent collection: follow-up badges and the log sheet (screens/owner/FollowUps.tsx), the collection round
+   (screens/owner/Round.tsx) and bulk selection on the Rent list. */
+
+.follow-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--gray-tint);
+  color: var(--gray-text);
+}
+.follow-badge svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+.follow-badge.red {
+  background: var(--red-tint);
+  color: var(--red-text);
+}
+.follow-badge.purple {
+  background: var(--purple-tint);
+  color: var(--purple-text);
+}
+.follow-badge.orange {
+  background: var(--orange-tint);
+  color: var(--orange-text);
+}
+.follow-badge.blue {
+  background: var(--accent-tint);
+  color: var(--accent-press);
+}
+.follow-badge.green {
+  background: var(--green-tint);
+  color: var(--green-text);
+}
+
+.follow-who {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  background: var(--bg-elevated);
+  box-shadow: var(--card-shadow);
+  font-size: 16px;
+}
+.follow-who span {
+  color: var(--label-2);
+  font-size: 15px;
+}
+
+.follow-kinds {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.follow-kind {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 6px;
+  border-radius: var(--r-md);
+  background: var(--bg-elevated);
+  box-shadow: var(--card-shadow);
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--label);
+  text-align: center;
+  transition:
+    transform 0.2s var(--spring),
+    box-shadow 0.2s ease;
+}
+.follow-kind:active {
+  transform: scale(0.96);
+}
+.follow-kind[aria-checked="true"] {
+  box-shadow:
+    var(--card-shadow),
+    inset 0 0 0 2px var(--accent);
+  color: var(--accent-press);
+}
+.follow-dates {
+  margin: 0;
+  padding: 2px 0 4px;
+}
+
+.follow-quick {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 8px;
+}
+.follow-quick .btn {
+  padding: 0 8px;
+  font-size: 14px;
+}
+
+.follow-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 4px 14px;
+  border-radius: var(--r-md);
+  background: var(--bg-elevated);
+  box-shadow: var(--card-shadow);
+}
+.follow-timeline li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 0;
+}
+.follow-timeline li + li {
+  border-top: 0.5px solid var(--separator);
+}
+.follow-timeline .f-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: #fff;
+}
+.follow-timeline .f-dot svg {
+  width: 15px;
+  height: 15px;
+}
+.follow-timeline .grow {
+  flex: 1;
+  min-width: 0;
+}
+.follow-timeline .what {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.follow-timeline .note {
+  font-size: 14px;
+  line-height: 19px;
+  color: var(--label);
+  margin-top: 2px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.follow-timeline .when {
+  font-size: 13px;
+  color: var(--label-3);
+  margin-top: 2px;
+}
+.follow-del {
+  flex: none;
+  min-width: 32px;
+  height: 32px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  color: var(--label-3);
+  font-size: 13px;
+  font-weight: 600;
+}
+.follow-del svg {
+  width: 16px;
+  height: 16px;
+}
+.follow-del.armed {
+  padding: 0 10px;
+  background: var(--red-tint);
+  color: var(--red-text);
+}
+
+/* ---------- Rent: start the round, bulk selection ---------- */
+
+.round-cta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 22px;
+  text-align: left;
+  color: var(--on-accent, #fff);
+  background:
+    radial-gradient(
+      120% 120% at 100% 0%,
+      color-mix(in srgb, #fff 18%, transparent),
+      transparent 55%
+    ),
+    linear-gradient(
+      135deg,
+      var(--accent-fill),
+      color-mix(in srgb, var(--accent-fill) 70%, var(--purple-fill))
+    );
+  box-shadow: var(--card-shadow);
+  transition: transform 0.2s var(--spring);
+}
+.round-cta:active {
+  transform: scale(0.98);
+}
+.round-cta .icon-sq {
+  background: color-mix(in srgb, #fff 22%, transparent);
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+.round-cta .grow {
+  flex: 1;
+  min-width: 0;
+}
+.round-cta b {
+  display: block;
+  font-size: 17px;
+  line-height: 22px;
+}
+.round-cta span.sub {
+  display: block;
+  font-size: 14px;
+  line-height: 19px;
+  opacity: 0.9;
+}
+.round-cta .chev {
+  width: 18px;
+  height: 18px;
+  opacity: 0.8;
+}
+
+.row .pick {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  flex: none;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 0 0 1.5px var(--label-3);
+  color: #fff;
+  transition: background 0.15s ease;
+}
+.row .pick svg {
+  width: 15px;
+  height: 15px;
+}
+.row[aria-pressed="true"] .pick {
+  background: var(--accent-fill);
+  box-shadow: none;
+}
+.row[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.list .row:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.bulk-bar.multi {
+  flex-wrap: wrap;
+  padding: 10px 12px 12px;
+  border-radius: 24px;
+  gap: 8px;
+}
+.bulk-bar.multi .grow {
+  flex-basis: 100%;
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 6px 0;
+}
+.bulk-bar.multi .acts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  width: 100%;
+}
+.bulk-bar.multi .acts .btn {
+  padding: 0 4px;
+  height: 44px;
+  font-size: 13px;
+  flex-direction: column;
+  gap: 0;
+  line-height: 15px;
+}
+.bulk-bar.multi .acts .btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ---------- The collection round ---------- */
+
+.round-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--label-2);
+}
+.round-progress .bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--fill-2);
+  overflow: hidden;
+}
+.round-progress .bar i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--green-fill);
+  transition: width 0.4s var(--spring);
+}
+
+.round-card {
+  padding: 18px;
+  border-radius: var(--r-xl, 26px);
+  background: var(--bg-elevated);
+  box-shadow: var(--card-shadow);
+  animation: round-in 0.4s var(--spring) both;
+}
+@keyframes round-in {
+  from {
+    transform: translateX(28px);
+    opacity: 0;
+  }
+}
+:root[data-perf="lite"] .round-card {
+  animation: none;
+}
+.round-card .who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.round-card .who .grow {
+  flex: 1;
+  min-width: 0;
+}
+/* Only the text column is styled here. The Avatar is a <span> too, so a bare `.who span` rule would override its
+   centred layout, size and white initials (specificity beats `.avatar`). */
+.round-card .who .grow > b {
+  display: block;
+  font-size: 19px;
+  line-height: 24px;
+  color: var(--label);
+}
+.round-card .who .grow > span {
+  display: block;
+  font-size: 14px;
+  color: var(--label-2);
+}
+.round-card .amt {
+  margin-top: 14px;
+  font-family: var(--font-display);
+  font-size: 36px;
+  line-height: 42px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.round-card .amt small {
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--label-2);
+  letter-spacing: 0;
+  margin-left: 6px;
+}
+.round-card .why {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.round-card .last {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--fill-3);
+  font-size: 14px;
+  line-height: 19px;
+  color: var(--label-2);
+}
+.round-card .last b {
+  color: var(--label);
+  font-weight: 600;
+}
+.round-acts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 16px;
+}
+.round-acts .btn {
+  flex-direction: column;
+  gap: 2px;
+  height: 64px;
+  padding: 0 4px;
+  font-size: 14px;
+  line-height: 17px;
+}
+.round-acts .btn svg {
+  width: 22px;
+  height: 22px;
+}
+.round-after {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--accent-tint);
+}
+.round-after p {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--accent-press);
+}
+.round-after .btn-row {
+  flex-wrap: wrap;
+}
+.round-after .btn-row .btn {
+  font-size: 14px;
+  padding: 0 10px;
+}
+.round-skip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.round-skip .btn {
+  flex: 1 1 auto;
+  min-width: 72px;
+  padding: 0 8px;
+  font-size: 14px;
+}
+.round-filters {
+  margin-bottom: 10px;
+}
+.round-draft {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--fill-3);
+}
+.round-draft textarea {
+  width: 100%;
+  min-height: 76px;
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--bg-elevated);
+  color: var(--label);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  resize: vertical;
+}
+.round-draft-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.round-done {
+  text-align: center;
+  padding: 24px 18px 20px;
+  border-radius: var(--r-xl, 26px);
+  background:
+    radial-gradient(
+      110% 90% at 100% 0%,
+      color-mix(in srgb, var(--green) 20%, transparent),
+      transparent 58%
+    ),
+    var(--bg-elevated);
+  box-shadow: var(--card-shadow);
+}
+.round-done .big {
+  font-family: var(--font-display);
+  font-size: 34px;
+  line-height: 40px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin: 6px 0 2px;
+}
+.round-done .icon-sq {
+  margin: 0 auto 8px;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: var(--green-fill);
+}
+.round-done .icon-sq svg {
+  width: 28px;
+  height: 28px;
+}
+.round-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 16px;
+}
+.round-stats div {
+  padding: 10px 4px;
+  border-radius: 14px;
+  background: var(--fill-3);
+}
+.round-stats b {
+  display: block;
+  font-size: 20px;
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.round-stats span {
+  font-size: 12px;
+  color: var(--label-2);
+}
+.outcome {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+
+/* ==== Rent calendar ================================================================================================= */
+
+/* Rent calendar (screens/owner/RentCalendar.tsx). Uses the status colours from base.css. */
+
+.cal-card {
+  padding: 14px 12px 12px;
+  background:
+    radial-gradient(
+      120% 70% at 0% 0%,
+      color-mix(in srgb, var(--accent) 9%, transparent),
+      transparent 60%
+    ),
+    var(--bg-elevated);
+}
+.cal-head {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 0 2px 10px;
+}
+.cal-nav {
+  width: 36px;
+  height: 36px;
+}
+.cal-nav svg {
+  width: 18px;
+  height: 18px;
+}
+.cal-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  text-align: center;
+}
+.cal-title strong {
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+.cal-progress {
+  height: 5px;
+  border-radius: 3px;
+  background: var(--fill-3);
+  overflow: hidden;
+  margin: 0 4px 12px;
+}
+.cal-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--green), var(--mint));
+  transform-origin: left;
+  transition: transform 0.6s var(--spring);
+}
+
+.cal-grid {
+  display: grid;
+  /* minmax(0, 1fr): an aspect-ratio cell's automatic minimum size would otherwise widen the columns past the card */
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.cal-wd {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--label-2);
+  padding: 2px 0 6px;
+}
+.cal-day {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 1 / 1.08;
+  min-height: 42px;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--label);
+  font-variant-numeric: tabular-nums;
+  transition:
+    transform 0.25s var(--spring),
+    background-color 0.2s;
+}
+.cal-day.blank {
+  pointer-events: none;
+}
+.cal-day .num {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+}
+.cal-day.past:not(.busy) .num {
+  color: var(--label-2);
+}
+.cal-day.busy {
+  background: var(--fill-3);
+}
+.cal-day.busy .num {
+  font-weight: 650;
+}
+.cal-day:active {
+  transform: scale(0.92);
+}
+.cal-day.today .num {
+  color: var(--accent);
+  font-weight: 750;
+}
+.cal-day.today::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 11px;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 55%, transparent);
+  pointer-events: none;
+}
+.cal-day.on {
+  background: var(--accent-fill);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.cal-day.on .num {
+  color: var(--on-accent);
+}
+.cal-day.on::after {
+  display: none;
+}
+.cal-day.on .dot {
+  box-shadow: 0 0 0 1.5px var(--accent-fill);
+}
+.cal-day:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.cal-dots {
+  display: flex;
+  gap: 3px;
+  height: 6px;
+  align-items: center;
+}
+.dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--label-3);
+  flex: none;
+}
+.dot.s-overdue {
+  background: var(--red);
+}
+.dot.s-due,
+.dot.s-partial {
+  background: var(--orange);
+}
+.dot.s-awaiting {
+  background: var(--purple);
+}
+.dot.s-paid {
+  background: var(--green);
+}
+.dot.s-upcoming {
+  background: var(--label-3);
+}
+.dot.promise {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.6px var(--accent);
+}
+.cal-day.on .dot.promise {
+  box-shadow: inset 0 0 0 1.6px #fff;
+}
+
+.cal-legend {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 10px 4px 0;
+  border-top: 0.5px solid var(--separator);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12px;
+  color: var(--label-2);
+}
+.cal-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cal-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 0 var(--gap) 22px;
+}
+.cal-stats .k {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+.cal-stats .v {
+  font-size: 17px;
+  margin-top: 2px;
+}
+
+@media (max-width: 360px) {
+  .cal-day {
+    min-height: 36px;
+    border-radius: 11px;
+  }
+  .cal-stats .v {
+    font-size: 15px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cal-progress span,
+  .cal-day {
+    transition: none;
+  }
+}
+.cal-stats .k.c-green {
+  color: var(--green-text);
+}
+.cal-stats .k.c-orange {
+  color: var(--orange-text);
+}
+
+/* ==== Tools ========================================================================================================= */
+
+/* Receipts, meter readings, reports and automations. Tokens come from global.css. */
+
+/* Meter readings */
+.scan-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r-xl, 22px);
+  background: #121411;
+  aspect-ratio: 4 / 3;
+  display: grid;
+  place-items: center;
+}
+.scan-hero img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.scan-hero .scan-line {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  height: 2px;
+  top: 20%;
+  background: linear-gradient(90deg, transparent, #7cff9a, transparent);
+  box-shadow: 0 0 12px #7cff9a;
+  animation: scanline 1.6s var(--ease, ease-in-out) infinite alternate;
+}
+@keyframes scanline {
+  to {
+    transform: translate3d(0, 220%, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scan-hero .scan-line {
+    animation: none;
+    top: 50%;
+  }
+}
+.scan-hero .scan-empty {
+  color: #c9d4bd;
+  text-align: center;
+  padding: 24px;
+}
+.scan-hero .scan-empty svg {
+  width: 40px;
+  height: 40px;
+  opacity: 0.85;
+}
+.scan-hero .scan-chip {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.reading-input input {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: 0.06em;
+}
+.confidence {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.confidence i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.thumb-sm {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex: none;
+  background: var(--fill);
+}
+.calc {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.calc .stat {
+  padding: 12px;
+  border-radius: 16px;
+}
+.calc .stat .v {
+  font-size: 19px;
+  line-height: 24px;
+}
+
+/* Reports */
+.chart {
+  position: relative;
+}
+.chart .grid-y {
+  position: absolute;
+  inset: 0 0 22px 34px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.chart .grid-y span {
+  /* Fade only the gridline; the axis label inside it stays readable. */
+  border-top: 1px solid color-mix(in srgb, var(--separator) 60%, transparent);
+  height: 0;
+  position: relative;
+}
+.chart .grid-y em {
+  position: absolute;
+  left: -34px;
+  top: -8px;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--label-2);
+  width: 30px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.chart .bars {
+  margin-left: 34px;
+  height: 160px;
+}
+.chart .bars .b {
+  cursor: pointer;
+  border-radius: 8px;
+  transition: background 0.2s;
+}
+.chart .bars .b[aria-pressed="true"] {
+  background: var(--fill-3);
+}
+.chart .bars .pair i {
+  transition: transform 0.4s var(--spring, ease);
+  transform-origin: bottom;
+}
+.chart-tip {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--fill-3);
+  font-size: 14px;
+  margin-top: 12px;
+}
+.chart-tip b {
+  font-variant-numeric: tabular-nums;
+}
+.hbar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--fill);
+  overflow: hidden;
+  margin-top: 6px;
+}
+.hbar > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--series-2);
+  transform-origin: left;
+  transform: scaleX(var(--p, 0));
+  transition: transform 0.5s var(--spring, ease);
+}
+.hbar.accent > span {
+  background: var(--series-1);
+}
+.kpis {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.kpis .stat .v.pos {
+  color: var(--green-text, var(--green));
+}
+.kpis .stat .v.neg {
+  color: var(--red-text, var(--red));
+}
+.occ-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  margin-top: 10px;
+}
+.occ-strip span {
+  height: 28px;
+  border-radius: 6px;
+  background: color-mix(
+    in srgb,
+    var(--series-1) calc(var(--p, 0) * 100%),
+    var(--fill)
+  );
+}
+.occ-strip-l {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: var(--label-2);
+  text-align: center;
+}
+
+/* Automations */
+.flow-step.off {
+  opacity: 0.45;
+}
+.flow-step .icon-sq {
+  flex: none;
+}
+.flow-link.on {
+  background: var(--green);
+}
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.stepper button {
+  width: 34px;
+  height: 34px;
+  border-radius: 17px;
+  background: var(--fill);
+  color: var(--label);
+  font-size: 19px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+}
+.stepper button:disabled {
+  opacity: 0.35;
+}
+.stepper b {
+  min-width: 28px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.chart .bars button.b {
+  padding: 4px 0 0;
+}
+.flow-hero {
+  padding: 18px 16px;
+}
+.flow-hero .flow-link {
+  transition: background 0.3s;
+}
+.run-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  display: inline-block;
+}
+
+/* Sanity-check warning on a meter reading (unusually high usage). */
+.warn-card {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: var(--orange-tint);
+  color: var(--orange-text);
+  font-size: 15px;
+  line-height: 1.35;
+}
+.warn-card svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+}
+
+/* Reports: while a financial year is picked, the month-span control shows no selection. */
+.seg-idle .seg::before {
+  opacity: 0;
+}
+.tax-sheet .row:last-child .title {
+  font-weight: 600;
+}
+
+/* ==== Home bands ==================================================================================================== */
+
+/*
+ * Owner Home bands and week strip (src/screens/owner/HomeBands.tsx). Bands group Home into
+ * "Needs you now", "This month" and "Insights"; each header is a disclosure button remembered per device.
+ */
+.band {
+  margin: 0 0 8px;
+}
+.large-title + .band,
+.large-title + * + .band {
+  margin-top: 10px;
+}
+.band-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 var(--gap) 10px;
+}
+.band-head > button:not(.band-toggle) {
+  font-size: 15px;
+  color: var(--accent);
+  padding: 10px 8px;
+  margin: -10px -8px;
+  border-radius: 10px;
+  flex: none;
+}
+.band-h {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+}
+.band-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 4px;
+  margin: -6px -4px;
+  border-radius: 12px;
+  text-align: left;
+  color: var(--label);
+}
+.band-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.band-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 20px;
+  line-height: 25px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-family: var(--font-display);
+  flex: none;
+}
+.band-title svg {
+  width: 18px;
+  height: 18px;
+}
+.band-summary {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  color: var(--label-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: right;
+}
+.band-chev {
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  flex: none;
+  color: var(--label-2);
+  transform: rotate(90deg);
+  transition: transform 0.25s var(--spring);
+}
+.band.closed .band-summary + .band-chev {
+  margin-left: 0;
+}
+.band.closed .band-chev {
+  transform: rotate(0deg);
+}
+.band.closed {
+  margin-bottom: 18px;
+}
+.band-body[hidden] {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .band-chev {
+    transition: none;
+  }
+}
+
+/* Forecast line inside the month hero */
+.forecast-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--label-2);
+}
+.forecast-line svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+  flex: none;
+}
+.forecast-line b {
+  color: var(--label);
+  font-weight: 600;
+}
+
+/* Week strip: the next 7 days */
+.week-card {
+  padding: 14px 12px 12px;
+}
+.week-head {
+  padding: 0 4px 10px;
+  align-items: center;
+}
+.week-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 14px;
+  color: var(--accent);
+  padding: 10px 6px;
+  margin: -10px -6px;
+  border-radius: 10px;
+}
+.week-all .chev {
+  width: 14px;
+  height: 14px;
+}
+.week-strip {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.week-day {
+  width: 100%;
+  min-height: 78px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 2px 6px;
+  border-radius: 14px;
+  background: var(--fill-3);
+  color: var(--label);
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.week-day:active {
+  transform: scale(0.96);
+}
+.week-day .wd {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--label-2);
+}
+.week-day .num {
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 20px;
+}
+.week-day .amt {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--label-2);
+  min-height: 14px;
+  white-space: nowrap;
+}
+.week-day.today {
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+.week-day.today .wd,
+.week-day.today .amt {
+  color: inherit;
+  opacity: 0.9;
+}
+.week-day.today .dot {
+  box-shadow: 0 0 0 1.5px var(--accent-fill);
+}
+.week-day.today .dot.promise {
+  box-shadow: inset 0 0 0 1.6px #fff;
+}
+.week-day:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .week-day:not(.today):hover {
+    background: var(--fill-2);
+  }
+}
+@media (max-width: 360px) {
+  .week-strip {
+    gap: 2px;
+  }
+  .week-day .amt {
+    font-size: 10px;
+  }
+}
+
+/* Status dots, scoped to the strip (the calendar's own rules load only on the calendar screen). */
+.week-day .cal-dots {
+  display: flex;
+  gap: 3px;
+  height: 6px;
+  align-items: center;
+}
+.week-day .dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0;
+  border-radius: 50%;
+  background: var(--label-3);
+  flex: none;
+}
+.week-day .dot.s-overdue {
+  background: var(--red);
+}
+.week-day .dot.s-due,
+.week-day .dot.s-partial {
+  background: var(--orange);
+}
+.week-day .dot.s-awaiting {
+  background: var(--purple);
+}
+.week-day .dot.s-paid {
+  background: var(--green);
+}
+.week-day .dot.promise {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.6px var(--accent);
 }

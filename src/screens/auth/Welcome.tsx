@@ -35,9 +35,12 @@ export default function Welcome() {
   }, [t]);
   return (
     <main
-      className="welcome page fade"
+      id="main-content"
+      tabIndex={-1}
+      className="welcome welcome-home page fade"
       style={{ paddingTop: "calc(var(--safe-t) + 36px)" }}
     >
+      <div className="welcome-intro">
       <div className="welcome-hero">
         <img
           className="welcome-art"
@@ -78,6 +81,11 @@ export default function Welcome() {
           </div>
         ))}
       </div>
+      </div>
+      <div className="welcome-form">
+      <h2 className="welcome-form-title">
+        {t("Sign in or create your account")}
+      </h2>
       {notice && (
         <div className="banner blue notice" role="status">
           <span className="grow" style={{ fontSize: 15 }}>
@@ -95,6 +103,7 @@ export default function Welcome() {
         <Link to="/privacy">{t("Privacy policy")}</Link>
         <Link to="/terms">{t("Terms of use")}</Link>
       </nav>
+      </div>
     </main>
   );
 }

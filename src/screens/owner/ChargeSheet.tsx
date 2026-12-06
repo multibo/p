@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { parseAmount } from "../../../shared/validate";
 import { api, ApiError, invalidate, useApi } from "../../lib/api";
 import { haptic } from "../../lib/ui/perf";
 import { features } from "../../lib/features";
@@ -208,8 +209,9 @@ function ChargeBody({
   }
 
   async function record() {
-    const n = Math.round(Number(amount.replace(/[,\s]/g, "")));
-    if (!n || n < 1) return setErr("Enter the amount received.");
+    const parsed = parseAmount(amount);
+    if (!parsed.ok) return setErr(parsed.error);
+    const n = parsed.value;
     if (n > c.balance)
       return setErr(`That's more than the ${rupees(c.balance)} still due.`);
     if (!paidOn) return setErr("Pick the date it was received.");

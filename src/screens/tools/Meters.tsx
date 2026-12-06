@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
+import { parseReading } from "../../../shared/validate";
 import { api, ApiError, invalidate, useApi } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { dateLabel, rupees, todayISO } from "../../lib/format";
@@ -36,7 +37,6 @@ import { sendOrQueue } from "../../lib/sync/outbox";
 import { OutboxNote } from "../../components/OutboxButton";
 import { refreshRent } from "../owner/ChargeSheet";
 import "../../styles/owner.css";
-import "../../styles/tools.css";
 
 const KIND: Record<MeterKind, { label: string; unit: string; bg: string }> = {
   electricity: { label: "Electricity", unit: "kWh", bg: "var(--orange)" },
@@ -386,8 +386,10 @@ function ScanSheet({
   const propRates =
     data.properties.find((p) => p.id === unit?.propertyId) ?? data.rates;
   const rate = kind === "water" ? propRates.water : propRates.electricity;
-  const value = Number(reading.replace(/[,\s]/g, ""));
-  const valid = reading.trim() !== "" && Number.isFinite(value) && value >= 0;
+  // The same strict reading as the server (shared/validate.ts): "1e5", "0x1F4" or "5000 6000" is refused, not guessed.
+  const parsed = parseReading(reading);
+  const value = parsed ?? 0;
+  const valid = parsed !== null;
   const usage =
     valid && prev && !reset
       ? Math.max(0, Math.round((value - prev.reading) * 10) / 10)
@@ -649,6 +651,9 @@ function ScanSheet({
             big
             placeholder="0000.0"
           />
+          {reading.trim() !== "" && !valid && (
+            <FormError text="Enter the number shown on the meter." />
+          )}
           <Field
             label="Read on"
             type="date"
@@ -775,14 +780,16 @@ function RatesSheet({
       setBusy(false);
     }
   }
-  const submit = () =>
-    prop
-      ? save({
-          propertyId: prop.id,
-          electricity: e.trim() === "" ? null : Number(e),
-          water: w.trim() === "" ? null : Number(w),
-        })
-      : save({ electricity: Number(e || 0), water: Number(w || 0) });
+  // A rate that can't be read is refused here, not sent as "use the default" (Number("abc") used to do that).
+  const submit = () => {
+    const ev = e.trim() === "" ? null : parseReading(e);
+    const wv = w.trim() === "" ? null : parseReading(w);
+    if ((e.trim() !== "" && ev === null) || (w.trim() !== "" && wv === null))
+      return setErr("Enter rates in rupees per unit, like 8 or 7.5.");
+    return prop
+      ? save({ propertyId: prop.id, electricity: ev, water: wv })
+      : save({ electricity: ev ?? 0, water: wv ?? 0 });
+  };
 
   return (
     <Sheet

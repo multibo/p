@@ -6,7 +6,7 @@
  * Live sync (lib/sync/liveSync.ts) already keeps screens current by itself; this is the familiar gesture for "check
  * right now", and the only one an installed app has, since `overscroll-behavior-y: none` (styles/base.css) turns off
  * the browser's own pull-to-reload. It only runs on top-level tab screens, never while a sheet, quick search, the
- * tour or a photo is open, and never from inside a list that is itself scrolled. Styles: styles/motion.css.
+ * tour or a photo is open, and never from inside a list that is itself scrolled. Styles: styles/interactions.css.
  *
  * Everything moves through two CSS variables on <html> (`--pull` in px and `--pull-p` from 0 to 1), written once per
  * frame, so dragging never re-renders React.

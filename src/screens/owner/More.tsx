@@ -263,7 +263,7 @@ export default function More() {
   );
 
   return (
-    <Page title="More">
+    <Page title="More" wide>
       <div className="hub-search">
         <label className="search">
           <I.search />
@@ -271,7 +271,7 @@ export default function More() {
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder={t("Search tools, e.g. receipt, meter, invite")}
+            placeholder={t("Search tools and settings")}
             aria-label={t("Search tools and settings")}
           />
         </label>
@@ -306,6 +306,8 @@ export default function More() {
               />
             </div>
           </Section>
+          {/* One column on phones; on computers the groups flow into two columns (styles/wide.css). */}
+          <div className="hub-grid">
           {groups.map((g) => (
             <Section
               key={g.title}
@@ -325,6 +327,7 @@ export default function More() {
               <div className="list icons">{g.items.map(line)}</div>
             </Section>
           ))}
+          </div>
           <div
             className="center-text t-foot c2"
             style={{ padding: "0 0 12px" }}

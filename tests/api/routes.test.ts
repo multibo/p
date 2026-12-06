@@ -238,15 +238,19 @@ test("invalid unit and tenancy amounts cannot silently save defaults or partial 
 
 test("a nonexistent date is rejected while a leap day is accepted", async () => {
   const path = `/api/tenancies/${tenancyId}`;
+  // The next 29 February after today, and the year after it (never a leap year), both inside the 10-year end-date
+  // bound, so each is judged only on whether the date exists. Computed from today so the test doesn't age out.
+  const isLeap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+  let leapYear = Number(today.slice(0, 4));
+  while (!isLeap(leapYear) || `${leapYear}-02-29` <= today) leapYear++;
+  const missing = await owner.patch(path, { endDate: `${leapYear + 1}-02-29` });
+  assert.equal(missing.status, 400);
+  assert.equal(missing.body.error, "Enter a valid end date.");
   assert.equal(
-    (await owner.patch(path, { endDate: "2099-02-29" })).status,
-    400,
-  );
-  assert.equal(
-    (await owner.patch(path, { endDate: "2104-02-29" })).status,
+    (await owner.patch(path, { endDate: `${leapYear}-02-29` })).status,
     200,
   );
-  assert.equal((await tenancyOf(tenantId)).endDate, "2104-02-29");
+  assert.equal((await tenancyOf(tenantId)).endDate, `${leapYear}-02-29`);
   assert.equal((await owner.patch(path, { endDate: null })).status, 200);
 });
 

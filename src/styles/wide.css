@@ -1,33 +1,141 @@
 /*
- * Wide screens: on laptops, desktops and landscape tablets the floating tab bar becomes a vertical rail
- * beside the content column, so owners working at a desk get one-click navigation that never covers a row, and it
- * stays put while scrolling. Phones are unchanged. Imported last in global.css so it wins the cascade.
+ * Tablet and desktop layout (768px and up), then finishing touches for every screen size.
  */
-@media (min-width: 1180px) and (min-height: 560px) {
+
+/* ==== Wide screens ================================================================================================== */
+
+/*
+ * Tablets, laptops and desktops. Phones keep the floating capsule tab bar; from 768px wide (and 500px tall, so
+ * landscape phones stay as they are) the bar becomes a full-height side rail, and the content column is centred in
+ * the space beside it:
+ *
+ *   768–1279px  compact rail: icons with small labels (portrait and landscape tablets, small laptops)
+ *   ≥1280px     sidebar: the pOS wordmark, labelled navigation, quick search and the signed-in person
+ *
+ * The rail shows on every signed-in screen there, detail screens included (App.tsx useRail, which uses the same media
+ * query). Imported last in global.css; selectors that must beat a screen's own lazily loaded stylesheet (owner.css,
+ * auth.css) start with `body:has(...)` for the extra specificity.
+ *
+ * Every screen has two columns from 768px:
+ *   - `.page.wide` screens lay out their own columns: Home and Reports (`.wide-cols`), Rent (`.split`, the charge
+ *     docked beside the ledger), More (`.hub-grid`) and a request's details beside its updates (RequestDetail).
+ *   - every other screen is `.page.auto-cols` (kit.tsx Page): its sections flow into two balanced columns, long lists
+ *     become two-column lists, and a screen with a single short section (a status step, a lone form) is centred.
+ *   - signed-out screens: Welcome and Join split into intro and form; Onboarding and New password put the title card
+ *     beside the form; receipt checks and the legal pages get two columns of their own (bottom of this file).
+ */
+
+/* Rail-only parts of the tab bar (kit.tsx TabBar). On phones the list wrapper is invisible to layout. */
+.tab-brand,
+.tab-foot {
+  display: none;
+}
+.tab-list {
+  display: contents;
+}
+
+@media (min-width: 768px) and (min-height: 500px) {
   :root {
-    /* The content column. Pages marked `wide` (Home, Rent, Reports) get a wider one for two columns. */
-    --col: 720px;
-    --dock-w: 440px;
+    --side-w: calc(88px + var(--safe-l));
+    /* The content column, wide enough for two columns on every page. Tablets keep the outer margin small so each
+       column stays about as wide as a phone screen. */
+    --col: min(1240px, calc(100vw - var(--side-w) - 24px));
+    --dock-w: calc(var(--col) * 0.47);
+    --rail-row: 64px;
+    --rail-gap: 4px;
   }
-  body:has(.page.wide) {
-    --col: min(1180px, calc(100vw - 248px));
+
+  /* ---- Layout: the app sits beside the rail, each page is the centred column ---- */
+  /* Two columns of sections on a tablet: a slightly tighter side margin keeps each column phone-width. */
+  body:has(.tabbar) {
+    --gap: 12px;
   }
+  body:has(.tabbar) .app {
+    max-width: none;
+    margin: 0 0 0 var(--side-w);
+  }
+  body:has(.tabbar) .page {
+    max-width: var(--col);
+    margin-inline: auto;
+    padding-left: 0;
+    padding-right: 0;
+    padding-bottom: calc(var(--safe-b) + 56px);
+  }
+  /* Room to scroll the last row out from under the Collect button. */
+  body:has(.tabbar):has(.fab) .page {
+    padding-bottom: calc(var(--safe-b) + 112px);
+  }
+  body:has(.tabbar) .navbar {
+    left: var(--side-w);
+    max-width: var(--col);
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  body:has(.tabbar) .fab {
+    left: auto;
+    right: max(24px, calc((100% - var(--side-w) - var(--col)) / 2 + var(--gap)));
+    bottom: calc(var(--safe-b) + 28px);
+  }
+  body:has(.tabbar) .bulk-bar {
+    left: calc(var(--side-w) + 16px);
+    right: 16px;
+    bottom: calc(var(--safe-b) + 24px);
+  }
+
+  /* ---- The rail ---- */
   .tabbar {
-    left: calc(50% - var(--col) / 2 - 112px);
-    top: 50%;
-    bottom: auto;
-    transform: translateY(-50%);
-    width: 88px;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    transform: none;
+    width: var(--side-w);
     height: auto;
-    padding: 6px;
-    border-radius: 30px;
-    grid-auto-flow: row;
-    grid-auto-rows: 70px;
-    grid-auto-columns: auto;
+    padding: max(calc(var(--safe-t) + 14px), 16px) 10px
+      max(calc(var(--safe-b) + 14px), 16px) calc(var(--safe-l) + 10px);
+    border-radius: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    overflow-y: auto;
+    scrollbar-width: none;
+    background: color-mix(in srgb, var(--bg-elevated) 82%, transparent);
+    box-shadow: inset -0.5px 0 0 var(--separator);
+  }
+  .tab-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 48px;
+    flex: none;
+    border-radius: 14px;
+    color: var(--label);
+  }
+  .tab-brand img {
+    width: 38px;
+    height: 38px;
+    border-radius: 22.5%;
+    box-shadow: 0 4px 12px rgba(59, 42, 107, 0.22);
+  }
+  .tab-brand .wordmark {
+    display: none;
+    font-size: 24px;
+    line-height: 1;
+    color: var(--label);
+  }
+  .tab-brand:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .tab-list {
+    position: relative;
+    display: grid;
+    grid-auto-rows: var(--rail-row);
+    gap: var(--rail-gap);
   }
   .tab {
     font-size: 11px;
-    border-radius: 24px;
+    border-radius: 18px;
   }
   .tab:hover:not([aria-current="page"]) {
     background: var(--fill-3);
@@ -37,33 +145,374 @@
     outline-offset: -2px;
   }
   .tab-lens {
-    top: 6px;
-    left: 6px;
-    right: 6px;
+    top: 0;
+    left: 0;
+    right: 0;
     bottom: auto;
     width: auto;
-    height: calc((100% - 12px) / var(--n, 5));
-    border-radius: 24px;
-    transform: translate3d(0, calc(var(--i, 0) * 100%), 0);
+    height: var(--rail-row);
+    border-radius: 18px;
+    background: var(--accent-tint);
+    transform: translate3d(
+      0,
+      calc(var(--i, 0) * (var(--rail-row) + var(--rail-gap))),
+      0
+    );
   }
   .tab .badge {
-    top: 8px;
+    top: 7px;
   }
-  /* The rail never tucks away: there is room for it, and a desk user expects navigation to stay where it is. */
-  :root[data-chrome="hidden"] .tabbar {
+
+  .tab-foot {
+    margin-top: auto;
+    display: grid;
+    gap: 8px;
+    justify-items: center;
+  }
+  .tab-util,
+  .tab-me {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: var(--label-2);
+    border-radius: 14px;
+    transition:
+      background-color 0.2s,
+      transform 0.3s var(--spring);
+  }
+  .tab-util {
+    width: 48px;
+    height: 44px;
+  }
+  .tab-util svg {
+    width: 22px;
+    height: 22px;
+  }
+  .tab-util:hover,
+  .tab-me:hover {
+    background: var(--fill-3);
+    color: var(--label);
+  }
+  .tab-util:active,
+  .tab-me:active {
+    transform: scale(0.95);
+  }
+  .tab-util:focus-visible,
+  .tab-me:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .tab-util-label,
+  .tab-kbd,
+  .tab-me-text,
+  .tab-me > svg {
+    display: none;
+  }
+  .tab-me {
+    padding: 4px;
+  }
+  .tab-me[aria-current="page"] {
+    background: var(--accent-tint);
+  }
+  .tab-me .avatar {
+    width: 38px;
+    height: 38px;
+    font-size: 14px;
+  }
+
+  /* The rail never tucks away or hides for the keyboard: there is room for it, and it never covers content. */
+  :root[data-chrome="hidden"] .tabbar,
+  :root[data-kb="open"] .tabbar {
     translate: none;
+    transform: none;
     opacity: 1;
     pointer-events: auto;
   }
   :root[data-chrome="hidden"] .fab {
     translate: none;
   }
-  :root[data-kb="open"] .tabbar {
+
+  /* ---- Bottom sheets become centred dialogs ---- */
+  .sheet-root {
+    align-items: center;
+    padding: 24px;
+  }
+  .sheet {
+    width: min(100%, 600px);
+    max-height: min(calc(100dvh - 48px), 880px);
+    margin: 0;
+    border-radius: var(--r-xl);
+    box-shadow:
+      0 24px 64px rgba(0, 0, 0, 0.22),
+      0 2px 8px rgba(0, 0, 0, 0.08);
+    animation: dialog-in 0.32s var(--spring) both;
+  }
+  .sheet.closing {
+    animation: dialog-out 0.18s var(--ease) both;
+  }
+  .sheet-head::before {
+    display: none;
+  }
+}
+
+/* Computers: the rail opens into a labelled sidebar. */
+@media (min-width: 1280px) and (min-height: 500px) {
+  :root {
+    --side-w: calc(248px + var(--safe-l));
+    --rail-row: 46px;
+    --rail-gap: 2px;
+  }
+  .tabbar {
+    padding: 20px 14px 18px calc(var(--safe-l) + 14px);
+    gap: 18px;
+  }
+  .tab-brand {
+    justify-content: flex-start;
+    padding: 0 8px;
+    gap: 11px;
+  }
+  .tab-brand .wordmark {
+    display: inline;
+  }
+  .tab {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 0 12px;
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: 0;
+    border-radius: 12px;
+    color: var(--label-2);
+  }
+  .tab:hover:not([aria-current="page"]) {
+    color: var(--label);
+  }
+  .tab[aria-current="page"] {
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .tab svg {
+    width: 22px;
+    height: 22px;
+    flex: none;
+  }
+  .tab[aria-current="page"] svg {
+    animation: none;
+  }
+  .tab-lens {
+    border-radius: 12px;
+  }
+  .tab .badge {
+    top: 50%;
+    left: auto;
+    right: 10px;
     transform: translateY(-50%);
   }
-  /* No bottom bar to clear. */
-  .page {
-    padding-bottom: calc(var(--safe-b) + 48px);
+
+  .tab-foot {
+    justify-items: stretch;
+    gap: 10px;
+    padding-top: 14px;
+    border-top: 0.5px solid var(--separator);
+  }
+  .tab-util {
+    width: auto;
+    height: 40px;
+    justify-content: flex-start;
+    padding: 0 8px 0 12px;
+    background: var(--fill-3);
+    border-radius: 12px;
+    font-size: 14px;
+  }
+  .tab-util svg {
+    width: 18px;
+    height: 18px;
+  }
+  .tab-util-label {
+    display: inline;
+  }
+  .tab-kbd {
+    display: inline-block;
+    margin-left: auto;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-family: var(--font);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--label-2);
+    background: var(--bg-elevated);
+    box-shadow: 0 0 0 0.5px var(--separator);
+  }
+  .tab-me {
+    justify-content: flex-start;
+    padding: 8px;
+    text-align: left;
+  }
+  .tab-me-text {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    line-height: 1.2;
+  }
+  .tab-me-text b {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--label);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tab-me-text span {
+    font-size: 12px;
+    color: var(--label-2);
+  }
+  .tab-me > svg {
+    display: block;
+    width: 18px;
+    height: 18px;
+    flex: none;
+    color: var(--label-3);
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.97);
+  }
+}
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.98);
+  }
+}
+
+/* ---------- Welcome (signed out): a split screen on tablets and computers ---------- */
+@media (min-width: 768px) and (min-height: 600px) {
+  .app:has(> .welcome),
+  .app:has(.welcome) {
+    max-width: none;
+  }
+  body:has(.welcome) .welcome {
+    max-width: 1180px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(360px, 0.85fr);
+    align-items: center;
+    align-content: center;
+    column-gap: clamp(24px, 6vw, 96px);
+    padding: 40px clamp(24px, 4vw, 48px);
+  }
+  body:has(.welcome) .welcome-intro {
+    padding: 36px 40px 40px;
+    border-radius: 36px;
+    background:
+      radial-gradient(
+        110% 80% at 0% 0%,
+        color-mix(in srgb, var(--purple) 12%, transparent),
+        transparent 60%
+      ),
+      radial-gradient(
+        90% 70% at 100% 100%,
+        color-mix(in srgb, var(--accent) 12%, transparent),
+        transparent 60%
+      ),
+      var(--bg-elevated);
+    box-shadow: var(--card-shadow);
+  }
+  body:has(.welcome) .welcome-hero .welcome-art {
+    width: min(100%, 420px);
+  }
+  body:has(.welcome) .welcome-hero p {
+    max-width: 380px;
+    font-size: 18px;
+    line-height: 25px;
+  }
+  body:has(.welcome) .welcome-hero {
+    padding-bottom: 22px;
+  }
+  body:has(.welcome) .welcome .perks {
+    max-width: 440px;
+    margin: 0 auto;
+    gap: 16px;
+  }
+  body:has(.welcome) .welcome-form {
+    padding-top: 8px;
+    width: 100%;
+    max-width: 420px;
+    justify-self: center;
+  }
+}
+
+@media (min-width: 768px) and (min-height: 600px) and (max-height: 900px) {
+  body:has(.welcome) .welcome {
+    padding-top: 24px !important;
+    padding-bottom: 24px;
+  }
+  body:has(.welcome) .welcome-intro {
+    padding: 20px 32px 28px;
+  }
+  body:has(.welcome) .welcome-hero .welcome-art {
+    width: min(100%, 300px);
+  }
+  body:has(.welcome) .welcome-hero h1 {
+    font-size: 38px;
+    line-height: 42px;
+  }
+}
+
+/* Laptops and desktops: a roomier outer margin and the default section gap again. */
+@media (min-width: 1024px) and (min-height: 500px) {
+  :root {
+    --col: min(1240px, calc(100vw - var(--side-w) - 56px));
+    --dock-w: clamp(360px, 36vw, 440px);
+  }
+  body:has(.tabbar) {
+    --gap: 16px;
+  }
+}
+
+/* ---------- More: tool groups in two columns on tablets and computers ---------- */
+@media (min-width: 768px) and (min-height: 500px) {
+  .page.wide .hub-grid {
+    columns: 2;
+    column-gap: 0;
+  }
+  .page.wide .hub-grid > .section {
+    break-inside: avoid;
+    display: flow-root;
+  }
+
+  /* Home: the first-run checklist reads as a row of steps instead of a tall list. */
+  body:has(.page.wide) .page.wide .setup-steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+  }
+  body:has(.page.wide) .page.wide .setup-steps li + li {
+    border-top: 0;
+  }
+  body:has(.page.wide) .page.wide .setup-steps li {
+    display: flex;
+  }
+  body:has(.page.wide) .page.wide .setup-step {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 14px;
+    border-radius: 16px;
+    background: var(--fill-3);
+    transition: background-color 0.2s;
+  }
+  body:has(.page.wide) .page.wide .setup-step.next {
+    background: var(--accent-tint);
+    box-shadow: inset 0 0 0 1.5px
+      color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+  body:has(.page.wide) .page.wide .setup-step .chev {
+    display: none;
   }
 }
 
@@ -74,15 +523,7 @@
   display: none;
 }
 
-@media (min-width: 1180px) and (min-height: 560px) {
-  body:has(.page.wide) .app,
-  body:has(.page.wide) .navbar {
-    max-width: var(--col);
-  }
-  body:has(.page.wide) .fab {
-    right: calc(50% - var(--col) / 2 + 20px);
-  }
-
+@media (min-width: 768px) and (min-height: 500px) {
   /* Home and Reports: two independent columns of sections. */
   .page.wide .wide-cols {
     display: grid;
@@ -147,8 +588,10 @@
     inset: auto;
     top: calc(var(--safe-t) + 72px);
     bottom: 24px;
-    right: calc(50% - var(--col) / 2 + var(--gap));
+    height: auto;
+    right: calc((100% - var(--side-w) - var(--col)) / 2 + var(--gap));
     width: calc(var(--dock-w) - var(--gap));
+    padding: 0;
     z-index: 25;
     align-items: flex-start;
     pointer-events: none;
@@ -191,5 +634,519 @@
   .sheet-root.docked .sheet,
   .sheet-root.docked .sheet.closing {
     animation-duration: 0.01ms;
+  }
+}
+
+/* ---------- Home: "Collect" in the toolbar on computers ---------- */
+/* In the two-column Home the floating Collect button sat on top of the right column (it hid Friday in the week
+   strip). From 768px it moves into the toolbar beside Search, Notifications and Settings (Home.tsx). */
+.nav-collect {
+  display: none;
+}
+@media (min-width: 768px) and (min-height: 500px) {
+  body:has(.nav-collect) .fab {
+    display: none;
+  }
+  .nav-collect {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 44px;
+    padding: 0 18px 0 14px;
+    margin-right: 4px;
+    border-radius: 22px;
+    background: var(--accent-fill);
+    color: var(--on-accent);
+    font-size: 15px;
+    font-weight: 600;
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 30%, transparent);
+    transition:
+      transform 0.3s var(--spring),
+      background-color 0.15s ease;
+  }
+  .nav-collect:hover {
+    background: var(--accent-fill-press);
+  }
+  .nav-collect:active {
+    transform: scale(0.95);
+  }
+  .nav-collect svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* ---------- Every other screen: two balanced columns (`.page.auto-cols`, kit.tsx Page) ---------- */
+/*
+ * Screens that don't lay out their own columns flow their sections into two columns, top to bottom then across, the
+ * way a printed page reads. A section never splits between the columns. Controls that belong to the whole screen
+ * (search, filter chips, segmented tabs, empty and error states) run across both. A long list (8+ rows) runs across
+ * both too and becomes a two-column list of its own, and a screen with a single short section (a scan step, a lone
+ * form) is centred instead of leaving the right-hand column empty.
+ */
+@media (min-width: 768px) and (min-height: 500px) {
+  body:has(.tabbar) .page.auto-cols {
+    columns: 2;
+    column-gap: 0;
+    column-fill: balance;
+    /* A minimum height would set the column height (filling the left column first, leaving the right one empty on
+       short screens) instead of letting the columns balance. The page background is the body's, so nothing shows. */
+    min-height: 0;
+  }
+  .page.auto-cols > * {
+    break-inside: avoid;
+  }
+  .page.auto-cols
+    > :is(.large-title, .pad, .chips, .seg, .empty, .full-error, .hub-search) {
+    column-span: all;
+  }
+  /* Both columns start level under the title (a top margin would only show in the left one). */
+  .page.auto-cols > .large-title {
+    padding-bottom: 20px;
+  }
+  .page.auto-cols > .large-title + .section {
+    margin-top: 0;
+  }
+  .page.auto-cols > .pad {
+    margin-bottom: 20px;
+  }
+  .page.auto-cols > .empty {
+    max-width: 560px;
+    margin-inline: auto;
+  }
+
+  /* The profile block at the top of Settings, Profile and a tenant's page becomes the first card of the left column. */
+  .page.auto-cols > .center-text:has(.avatar) {
+    margin: 0 var(--gap) 26px;
+    padding: 24px 20px !important;
+    border-radius: var(--r-xl);
+    background:
+      radial-gradient(
+        120% 90% at 0% 0%,
+        color-mix(in srgb, var(--purple) 9%, transparent),
+        transparent 62%
+      ),
+      radial-gradient(
+        100% 80% at 100% 100%,
+        color-mix(in srgb, var(--accent) 9%, transparent),
+        transparent 60%
+      ),
+      var(--bg-elevated);
+    box-shadow: var(--card-shadow);
+  }
+
+  /* A long list runs across both columns as one card with two columns of rows. */
+  .page.auto-cols
+    > .section:has(> .list:not(:has(> .field)) > :nth-child(8)) {
+    column-span: all;
+  }
+  .page.auto-cols > .section > .list:not(:has(> .field)):has(> :nth-child(8)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .page.auto-cols
+    > .section
+    > .list:not(:has(> .field)):has(> :nth-child(8))
+    > :nth-child(2)::before {
+    display: none;
+  }
+  .page.auto-cols
+    > .section
+    > .list:not(:has(> .field)):has(> :nth-child(8))
+    > :nth-child(even) {
+    border-left: 0.5px solid var(--separator);
+  }
+
+  /* One short section on its own (a scan step, a single form, a short list): centred, not stranded on the left. */
+  .page.auto-cols
+    > section.section:only-of-type:not(
+      :has(> .list:not(:has(> .field)) > :nth-child(8))
+    ) {
+    column-span: all;
+    width: min(calc(100% - 2 * var(--gap)), 640px);
+    margin-inline: auto;
+  }
+}
+
+/* ---------- A request: details on the left, its updates and replies on the right ---------- */
+@media (min-width: 768px) and (min-height: 500px) {
+  /* The reply bar sits under the updates column instead of across the whole screen. */
+  body:has(.tabbar):has(.req-updates) :is(.composer, .composer-attach) {
+    left: calc(
+      var(--side-w) + (100% - var(--side-w) - var(--col)) / 2 + var(--col) / 2
+    );
+    right: auto;
+    width: calc(var(--col) / 2);
+    max-width: none;
+    margin: 0;
+  }
+}
+
+/* ---------- Signed out ---------- */
+
+/* Invite (Join): the invitation on a soft card on the left, the PIN and sign-up form on the right. */
+@media (min-width: 768px) and (min-height: 600px) {
+  body:has(.welcome) .welcome:not(:has(> .welcome-intro)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+    grid-template-rows: auto 1fr;
+    align-content: center;
+    column-gap: clamp(24px, 5vw, 72px);
+    max-width: 1040px;
+    padding-inline: clamp(24px, 4vw, 48px);
+  }
+  body:has(.welcome) .welcome:not(:has(> .welcome-intro)) > .welcome-hero {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: center;
+    padding: 40px 32px !important;
+    border-radius: 36px;
+    background:
+      radial-gradient(
+        110% 80% at 0% 0%,
+        color-mix(in srgb, var(--purple) 12%, transparent),
+        transparent 60%
+      ),
+      radial-gradient(
+        90% 70% at 100% 100%,
+        color-mix(in srgb, var(--accent) 12%, transparent),
+        transparent 60%
+      ),
+      var(--bg-elevated);
+    box-shadow: var(--card-shadow);
+  }
+  body:has(.welcome) .welcome:not(:has(> .welcome-intro)) > :not(.welcome-hero) {
+    grid-column: 2;
+    min-width: 0;
+  }
+}
+
+/* Onboarding and New password: the title on a card on the left, the form on the right. */
+.page.intro-split {
+  max-width: 520px;
+  margin: 0 auto;
+}
+@media (min-width: 768px) and (min-height: 600px) {
+  .page.intro-split {
+    max-width: 1040px;
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    grid-template-rows: repeat(4, auto) 1fr;
+    align-content: center;
+    column-gap: clamp(16px, 3vw, 40px);
+    padding-inline: clamp(12px, 3vw, 40px);
+  }
+  .page.intro-split > .large-title {
+    grid-column: 1;
+    grid-row: 1 / span 5;
+    align-self: center;
+    margin: 0 var(--gap);
+    padding: 36px 32px;
+    border-radius: 32px;
+    background:
+      radial-gradient(
+        110% 80% at 0% 0%,
+        color-mix(in srgb, var(--purple) 12%, transparent),
+        transparent 60%
+      ),
+      radial-gradient(
+        90% 70% at 100% 100%,
+        color-mix(in srgb, var(--accent) 12%, transparent),
+        transparent 60%
+      ),
+      var(--bg-elevated);
+    box-shadow: var(--card-shadow);
+  }
+  .page.intro-split > :not(.large-title) {
+    grid-column: 2;
+    min-width: 0;
+  }
+}
+
+/* Receipt check: the verdict and actions on the left, the receipt as printed on the right. */
+@media (min-width: 768px) and (min-height: 500px) {
+  .verify-main:has(> [aria-labelledby="slip-title"]) {
+    max-width: 1040px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    grid-template-rows: auto auto 1fr;
+    align-content: start;
+    align-items: start;
+    column-gap: clamp(20px, 3vw, 36px);
+  }
+  .verify-main:has(> [aria-labelledby="slip-title"]) > .verify-card {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .verify-main:has(> [aria-labelledby="slip-title"]) > [aria-labelledby="slip-title"] {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+  }
+  .verify-main:has(> [aria-labelledby="slip-title"]) > :not(.verify-card, [aria-labelledby="slip-title"]) {
+    grid-column: 1;
+  }
+}
+
+/* Privacy and Terms: the heading across the top, the clauses in two columns. */
+@media (min-width: 900px) and (min-height: 500px) {
+  .legal-page .legal-main {
+    max-width: 1040px;
+  }
+  .legal-page .legal-card {
+    columns: 2;
+    column-gap: 48px;
+  }
+  .legal-page .legal-card > :is(h1, .legal-updated, .legal-note) {
+    column-span: all;
+  }
+  .legal-page .legal-card section {
+    break-inside: avoid;
+  }
+}
+
+/* ==== Finishing touches ============================================================================================= */
+
+/*
+ * Polish for every screen size: phones, tablets, laptops and desktops. Imported after wide.css, so it can tune the
+ * rail and sidebar layout too. Nothing here changes behaviour; it fixes rough edges found reviewing each layout:
+ *
+ *   all sizes      a soft veil behind the floating top buttons once the page scrolls, text selection in the accent,
+ *                  focus rings that aren't clipped by rounded lists
+ *   mouse/trackpad thin themed scrollbars, filter chips that wrap instead of hiding off-screen, hover on more controls
+ *   phones         a smaller large title on small and landscape phones
+ *   small tablets  a centred sign-in card (from 768px sign-in splits into two columns, wide.css), a slimmer rail on
+ *                  short screens
+ *   laptops/desks  a larger title scale, toasts centred over the content (not the sidebar), roomier big monitors
+ *   invite (Join)  one centred column on small tablets; from 768px its own two columns (wide.css)
+ */
+
+/* ---------- all sizes ---------- */
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+/* Lists clip their rows to the rounded corners (overflow: hidden), which cut the keyboard focus ring off. Draw it
+   inside the row instead. */
+.list .row:focus-visible {
+  outline-offset: -3px;
+  border-radius: 14px;
+}
+
+/* The floating back/search/settings buttons have nothing behind them, so rows scrolling up collided with them. Once
+   the page scrolls, a soft veil of the page colour fades in behind the buttons (scroll-driven, no JavaScript;
+   browsers without scroll timelines keep the plain look). */
+@supports (animation-timeline: scroll()) {
+  .navbar::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 -12px;
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      var(--bg) 0%,
+      color-mix(in srgb, var(--bg) 88%, transparent) 55%,
+      color-mix(in srgb, var(--bg) 0%, transparent)
+    );
+    opacity: 0;
+    animation: nav-veil linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0 56px;
+  }
+  @keyframes nav-veil {
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+/* ---------- mouse and trackpad ---------- */
+@media (hover: hover) and (pointer: fine) {
+  /* Thin scrollbars in the theme's colours instead of the heavy default ones. */
+  html,
+  .sheet-body,
+  .tabbar {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--label) 22%, transparent)
+      transparent;
+  }
+
+  /* Filter chips scroll sideways on touch screens; a mouse can't swipe, so chips that didn't fit were unreachable.
+     They wrap onto a second line instead. */
+  .chips {
+    flex-wrap: wrap;
+    overflow: visible;
+    row-gap: 10px;
+  }
+  .chip {
+    transition:
+      transform 0.3s var(--spring),
+      background-color 0.15s ease,
+      box-shadow 0.2s ease;
+  }
+  .chip:not([aria-pressed="true"]):hover {
+    background: color-mix(in srgb, var(--accent) 7%, var(--bg-elevated));
+  }
+
+  /* Tappable rows that aren't buttons or links. */
+  .row.tap {
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+  }
+  .row.tap:hover {
+    background-color: var(--fill-3);
+  }
+
+  /* Choice cards (sign-up role, plans) lift a little under the pointer. */
+  .choice:hover:not([aria-pressed="true"]) {
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent),
+      var(--card-shadow);
+  }
+
+  /* "See all", "Select" and other section links get a soft hover background. */
+  .section-head a:hover,
+  .section-head button:hover {
+    background: var(--accent-tint);
+  }
+  .legal-inline a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+/* ---------- phones ---------- */
+
+/* Small phones: the large title steps down so long (and Hindi) titles wrap less. */
+@media (max-width: 360px) {
+  .large-title .t-large {
+    font-size: 30px;
+    line-height: 36px;
+  }
+}
+
+/* Landscape phones (and split screen): every pixel of height counts, so the title and the top gap shrink. */
+@media (max-height: 499px) {
+  .page:not(.welcome):not(.hide-large) {
+    padding-top: max(calc(var(--safe-t) + 50px), 56px);
+  }
+  .large-title {
+    padding-bottom: 6px;
+  }
+  .large-title .t-large {
+    font-size: 28px;
+    line-height: 34px;
+  }
+  .sheet {
+    max-height: calc(100dvh - var(--safe-t) - 8px);
+  }
+}
+
+/* ---------- tablets and up (the side rail) ---------- */
+@media (min-width: 768px) and (min-height: 500px) {
+  /* A title scale that matches the bigger canvas. */
+  .large-title {
+    padding-top: 8px;
+    padding-bottom: 14px;
+  }
+  .large-title .t-large {
+    font-size: 38px;
+    line-height: 44px;
+    letter-spacing: -0.005em;
+  }
+  .large-title .eyebrow {
+    margin-bottom: 3px;
+  }
+  .section-head h2 {
+    font-size: 21px;
+    line-height: 26px;
+  }
+
+  /* Toasts and the "refreshing" pill centre over the content, not over the content plus the rail. */
+  body:has(.tabbar) .toast-wrap {
+    left: var(--side-w);
+  }
+  body:has(.tabbar) .fresh-notice {
+    left: calc(var(--side-w) + (100% - var(--side-w)) / 2);
+    max-width: calc(100vw - var(--side-w) - 24px);
+  }
+
+  /* Dialogs: a clear close target and a little more air at the bottom of long forms. */
+  .sheet-body {
+    padding-bottom: 24px;
+  }
+  .sheet .circle-btn.plain:hover {
+    background: var(--fill);
+  }
+}
+
+/* Short tablets and small laptop windows: a slimmer rail so all tabs and the account button fit without scrolling. */
+@media (min-width: 768px) and (min-height: 500px) and (max-height: 700px) and (max-width: 1279px) {
+  :root {
+    --rail-row: 56px;
+  }
+  .tabbar {
+    gap: 8px;
+  }
+}
+
+/* ---------- sign-in on small tablets ---------- */
+/* Between phone and the split screen (768px, wide.css) the sign-in column was a narrow strip with the form pinned to
+   the bottom of a tall screen. It becomes a centred column with the intro on a soft card, like the split layout. */
+@media (min-width: 640px) and (max-width: 767px) and (min-height: 600px) {
+  body:has(.welcome) .welcome {
+    max-width: 540px;
+    justify-content: center;
+  }
+  body:has(.welcome) .welcome .spacer {
+    display: none;
+  }
+  body:has(.welcome) .welcome-intro {
+    padding: 28px 32px 8px;
+    margin-bottom: 22px;
+    border-radius: 32px;
+    background:
+      radial-gradient(
+        110% 80% at 0% 0%,
+        color-mix(in srgb, var(--purple) 11%, transparent),
+        transparent 60%
+      ),
+      radial-gradient(
+        90% 70% at 100% 100%,
+        color-mix(in srgb, var(--accent) 11%, transparent),
+        transparent 60%
+      ),
+      var(--bg-elevated);
+    box-shadow: var(--card-shadow);
+  }
+}
+
+/* ---------- invite (Join) on small tablets ---------- */
+/* The sign-in grid is built for Welcome (intro beside the form). Below 768px Join stays one centred column; from
+   768px wide.css gives it its own two columns (the invitation beside the form). */
+@media (min-width: 640px) and (max-width: 767px) and (min-height: 600px) {
+  body:has(.welcome) .welcome:not(:has(> .welcome-intro)) {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    max-width: 480px;
+    padding-inline: 24px;
+  }
+}
+
+/* ---------- laptops and desktops ---------- */
+@media (min-width: 1280px) and (min-height: 500px) {
+  .large-title .t-large {
+    font-size: 40px;
+    line-height: 46px;
+  }
+}
+
+/* Large desktop monitors: a little more width for the two columns. */
+@media (min-width: 1680px) and (min-height: 500px) {
+  :root {
+    --col: min(1360px, calc(100vw - var(--side-w) - 56px));
+    --dock-w: 460px;
   }
 }

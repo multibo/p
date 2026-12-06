@@ -24,7 +24,6 @@ import {
 import { I } from "../../components/icons";
 import { ChargeSheet } from "./ChargeSheet";
 import "../../styles/owner.css";
-import "../../styles/calendar.css";
 
 /** Loudest first: a day shows the colours of its most urgent charges. */
 const RANK: Record<ChargeStatus, number> = {

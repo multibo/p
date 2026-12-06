@@ -2,8 +2,7 @@ import { useEffect } from "react";
 import { Link } from "react-router";
 import { useAuth } from "../../lib/auth";
 import { useT } from "../../lib/i18n";
-import "../../styles/verify.css";
-import "../../styles/legal.css";
+import "../../styles/public.css";
 
 /*
  * Privacy policy (/privacy) and Terms of use (/terms). Public pages: they render before the sign-in gate, so they
@@ -127,11 +126,13 @@ export default function Legal({ kind }: { kind: LegalKind }) {
         {t("Skip to content")}
       </a>
       <header className="verify-top">
-        <Link to="/" className="verify-brand" aria-label={t("pOS home")}>
+        <Link to="/" className="verify-brand">
           <img src="/icons/icon.svg" alt="" width={34} height={34} />
           <span>
             <b>{t("pOS")}</b>
             <small>{t(title)}</small>
+            {/* Spoken after the visible text (voice control matches what it sees). */}
+            <span className="vh">, {t("Home")}</span>
           </span>
         </Link>
         <Link to="/" className="verify-open">

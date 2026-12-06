@@ -158,8 +158,17 @@ export const properties = pgTable(
     electricityRate: integer("electricity_rate"),
     waterRate: integer("water_rate"),
     createdAt: createdAt(),
+    /**
+     * `name` as it is compared (shared/validate.ts `nameKey`: no case, extra spaces or invisible characters), so one
+     * owner can't have two properties with the same name, even when two requests race. Null only on rows that were
+     * already duplicates when the column was added.
+     */
+    nameKey: text("name_key"),
   },
-  (t) => [index("properties_owner_idx").on(t.ownerId)],
+  (t) => [
+    index("properties_owner_idx").on(t.ownerId),
+    uniqueIndex("properties_owner_name_key_uq").on(t.ownerId, t.nameKey),
+  ],
 );
 
 export const units = pgTable(
@@ -173,9 +182,15 @@ export const units = pgTable(
     type: text().notNull().default("2BHK"),
     /** Suggested rent for a new tenancy. Optional, so 0 is allowed (the default); the tenancy's own rent must be > 0. */
     baseRent: integer("base_rent").notNull().default(0),
+    /**
+     * `label` as it is compared (shared/validate.ts `unitKey`: also without spaces, hyphens and dashes, so G-1, g1 and
+     * "G 1" are one unit), unique per property. Null only on rows that were already duplicates when it was added.
+     */
+    labelKey: text("label_key"),
   },
   (t) => [
     index("units_property_idx").on(t.propertyId),
+    uniqueIndex("units_property_label_key_uq").on(t.propertyId, t.labelKey),
     check("units_base_rent_check", sql`${t.baseRent} >= 0`),
   ],
 );
@@ -255,6 +270,10 @@ export const tenancies = pgTable(
   (t) => [
     index("tenancies_unit_idx").on(t.unitId),
     index("tenancies_tenant_idx").on(t.tenantId),
+    // One active tenancy per unit, also when two "Add tenant" requests race (the API checks first; this is the backstop).
+    uniqueIndex("tenancies_active_unit_uq")
+      .on(t.unitId)
+      .where(sql`status = 'active'`),
     check("tenancies_status_check", sql`${t.status} in ('active', 'ended')`),
     check("tenancies_rent_check", sql`${t.rent} > 0`),
     // The API accepts due days 1 to 28 (cleanInt(dueDay, 1, 28)), so every month has the day.

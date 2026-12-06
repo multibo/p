@@ -1,14 +1,24 @@
+import { parseAmount, phoneE164 } from "../../shared/validate.ts";
 const inr = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 export const rupees = (n: number | undefined | null) =>
   `₹${inr.format(n ?? 0)}`;
 
-/** Parse a rent or deposit field without silently turning mistyped amounts into zero. */
+/**
+ * Parse a rent or deposit field without silently turning mistyped amounts into zero. Same rules as the server
+ * (`parseAmount` in shared/validate.ts): "10.000", "1e5", "5000 6000" and paise are refused, not guessed.
+ */
 export function parseRentAmount(input: string, minimum = 0): number | null {
-  const text = input.replace(/[,\s]/g, "");
-  if (!text && !input.trim() && minimum === 0) return 0;
-  if (!/^\d+(?:\.\d+)?$/.test(text)) return null;
-  const rounded = Math.round(Number(text));
-  return rounded >= minimum && rounded <= 100_000_000 ? rounded : null;
+  const r = parseAmount(input, {
+    min: minimum,
+    blank: minimum === 0 ? 0 : undefined,
+  });
+  return r.ok ? r.value : null;
+}
+
+/** What an amount field holds for a live preview: the amount when it reads cleanly, otherwise 0. */
+export function amountOrZero(input: string): number {
+  const r = parseAmount(input, { min: 0, blank: 0 });
+  return r.ok ? r.value : 0;
 }
 
 const MONTHS = [
@@ -138,16 +148,9 @@ export function ordinal(n: number) {
 /** Shows an Indian mobile number the way people read it: "+91 98450 12376". Other numbers are left as entered. */
 export function phoneLabel(p: string | null | undefined) {
   const raw = (p ?? "").trim();
-  const d = raw.replace(/\D/g, "");
-  const local =
-    d.length === 12 && d.startsWith("91")
-      ? d.slice(2)
-      : d.length === 11 && d.startsWith("0")
-        ? d.slice(1)
-        : d;
-  return local.length === 10
-    ? `+91 ${local.slice(0, 5)} ${local.slice(5)}`
-    : raw;
+  const e = phoneE164(raw);
+  if (!e) return raw;
+  return e.startsWith("+91") ? `+91 ${e.slice(3, 8)} ${e.slice(8)}` : raw;
 }
 
 /** "Part of ₹30,000 · Nov 2026 – Jan 2027": one month's share of a multi-month payment. */

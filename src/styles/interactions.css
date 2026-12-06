@@ -1,0 +1,1302 @@
+/*
+ * Interaction: visual effects, motion, refinements, gestures, the assistant and touch targets.
+ */
+
+/* ==== Effects ======================================================================================================= */
+
+/*
+ * Effects: hover states for mouse and trackpad, the hero spotlight, the shimmering skeleton, the rent
+ * confetti canvas (lib/ui/celebrate.ts) and counting numbers (kit.tsx CountUp). Everything here is decoration: with
+ * reduced motion (the phone's setting or Display settings) the rules in components.css and components.css cut the
+ * animations, and lib/ui/celebrate.ts skips the confetti.
+ */
+
+.celebrate-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 2000;
+}
+
+.count-up {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Skeletons: a light sweep instead of a blink, so loading reads as "on its way". Lite mode keeps the cheap pulse. */
+:root:not([data-perf="lite"]) .sk {
+  background: linear-gradient(
+      100deg,
+      var(--fill-2) 30%,
+      var(--fill-3) 50%,
+      var(--fill-2) 70%
+    )
+    0 0 / 300% 100%;
+  animation: sk-sweep 1.3s linear infinite;
+}
+@keyframes sk-sweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* Mouse and trackpad: things that can be pressed say so on hover (phones never see these). */
+@media (hover: hover) and (pointer: fine) {
+  button.row,
+  a.row {
+    transition: background-color 0.15s ease;
+  }
+  button.row:hover,
+  a.row:hover {
+    background-color: var(--fill-3);
+  }
+  .btn,
+  .mini-btn,
+  .circle-btn,
+  .pill-btn,
+  .fab {
+    transition:
+      transform 0.3s var(--spring),
+      filter 0.15s ease,
+      box-shadow 0.2s ease;
+  }
+  .btn:hover:not(:disabled),
+  .mini-btn:hover,
+  .fab:hover {
+    filter: brightness(1.07);
+  }
+  .circle-btn:hover:not(:disabled),
+  .pill-btn:hover {
+    transform: translate3d(0, -1px, 0);
+  }
+  .tab:hover:not([aria-current="page"]) {
+    color: var(--accent);
+  }
+  .fab:hover {
+    transform: translate3d(0, -2px, 0);
+  }
+
+  /* Hero cards: a soft light follows the pointer (lib/ui/fx.ts sets --mx and --my). */
+  .hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(
+      380px circle at var(--mx, 50%) var(--my, 0%),
+      color-mix(in srgb, var(--accent) 12%, transparent),
+      transparent 65%
+    );
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+  .hero:hover::after {
+    opacity: 1;
+  }
+}
+
+/* The dashboard meter fills from empty when it first appears. */
+.collect-hero .meter > span {
+  animation: meter-fill 1.1s var(--ease) both;
+}
+@keyframes meter-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* Wide screens: the Collect button sits beside the content column, so it never covers row buttons. */
+@media (min-width: 1100px) {
+  :root .fab {
+    right: auto;
+    left: calc(50% + 360px + 20px);
+    bottom: calc(var(--safe-b) + 18px);
+  }
+}
+
+/* Long lists: rows far off screen skip layout and paint until they scroll near (big ledgers stay smooth). */
+.list.dense > .row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 60px;
+}
+
+/* ==== Motion ======================================================================================================== */
+
+/*
+ * Motion that makes the app feel springy rather than static: pull to refresh (lib/ui/pull.ts), rows that settle into
+ * place when a list first appears, and badges that pop when their number changes. The springs come from `--spring`
+ * in base.css. Reduced motion (the phone's setting or Settings → Display) cuts every animation here through the
+ * global rules in components.css and components.css, and Lite mode skips the decorative ones.
+ */
+
+/* ---------- Pull to refresh ---------- */
+
+/* Indicator: drops in from above the screen edge, grows and turns with the pull, spins while refreshing. */
+.ptr {
+  position: fixed;
+  z-index: 31;
+  top: calc(var(--safe-t) + 6px);
+  left: 50%;
+  width: 38px;
+  height: 38px;
+  margin-left: -19px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  background: var(--bg-elevated);
+  box-shadow: var(--glass-shadow), var(--card-edge);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(0, calc(var(--pull, 0px) - 50px), 0)
+    scale(calc(0.55 + var(--pull-p, 0) * 0.45));
+}
+:root[data-pull] .ptr {
+  opacity: min(1, calc(var(--pull-p, 0) * 1.6));
+}
+.ptr > * {
+  grid-area: 1 / 1;
+}
+.ptr-arrow {
+  transform: rotate(calc(var(--pull-p, 0) * 180deg));
+  transition: transform 0.35s var(--spring);
+}
+:root[data-pull-armed] .ptr-arrow {
+  transform: rotate(180deg) scale(1.12);
+}
+.ptr-ring {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2.4px solid currentColor;
+  border-right-color: transparent;
+  opacity: 0;
+  transform: scale(0.4);
+}
+:root[data-pull="refreshing"] .ptr-arrow {
+  opacity: 0;
+  transform: scale(0.4);
+}
+:root[data-pull="refreshing"] .ptr-ring {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.15s ease,
+    transform 0.35s var(--spring);
+  animation: ptr-spin 0.7s linear infinite;
+}
+@keyframes ptr-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* The screen's content (not its fixed bars) follows the finger. `translate` leaves each element's own transform
+   alone, and the attribute is removed as soon as the content is back, so no fixed child stays trapped. */
+:root[data-pull] .page > :not(.navbar, .fab, .bulk-bar, .composer) {
+  translate: 0 var(--pull, 0px);
+}
+/* Letting go: content and indicator spring to where they belong instead of jumping. */
+:root[data-pull="settling"] .page > :not(.navbar, .fab, .bulk-bar, .composer),
+:root[data-pull="refreshing"]
+  .page
+  > :not(.navbar, .fab, .bulk-bar, .composer) {
+  transition: translate 0.48s var(--spring);
+}
+:root[data-pull="settling"] .ptr,
+:root[data-pull="refreshing"] .ptr {
+  transition:
+    transform 0.48s var(--spring),
+    opacity 0.3s ease;
+}
+
+/* ---------- Lists settle into place ---------- */
+
+/* The first rows of a list rise in one after another when it first appears (after the skeleton, or on a new
+   screen). `backwards` so nothing is left on the rows afterwards; rows already on screen don't replay on refresh. */
+:root:not([data-perf="lite"]) .page .list > .row:nth-child(-n + 8) {
+  animation: row-in 0.5s var(--spring) backwards;
+}
+:root:not([data-perf="lite"]) .page .list > .row:nth-child(2) {
+  animation-delay: 25ms;
+}
+:root:not([data-perf="lite"]) .page .list > .row:nth-child(3) {
+  animation-delay: 50ms;
+}
+:root:not([data-perf="lite"]) .page .list > .row:nth-child(4) {
+  animation-delay: 75ms;
+}
+:root:not([data-perf="lite"]) .page .list > .row:nth-child(5) {
+  animation-delay: 100ms;
+}
+:root:not([data-perf="lite"]) .page .list > .row:nth-child(6) {
+  animation-delay: 125ms;
+}
+:root:not([data-perf="lite"]) .page .list > .row:nth-child(7) {
+  animation-delay: 150ms;
+}
+:root:not([data-perf="lite"]) .page .list > .row:nth-child(8) {
+  animation-delay: 175ms;
+}
+@keyframes row-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+}
+
+/* ---------- Badges pop ---------- */
+
+/* kit.tsx TabBar keys the badge by its number, so each new count springs in. */
+.tab .badge {
+  animation: badge-pop 0.55s var(--spring) backwards;
+}
+@keyframes badge-pop {
+  from {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+}
+
+/* ==== Refinements =================================================================================================== */
+
+/*
+ * Global refinements: small adjustments that make every screen read calmer and cleaner: softer
+ * light-mode shadows with a crisp edge, gentler dark-mode hairlines and a lit top edge on raised surfaces, balanced
+ * headings, tidier section rhythm, and phone-width fixes for the busiest rows. Colours stay the tokens in base.css.
+ */
+
+/* ---------- surfaces ---------- */
+:root {
+  /* A hairline edge plus a short, soft drop: cards sit on the page instead of floating over it. */
+  --card-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.035), 0 1px 2px rgba(0, 0, 0, 0.035),
+    0 10px 24px -14px rgba(0, 0, 0, 0.12);
+  --glass-shadow:
+    0 10px 30px -8px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.05),
+    0 0 0 0.5px rgba(0, 0, 0, 0.04);
+}
+/* Dark: no drop shadows to separate surfaces, so a faint lit top edge and a quieter hairline do it instead. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --card-edge:
+      inset 0 0.5px 0 rgba(255, 255, 255, 0.07),
+      inset 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+    --card-shadow: var(--card-edge);
+  }
+  :root:not([data-theme="light"]):not([data-contrast="more"]) {
+    --separator: rgba(84, 84, 92, 0.55);
+  }
+}
+:root[data-theme="dark"] {
+  --card-edge:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.07),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+  --card-shadow: var(--card-edge);
+}
+:root[data-theme="dark"]:not([data-contrast="more"]) {
+  --separator: rgba(84, 84, 92, 0.55);
+}
+/* Lite mode keeps cheap shadows. */
+:root[data-perf="lite"] {
+  --card-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+/* Stat tiles and heroes share the card's edge. */
+.stat {
+  box-shadow: var(--card-shadow);
+}
+
+/* Separators start where the text does (after an avatar too), like the icon rows. */
+.list .row:has(> .avatar, > .row > .avatar) {
+  --inset: 68px;
+}
+.list .row:has(> .icon-sq, > .row > .icon-sq) {
+  --inset: 58px;
+}
+
+/* ---------- type ---------- */
+h1,
+h2,
+h3,
+.t-large,
+.t-headline {
+  text-wrap: balance;
+}
+p,
+.section-foot,
+.t-sub,
+.t-foot {
+  text-wrap: pretty;
+}
+.section-head h2 {
+  letter-spacing: -0.024em;
+}
+.section-foot {
+  padding-top: 9px;
+}
+/* Money reads as a column everywhere, not only on the hero. */
+.money,
+.amount,
+.row .value {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- rhythm ---------- */
+.section {
+  margin-bottom: 28px;
+}
+/* Consecutive cards in a section breathe evenly. */
+.section > .card + .card,
+.section > .card + .list,
+.section > .list + .card,
+.section > .list + .list {
+  margin-top: 12px;
+}
+
+/* ---------- controls ---------- */
+/* Tinted buttons get the same soft edge as cards in light mode, so they don't look flat on white. */
+.mini-btn {
+  box-shadow: inset 0 0 0 0.5px
+    color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.mini-btn.wa-btn {
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, #25d366 22%, transparent);
+}
+/* Phones: the "₹ Paid" button drops its icon, so the tenant's amount and days late aren't cut short. */
+@media (max-width: 430px) {
+  .inbox-row .mini-btn:not(.wa-btn) svg {
+    display: none;
+  }
+  .inbox-row .mini-btn:not(.wa-btn) {
+    padding: 0 13px;
+  }
+  .inbox-row .row-actions {
+    gap: 5px;
+  }
+}
+
+/* The selected tab's lens takes a hint of the accent, so it reads as "here" in both themes. */
+.tab-lens {
+  background: color-mix(in srgb, var(--accent) 12%, var(--fill-2));
+}
+/* The accent on that tinted lens was 3.7:1 for the small tab label; the pressed accent (darker in light mode,
+   lighter in dark) reads at 4.5:1 or better on it. */
+.tab[aria-current="page"] {
+  color: var(--accent-press);
+}
+
+/* Keyboard focus: a clear ring, never on mouse or touch. */
+:focus-visible {
+  outline: 2.5px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  outline-offset: 2px;
+}
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Settings → App updates: the status card sits flush with the list under it. */
+.update-status.compact .ic-actions .btn {
+  height: 32px;
+}
+
+/* ---------- launch freshness (components/FreshNotice.tsx) ---------- */
+/* Opening into the last session's screens after a few days away: a glass pill says the numbers are refreshing. It
+   fades in after a short delay, so a refresh that lands at once never flashes it. */
+.fresh-notice {
+  position: fixed;
+  z-index: 94;
+  left: 50%;
+  top: calc(var(--safe-t) + 8px);
+  transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px 7px 13px;
+  min-height: 34px;
+  border-radius: 999px;
+  background: var(--glass-solid);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+  box-shadow: var(--glass-shadow), var(--card-edge);
+  color: var(--label-2);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  white-space: nowrap;
+  animation: fresh-in 0.24s var(--spring, ease-out) 0.3s both;
+}
+.fresh-notice:not(.failed) {
+  padding-right: 14px;
+}
+.fresh-notice > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fresh-notice svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+.fresh-notice.failed svg {
+  color: var(--orange-text);
+}
+.fresh-retry {
+  flex: none;
+  height: 26px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.fresh-retry:active {
+  opacity: 0.7;
+}
+@keyframes fresh-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px) scale(0.96);
+  }
+}
+/* The old figures stay readable but step back until the fresh ones replace them. */
+.app.has-old-data :is(.money, .amount, .stat .value, .row .value) {
+  opacity: 0.55;
+  transition: opacity 0.3s ease;
+}
+.app :is(.money, .amount, .stat .value, .row .value) {
+  transition: opacity 0.3s ease;
+}
+
+/* ---------- full-screen problems (App.tsx FullError) ---------- */
+.full-error {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: calc(var(--safe-t) + 24px) calc(var(--safe-r) + 20px)
+    calc(var(--safe-b) + 24px) calc(var(--safe-l) + 20px);
+}
+.full-error > .info-card {
+  width: min(100%, 420px);
+}
+
+/* Accessibility: the search bar and the comment composer hide their input's outline, so the box shows the ring. */
+.search:focus-within,
+.composer .box:focus-within {
+  outline: 2.5px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  outline-offset: 2px;
+}
+
+/* ==== Gestures ====================================================================================================== */
+
+/*
+ * Smart gestures (lib/ui/gestures.ts, components/Swipeable.tsx): edge swipe back, swiping between tabs, rows with
+ * quick actions behind them, the long-press action sheet and the zoomable photo viewer. Reduced motion and Lite mode
+ * keep the gestures but drop the decorative shadows and springs.
+ */
+
+/* ---------- Edge swipe back ---------- */
+
+/* The screen follows the finger from the left edge, with a soft shadow on its leading edge. `translate` (not
+   transform) and only while dragging, so no fixed child stays trapped once the attribute is gone. */
+:root[data-edge] .page {
+  translate: var(--edge, 0px) 0;
+  box-shadow: -18px 0 40px rgba(0, 0, 0, 0.16);
+}
+:root[data-edge="settling"] .page {
+  transition: translate 0.32s var(--spring);
+}
+:root[data-edge] body {
+  overflow-x: hidden;
+}
+/* A back chevron that fills in once letting go would go back. */
+:root[data-edge]::after {
+  content: "";
+  position: fixed;
+  z-index: 40;
+  top: 50%;
+  left: 10px;
+  width: 36px;
+  height: 36px;
+  margin-top: -18px;
+  border-radius: 50%;
+  background: var(--bg-elevated)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230066d6' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 5.5 8 12l6.5 6.5'/%3E%3C/svg%3E")
+    center / 20px no-repeat;
+  box-shadow: var(--glass-shadow);
+  opacity: var(--edge-p, 0);
+  transform: scale(calc(0.6 + var(--edge-p, 0) * 0.4));
+  pointer-events: none;
+  transition: transform 0.2s var(--spring);
+}
+:root[data-edge-armed]::after {
+  background-color: var(--accent-tint);
+  transform: scale(1.12);
+}
+:root[data-edge="settling"]::after {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+/* ---------- Swipe between tabs ---------- */
+
+/* The content leans toward the next tab, a little, so the gesture reads as "this moves". */
+:root[data-tab-drag] .page > :not(.navbar, .fab, .bulk-bar, .composer) {
+  translate: var(--tab-drag, 0px) 0;
+  opacity: calc(1 - var(--tab-drag-p, 0) * 0.25);
+}
+:root[data-tab-drag="settling"]
+  .page
+  > :not(.navbar, .fab, .bulk-bar, .composer) {
+  transition:
+    translate 0.3s var(--spring),
+    opacity 0.3s ease;
+}
+
+/* ---------- Rows with swipe actions ---------- */
+
+.swipe-row {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.row-wrap + .row-wrap::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  left: var(--inset, 16px);
+  height: 0.5px;
+  background: var(--separator);
+}
+.swipe-content {
+  position: relative;
+  z-index: 1;
+  background: var(--bg-elevated);
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  will-change: transform;
+}
+[data-swipe-row] .swipe-content {
+  touch-action: pan-y;
+}
+.swipe-row.held .swipe-content {
+  animation: row-held 0.26s var(--spring);
+}
+@keyframes row-held {
+  50% {
+    transform: scale(0.97);
+  }
+}
+
+.swipe-tray {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  z-index: 0;
+}
+.swipe-tray.start {
+  justify-content: flex-start;
+}
+.swipe-tray.end {
+  justify-content: flex-end;
+}
+/* Only the side being revealed shows (both trays sit under the row). */
+.swipe-row:not([data-side="start"]):not(.open-start) .swipe-tray.start,
+.swipe-row:not([data-side="end"]):not(.open-end) .swipe-tray.end,
+.swipe-row.open-start .swipe-tray.end,
+.swipe-row.open-end .swipe-tray.start {
+  visibility: hidden;
+}
+.swipe-act {
+  width: 78px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  transition: width 0.22s var(--spring);
+}
+.swipe-act svg {
+  width: 22px;
+  height: 22px;
+  transition: transform 0.22s var(--spring);
+}
+/* The icons grow in as they are revealed. */
+.swipe-row[data-dragging] .swipe-act svg {
+  transform: scale(calc(0.6 + var(--reveal-p, 0) * 0.4));
+}
+/* A full swipe: the first action stretches across to say "let go to run". */
+.swipe-row[data-full][data-side="start"]
+  .swipe-tray.start
+  .swipe-act:first-child,
+.swipe-row[data-full][data-side="end"] .swipe-tray.end .swipe-act:first-child {
+  width: 100%;
+}
+.swipe-row[data-full] .swipe-act:first-child svg {
+  transform: scale(1.15);
+}
+.swipe-tray.end .swipe-act:first-child {
+  order: 9;
+}
+
+/* ---------- Long-press action sheet ---------- */
+
+.row-menu-root {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.row-menu-root .scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim);
+  animation: fade-in 0.2s ease-out backwards;
+}
+.row-menu {
+  position: relative;
+  width: min(100% - 20px, 440px);
+  margin-bottom: calc(var(--safe-b) + 10px);
+  display: grid;
+  gap: 8px;
+  animation: row-menu-in 0.36s var(--spring) backwards;
+}
+@keyframes row-menu-in {
+  from {
+    transform: translate3d(0, 40px, 0) scale(0.96);
+    opacity: 0;
+  }
+}
+.row-menu-head {
+  padding: 12px 16px 4px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--label-2);
+  background: var(--glass-solid);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  margin-bottom: -8px;
+}
+.row-menu-list {
+  background: var(--glass-solid);
+  border-radius: 0 0 var(--r-lg) var(--r-lg);
+  overflow: hidden;
+  box-shadow: var(--glass-shadow);
+}
+.row-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  padding: 8px 16px;
+  font-size: 17px;
+  color: var(--label);
+  text-align: left;
+}
+.row-menu-item + .row-menu-item {
+  border-top: 0.5px solid var(--separator);
+}
+.row-menu-item:active,
+.row-menu-item:focus-visible {
+  background: var(--fill-3);
+}
+.row-menu-ic {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  flex: none;
+}
+.row-menu-ic svg {
+  width: 18px;
+  height: 18px;
+}
+.row-menu-cancel {
+  min-height: 54px;
+  border-radius: var(--r-lg);
+  background: var(--bg-elevated);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--accent);
+  box-shadow: var(--glass-shadow);
+}
+
+/* ---------- Zoomable photo viewer ---------- */
+
+.lightbox.zoomable {
+  touch-action: none;
+  overflow: hidden;
+}
+.lightbox.zoomable img {
+  transform: translate3d(var(--lx, 0px), var(--ly, 0px), 0) scale(var(--ls, 1));
+  transform-origin: center;
+  will-change: transform;
+  transition: transform 0.32s var(--spring);
+  cursor: zoom-in;
+}
+.lightbox.zoomable[data-zoomed] img {
+  cursor: grab;
+}
+.lightbox.zoomable[data-active] img {
+  transition: none;
+}
+.lightbox.zoomable[data-closing-drag] {
+  background-color: rgba(0, 0, 0, calc(0.92 - min(0.6, var(--ldrag, 0) * 0.6)));
+}
+.lightbox-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-b) + 18px);
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+  white-space: nowrap;
+  animation: fade-in 0.4s ease-out 0.4s backwards;
+}
+
+/* ---------- Gesture guide (Settings → Gestures) ---------- */
+
+.gesture-demo {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 16px;
+}
+.gesture-demo + .gesture-demo {
+  border-top: 0.5px solid var(--separator);
+}
+.gesture-pad {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--accent-tint);
+  overflow: hidden;
+}
+.gesture-pad::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 22%, transparent);
+  animation: var(--demo) 2.2s var(--ease) infinite;
+}
+.gesture-pad.edge::after {
+  --demo: demo-edge;
+}
+.gesture-pad.tabs::after {
+  --demo: demo-tabs;
+}
+.gesture-pad.row::after {
+  --demo: demo-row;
+}
+.gesture-pad.hold::after {
+  --demo: demo-hold;
+}
+.gesture-pad.pinch::after {
+  --demo: demo-pinch;
+}
+.gesture-pad.pull::after {
+  --demo: demo-pull;
+}
+@keyframes demo-edge {
+  0%,
+  15% {
+    translate: -24px 0;
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  70% {
+    translate: 16px 0;
+    opacity: 1;
+  }
+  100% {
+    translate: 16px 0;
+    opacity: 0;
+  }
+}
+@keyframes demo-tabs {
+  0%,
+  15% {
+    translate: 14px 0;
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  70% {
+    translate: -14px 0;
+    opacity: 1;
+  }
+  100% {
+    translate: -14px 0;
+    opacity: 0;
+  }
+}
+@keyframes demo-row {
+  0%,
+  15% {
+    translate: 12px 0;
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  65% {
+    translate: -12px 0;
+  }
+  100% {
+    translate: -12px 0;
+    opacity: 0;
+  }
+}
+@keyframes demo-hold {
+  0%,
+  10% {
+    scale: 1;
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  55% {
+    scale: 0.7;
+    box-shadow: 0 0 0 14px color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+  100% {
+    scale: 0.7;
+    opacity: 0;
+  }
+}
+@keyframes demo-pinch {
+  0%,
+  10% {
+    scale: 0.6;
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  70% {
+    scale: 1.5;
+    opacity: 1;
+  }
+  100% {
+    scale: 1.5;
+    opacity: 0;
+  }
+}
+@keyframes demo-pull {
+  0%,
+  15% {
+    translate: 0 -14px;
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  70% {
+    translate: 0 14px;
+    opacity: 1;
+  }
+  100% {
+    translate: 0 14px;
+    opacity: 0;
+  }
+}
+
+/* ---------- Smart insights (owner Home) ---------- */
+
+.insights {
+  display: grid;
+  gap: 10px;
+}
+.insight .swipe-content {
+  background: transparent;
+}
+.insight-card {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--r-lg);
+  background: var(--bg-elevated);
+  box-shadow: var(--card-shadow);
+  text-align: left;
+  width: 100%;
+}
+.insight.swipe-row {
+  border-radius: var(--r-lg);
+}
+.insight.swipe-row::before {
+  display: none;
+}
+.insight-ic {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+}
+.insight-ic svg {
+  width: 20px;
+  height: 20px;
+}
+.insight-title {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 21px;
+  color: var(--label);
+}
+.insight-text {
+  display: block;
+  margin-top: 2px;
+  font-size: 14px;
+  line-height: 19px;
+  color: var(--label-2);
+}
+.insight-meter {
+  margin-top: 10px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--fill-2);
+  overflow: hidden;
+  position: relative;
+}
+.insight-meter > i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 3px;
+}
+.insight-meter > i.now {
+  background: var(--green);
+  width: calc(var(--now, 0) * 100%);
+}
+.insight-meter > i.expected {
+  background: color-mix(in srgb, var(--green) 35%, transparent);
+  width: calc(var(--exp, 0) * 100%);
+}
+.insight-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.insight-foot {
+  font-size: 12px;
+  color: var(--label-2);
+  text-align: center;
+  margin-top: 2px;
+}
+
+/* ---------- Smart commands in quick search ---------- */
+
+.qs-item.smart .qs-ic {
+  background: linear-gradient(140deg, var(--purple), var(--accent)) !important;
+}
+.qs-smart-tag {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--purple-text);
+  background: var(--purple-tint);
+  vertical-align: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gesture-pad::after {
+    animation: none;
+  }
+}
+:root[data-motion="reduce"] .gesture-pad::after {
+  animation: none;
+}
+:root[data-perf="lite"][data-edge] .page {
+  box-shadow: none;
+}
+
+/* ==== Assistant ===================================================================================================== */
+
+/*
+ * The pOS assistant (AI Gateway): the reminder draft in ChargeSheet, "Summarize" in RequestDetail and "Ask pOS" in
+ * Reports. AI text always carries a visible "draft" tag; template text a quieter one.
+ */
+.assist-card {
+  background: var(--bg-elevated);
+  border-radius: var(--r-xl);
+  padding: 16px;
+  box-shadow: var(--card-shadow);
+}
+.assist-card .list {
+  box-shadow: none;
+  background: var(--fill-3);
+}
+.assist-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr);
+  gap: 8px;
+}
+.assist-status {
+  min-height: 24px;
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  color: var(--label-2);
+}
+.assist-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--gray-text, var(--label-2));
+  background: var(--gray-tint, var(--fill-3));
+}
+.assist-tag.ai {
+  color: var(--purple-text, var(--purple));
+  background: var(--purple-tint, var(--fill-3));
+}
+.assist-tag svg {
+  width: 13px;
+  height: 13px;
+}
+.assist-ideas {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.assist-ideas .chip {
+  font-size: 13px;
+}
+.assist-answer:not(:empty) {
+  margin-top: 12px;
+}
+.assist-link {
+  display: inline-block;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+.assist-card .btn-row .btn[aria-disabled="true"] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+/* "Summarize" on a maintenance request. */
+.req-ai .pill svg,
+.req-ai .btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assist-card * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ==== Touch targets ================================================================================================= */
+
+/*
+ * Comfortable touch targets and dark-mode legibility.
+ *
+ * Small controls keep their look; an invisible ::after grows the tappable area to 40px+ so the layout doesn't move.
+ * Horizontal growth stays within half the gap to the next control, so neighbouring hit areas never overlap.
+ */
+
+.chip,
+.mini-btn,
+.stepper button,
+.qs-call,
+.follow-del {
+  position: relative;
+}
+.chip::after,
+.mini-btn::after,
+.stepper button::after,
+.qs-call::after,
+.follow-del::after {
+  content: "";
+  position: absolute;
+  border-radius: inherit;
+}
+/* Filter chips: 34px → 42px tall (chips sit 8px apart). */
+.chip::after {
+  inset: -4px -3px;
+}
+/* Row action buttons ("₹ Paid", WhatsApp, "View", …): 34px → 42px tall. */
+.mini-btn::after {
+  inset: -4px -2px;
+}
+/* The icon-only WhatsApp button on phones is a little wider too. */
+@media (max-width: 430px) {
+  .inbox-row .mini-btn.wa-btn {
+    width: 36px;
+  }
+}
+/* Automations −/+ steppers: 34px → 40px square. */
+.stepper button::after {
+  inset: -3px;
+}
+/* Quick search: the call button on each result row (34px → 40px) and the clear (×) button in the field. */
+.qs-call::after {
+  inset: -3px;
+}
+.qs-clear {
+  width: 40px;
+  height: 40px;
+  margin: 0 -6px 0 -4px;
+}
+/* Follow-up timeline delete: 32px → 40px. */
+.follow-del::after {
+  inset: -4px;
+}
+
+/* Info card "Dismiss" (×): 30px → 32px visible, 42px tappable. Still inside the card's rounded corner. */
+.ic-close {
+  width: 32px;
+  height: 32px;
+}
+.ic-close::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+}
+.info-card.compact:has(.ic-close) .ic-body {
+  padding-right: 30px;
+}
+
+/* ---------- dark-mode legibility ---------- */
+
+/* Info card eyebrow ("NEW", "TIP", …): small uppercase text needs a brighter tone on dark surfaces. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .info-card,
+  :root:not([data-theme="light"]) .ic-art {
+    --tone-text: color-mix(in srgb, var(--tone) 55%, #fff);
+  }
+}
+:root[data-theme="dark"] .info-card,
+:root[data-theme="dark"] .ic-art {
+  --tone-text: color-mix(in srgb, var(--tone) 55%, #fff);
+}
+
+/* Disabled toggle rows (e.g. Settings → "Push on this device" when blocked): the state ("Off") and title stay
+   readable; the striped switch and lock icon already say the row can't be changed. */
+.row.toggle-row.is-disabled .title,
+.row.toggle-row.is-disabled .switch-state {
+  color: var(--label-2);
+}
+
+/* Follow-up timeline dates and the delete button use the secondary label colour (label-3 is ~2:1 on dark cards). */
+.follow-timeline .when,
+.follow-del {
+  color: var(--label-2);
+}
+.follow-del.armed {
+  color: var(--red-text);
+}
+
+/* ---------- screen-by-screen review (owner tools, tenant, staff, signed-out) ---------- */
+
+/* Small buttons (.btn.sm, toast actions, "Retry" on the fresh-data notice, install prompt ×, row circle buttons). */
+.btn.sm,
+.toast-action,
+.fresh-retry,
+.row-actions .circle-btn,
+.unit-actions .circle-btn {
+  position: relative;
+}
+/* .ip-close is already absolutely positioned, which anchors its ::after. */
+.btn.sm::after,
+.toast-action::after,
+.fresh-retry::after,
+.ip-close::after,
+.row-actions .circle-btn::after,
+.unit-actions .circle-btn::after {
+  content: "";
+  position: absolute;
+  border-radius: inherit;
+}
+.btn.sm::after,
+.toast-action::after {
+  inset: -4px -2px;
+}
+.fresh-retry::after {
+  inset: -8px -2px;
+}
+.ip-close::after {
+  inset: -4px;
+}
+.row-actions .circle-btn::after {
+  inset: -2px;
+}
+.unit-actions .circle-btn::after {
+  inset: -1px;
+}
+.update-status.compact .ic-actions .btn {
+  height: 36px;
+}
+/* Rent calendar previous / next month. */
+.cal-nav {
+  width: 40px;
+  height: 40px;
+}
+
+/* Small phones (≤360px): large figures and the Welcome title scale down so long amounts (₹1,25,000) and Hindi
+   headings stay on one line inside the card. */
+@media (max-width: 360px) {
+  .welcome-hero h1 {
+    font-size: 38px;
+    line-height: 42px;
+  }
+  .hero .amount,
+  .slip-amount strong {
+    font-size: 36px;
+    line-height: 42px;
+  }
+  .due-hero .amount {
+    font-size: 42px;
+    line-height: 48px;
+  }
+}

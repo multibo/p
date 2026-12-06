@@ -7,6 +7,9 @@
 //
 //   npm run build:vercel    vite build, then this script (Vercel runs it as the build command, see vercel.json)
 //
+// Response headers come from the `headers` list in vercel.json and are written into config.json as routes, because a
+// prebuilt output's routing is taken from config.json.
+//
 // Settings read at build time (all optional):
 //   FUNCTION_REGION        Vercel region for the function, e.g. bom1 (Mumbai). Put it next to the Supabase project.
 //   FUNCTION_MAX_DURATION  seconds a request may run (default 60; the daily cycle is the longest)
@@ -36,6 +39,11 @@ export const CRON = {
   path: "/api/cron/daily",
   schedule: process.env.CRON_SCHEDULE?.trim() || "30 0 * * *",
 };
+
+/** The `headers` rules from vercel.json (also used by scripts/dev-api.mjs and tests/unit/preview.test.ts). */
+export function readHeaderRules() {
+  return JSON.parse(readFileSync(join(root, "vercel.json"), "utf8")).headers ?? [];
+}
 
 /** Header rules (vercel.json `headers` format) as Build Output routes that add headers and carry on matching. */
 export function headerRoutes(rules) {
@@ -113,9 +121,7 @@ async function build() {
     `${JSON.stringify({ type: "module" })}\n`,
   );
 
-  const rules = JSON.parse(
-    readFileSync(join(root, "vercel-headers.json"), "utf8"),
-  );
+  const rules = readHeaderRules();
   writeFileSync(
     join(out, "config.json"),
     `${JSON.stringify(outputConfig(rules), null, 2)}\n`,

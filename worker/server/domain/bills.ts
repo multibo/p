@@ -7,6 +7,7 @@ import {
 import { env } from "../core/bindings.ts";
 import { todayIST } from "../core/util.ts";
 import { cleanProofDate } from "./proofs.ts";
+import { cleanLine } from "../../../shared/validate.ts";
 
 /*
  * Expense bills: a photo of a shop bill, an invoice, a UPI payment to a plumber, an electricity bill. The vision
@@ -50,8 +51,8 @@ export const EMPTY_BILL: BillGuess = {
   confidence: 0,
 };
 
-const str = (v: unknown, max = 80) =>
-  typeof v === "string" ? v.trim().slice(0, max) : "";
+/** Model output is untrusted text too: no NUL or invisible characters, one line, cut without splitting an emoji. */
+const str = (v: unknown, max = 80) => cleanLine(v, max);
 
 /** Turns a model reply (an object in JSON mode, or text with a JSON object in it) into a checked guess. */
 export function parseBill(raw: unknown): BillGuess {

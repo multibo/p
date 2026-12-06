@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, ApiError, useApi } from "../../lib/api";
 import { features } from "../../lib/features";
 import {
+  amountOrZero,
   dateLabel,
   daysFromToday,
   firstName,
@@ -212,7 +213,7 @@ function PlanBody({
     null,
   );
 
-  const typed = Math.round(Number(amount.replace(/[,\s₹]/g, "")) || 0);
+  const typed = amountOrZero(amount);
   const preview = useMemo(
     () =>
       mode === "months"

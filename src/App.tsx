@@ -6,6 +6,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentType,
   type LazyExoticComponent,
   type ReactNode,
@@ -431,6 +432,22 @@ const STAFF_TABS: Tab[] = [
   { to: "/expenses", label: "Expenses", icon: "wallet" },
 ];
 
+/** Tablets and computers show the tab bar as a side rail (styles/wide.css). Keep in step with RAIL_QUERY there. */
+const RAIL_QUERY = "(min-width: 768px) and (min-height: 500px)";
+function subscribeRail(cb: () => void) {
+  const mq = window.matchMedia(RAIL_QUERY);
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+}
+/** On a side rail the navigation stays on every screen, detail screens included: there is room for it. */
+function useRail() {
+  return useSyncExternalStore(
+    subscribeRail,
+    () => window.matchMedia(RAIL_QUERY).matches,
+    () => false,
+  );
+}
+
 /** Hides the tab bar on pushed detail screens, like iOS. */
 function useShowTabs() {
   const { pathname } = useLocation();
@@ -471,6 +488,7 @@ function useTabGestures(show: boolean, tabs: Tab[]) {
 function OwnerApp() {
   const { data } = useApi<Dashboard>("/api/dashboard");
   const show = useSignedInShell();
+  const rail = useRail();
   const intent = usePrefetchTabs(OWNER_SCREENS, OWNER_DATA);
   const tabs = ownerTabs(data);
   useTabGestures(show, tabs);
@@ -510,7 +528,7 @@ function OwnerApp() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
-      {show && <TabBar tabs={tabs} onIntent={intent} />}
+      {(show || rail) && <TabBar tabs={tabs} onIntent={intent} />}
       <QuickSearch />
       <Tour role="owner" />
     </>
@@ -519,6 +537,7 @@ function OwnerApp() {
 
 function TenantApp() {
   const show = useSignedInShell();
+  const rail = useRail();
   const intent = usePrefetchTabs(TENANT_SCREENS, TENANT_DATA);
   useTabGestures(show, TENANT_TABS);
   return (
@@ -543,7 +562,7 @@ function TenantApp() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
-      {show && <TabBar tabs={TENANT_TABS} onIntent={intent} />}
+      {(show || rail) && <TabBar tabs={TENANT_TABS} onIntent={intent} />}
       <QuickSearch />
       <Tour role="tenant" />
     </>
@@ -552,6 +571,7 @@ function TenantApp() {
 
 function StaffApp() {
   const show = useSignedInShell();
+  const rail = useRail();
   const intent = usePrefetchTabs(STAFF_SCREENS, STAFF_DATA);
   useTabGestures(show, STAFF_TABS);
   return (
@@ -577,7 +597,7 @@ function StaffApp() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
-      {show && <TabBar tabs={STAFF_TABS} onIntent={intent} />}
+      {(show || rail) && <TabBar tabs={STAFF_TABS} onIntent={intent} />}
       <QuickSearch />
       <Tour role="staff" />
     </>

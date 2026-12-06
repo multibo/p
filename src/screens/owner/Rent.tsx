@@ -40,7 +40,6 @@ import { ChargeSheet, chargeSub, refreshRent } from "./ChargeSheet";
 import { AwaitingCard, pendingOf, usePaymentDecisions } from "./Confirm";
 import { FollowBadge, LogFollowUpSheet, type LogTarget } from "./FollowUps";
 import "../../styles/owner.css";
-import "../../styles/collect.css";
 import { useT } from "../../lib/i18n";
 
 type Filter = "all" | "unpaid" | "awaiting" | "paid";
@@ -283,12 +282,12 @@ export default function Rent() {
       ) : (
         <>
           <div className="filters">
-            <div
-              className="chips"
-              role="group"
-              aria-label={t("Month")}
-              ref={monthChips}
-            >
+            {/* Shortcuts and months were one row, so "Overdue · 1" read as a month and, on computers, the shortcuts
+                and a year of month chips wrapped into one three-line block. Each is its own labelled row now. */}
+            {(overdueRows.length > 0 ||
+              awaitingCount > 0 ||
+              followRows.length > 0) && (
+            <div className="chips" role="group" aria-label={t("Needs attention")}>
               {overdueRows.length > 0 && (
                 <button
                   type="button"
@@ -334,6 +333,14 @@ export default function Rent() {
                   {t("Follow-ups · {n}", { n: followRows.length })}
                 </button>
               )}
+            </div>
+            )}
+            <div
+              className="chips month-chips"
+              role="group"
+              aria-label={t("Month")}
+              ref={monthChips}
+            >
               {data.months.map((x) => (
                 <button
                   key={x}
@@ -674,7 +681,7 @@ export default function Rent() {
             <span className="cu-ic">
               <I.receipt />
             </span>
-            <b>{t("Pick a month to see it here")}</b>
+            <b>{t("Pick a tenant to see their rent here")}</b>
             <span className="t-sub c2">
               {t(
                 "Payments, reminders and the receipt for any charge open beside the list.",

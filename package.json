@@ -10,7 +10,6 @@
   "scripts": {
     "dev": "vite",
     "dev:api": "node scripts/dev-api.mjs --port 8787",
-    "prebuild": "node scripts/ensure-deps.mjs",
     "build": "vite build",
     "build:vercel": "vite build && node scripts/vercel-output.mjs",
     "preview": "vite build && node scripts/dev-api.mjs --port 8787",

@@ -45,12 +45,8 @@ export default function Onboarding() {
 
   return (
     <main
-      className="page fade no-tabs"
-      style={{
-        paddingTop: "calc(var(--safe-t) + 28px)",
-        maxWidth: 520,
-        margin: "0 auto",
-      }}
+      className="page fade no-tabs intro-split"
+      style={{ paddingTop: "calc(var(--safe-t) + 28px)" }}
     >
       <div className="large-title">
         <div className="eyebrow">{t("Welcome to pOS")}</div>

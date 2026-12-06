@@ -1,4 +1,5 @@
 import type { Hono } from "hono";
+import { idParam } from "./core/util.ts";
 import { and, eq } from "drizzle-orm";
 import {
   charges,
@@ -219,7 +220,7 @@ export function registerProofRoutes(api: Hono<Env>) {
   api.post("/payments/:id/proof", roles("owner", "tenant"), async (c) => {
     const a = actorOf(c);
     const b = await body(c);
-    const p = await paymentFor(a, Number(c.req.param("id")));
+    const p = await paymentFor(a, idParam(c.req.param("id")));
     if (!p) return c.json({ error: "Payment not found." }, 404);
     if (a.role === "tenant" && p.recordedBy !== a.id)
       return c.json(

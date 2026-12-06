@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { parseAmount } from "../../../shared/validate";
 import { api, ApiError, invalidate, useApi } from "../../lib/api";
-import { dateLabel, ordinal, rupees } from "../../lib/format";
+import { amountOrZero, dateLabel, ordinal, rupees } from "../../lib/format";
 import {
   LEASE_STATE,
   TERM_REASON,
@@ -252,11 +253,12 @@ function RenewForm({
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const rentN = Math.round(Number(rent.replace(/[,\s]/g, "")));
+  const rentN = amountOrZero(rent);
   const change = rentN && tn.rent ? ((rentN - tn.rent) / tn.rent) * 100 : 0;
 
   async function save() {
-    if (!rentN || rentN < 1) return setErr("Enter the monthly rent.");
+    const parsed = parseAmount(rent);
+    if (!parsed.ok) return setErr(parsed.error);
     if (!from) return setErr("Enter the date the new terms start.");
     if (kind === "renewal" && !end)
       return setErr("Choose when the renewed lease ends.");

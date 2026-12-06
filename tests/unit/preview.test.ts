@@ -1,6 +1,6 @@
 /**
  * Link previews (worker/server/preview.ts): which paths get one, how the tags are rewritten, and that the page
- * security headers set by the function match the `/(.*)` rule in vercel-headers.json (static files get theirs from
+ * security headers set by the function match the `/(.*)` rule in vercel.json (static files get theirs from
  * that file through the build output's routes; the function sets its own, so the two lists must be kept in step).
  */
 import { test } from "node:test";
@@ -18,11 +18,10 @@ import {
 
 const root = join(import.meta.dirname, "../..");
 
-/** The headers of one `source` rule in vercel-headers.json. */
+/** The headers of one `source` rule in vercel.json. */
 function headersRule(path: string): Record<string, string> {
-  const rules = JSON.parse(
-    readFileSync(join(root, "vercel-headers.json"), "utf8"),
-  ) as {
+  const rules = JSON.parse(readFileSync(join(root, "vercel.json"), "utf8"))
+    .headers as {
     source: string;
     headers: { key: string; value: string }[];
   }[];
@@ -31,7 +30,7 @@ function headersRule(path: string): Record<string, string> {
   return Object.fromEntries(rule.headers.map((h) => [h.key, h.value]));
 }
 
-test("page security headers match the /(.*) rule in vercel-headers.json", () => {
+test("page security headers match the /(.*) rule in vercel.json", () => {
   assert.deepEqual(headersRule("/(.*)"), PAGE_HEADERS);
 });
 

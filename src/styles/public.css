@@ -1,3 +1,9 @@
+/*
+ * Public pages: receipt verification (/verify) and the privacy policy and terms (/privacy, /terms). Loaded with those pages.
+ */
+
+/* ==== Receipt verification ========================================================================================== */
+
 /* Public receipt verification (/verify, /verify/:code). A standalone page: no tab bar, works signed out. */
 
 .verify-page {
@@ -574,5 +580,100 @@
     -webkit-mask: none;
     mask: none;
     border: 1px dashed #999;
+  }
+}
+
+/* ==== Privacy and terms ============================================================================================= */
+
+/* Privacy policy and Terms of use (/privacy, /terms). Reuses the receipt verification page frame above. */
+
+.legal-main {
+  max-width: 680px;
+  width: 100%;
+  margin: 0 auto;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  outline: none;
+}
+
+.legal-card {
+  background: var(--bg-elevated);
+  border-radius: var(--r-xl);
+  box-shadow: var(--card-shadow);
+  padding: 26px 22px 22px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 640px) {
+  .legal-card {
+    padding: 34px 36px 28px;
+  }
+}
+.legal-card h1 {
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.legal-updated {
+  margin: 6px 0 4px;
+  color: var(--label-2);
+  font-size: 14px;
+}
+.legal-card section {
+  margin-top: 22px;
+}
+.legal-card h2 {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0 0 6px;
+}
+.legal-card p {
+  margin: 0 0 10px;
+  color: var(--label);
+  font-size: 15.5px;
+  max-width: 64ch;
+}
+.legal-card a,
+.legal-links a {
+  color: var(--accent-press);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.legal-note {
+  margin-top: 22px !important;
+  padding-top: 14px;
+  border-top: 1px solid var(--separator);
+  color: var(--label-2) !important;
+  font-size: 13.5px !important;
+}
+
+.legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 22px;
+  padding: 4px 0 8px;
+  font-size: 15px;
+}
+.legal-links a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+@media print {
+  .legal-page .verify-top,
+  .legal-links,
+  .skip-link {
+    display: none;
+  }
+  .legal-card {
+    box-shadow: none;
+    padding: 0;
   }
 }

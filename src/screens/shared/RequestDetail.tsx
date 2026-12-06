@@ -154,7 +154,11 @@ export default function RequestDetail() {
       back
       tabs={false}
       eyebrow={`${r.unitLabel} · ${r.propertyName}`}
+      wide
     >
+      {/* Tablets and computers: the request on the left, its updates and replies beside it (styles/wide.css). */}
+      <div className="wide-cols">
+      <div className="wide-col">
       <Section>
         <div className="card">
           <div className="between">
@@ -280,6 +284,8 @@ export default function RequestDetail() {
         </Section>
       )}
 
+      </div>
+      <div className="wide-col req-updates">
       <div className="section-head" style={{ margin: "0 var(--gap)" }}>
         <h2>{t("Updates")}</h2>
       </div>
@@ -320,15 +326,19 @@ export default function RequestDetail() {
         )}
         <div ref={end} style={{ height: 96 }} />
       </div>
-
-      {data.canComment ? (
-        <Composer requestKey={key} requestId={r.id} requestTitle={r.title} />
-      ) : (
+      {!data.canComment && (
         <div className="composer-note t-foot c2" role="note">
           {t(
             "Only the person who raised this request can add comments. You'll see updates here.",
           )}
         </div>
+      )}
+      </div>
+      </div>
+
+      {/* Outside the columns: the composer is fixed, and a moving column (pull to refresh) would carry it along. */}
+      {data.canComment && (
+        <Composer requestKey={key} requestId={r.id} requestTitle={r.title} />
       )}
       <Lightbox src={photo} onClose={() => setPhoto(null)} />
     </Page>

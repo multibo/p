@@ -11,12 +11,26 @@ import {
   type CSSProperties,
 } from "react";
 import { createPortal } from "react-dom";
-import { NavLink, useLocation, useNavigate } from "react-router";
+import {
+  NavLink,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+} from "react-router";
 import { I, Icon, type IconName } from "./icons";
 import { avatarColor, initials } from "../lib/format";
 import { buildQr, snapQrSize } from "../lib/qr";
 import { haptic, motionReduced } from "../lib/ui/perf";
 import { play } from "../lib/ui/sound";
+import {
+  arrival,
+  releaseDuration,
+  rubberBand,
+  setBackIntent,
+  setNavIntent,
+  velocityTracker,
+  type Enter,
+} from "../lib/ui/motion";
 import { tr, trNode, useLocale, useT } from "../lib/i18n";
 import { useAuth } from "../lib/auth";
 import { openQuickSearch } from "./QuickSearch";
@@ -48,7 +62,8 @@ export function Page({
   /** Show the search button. Defaults to on for signed-in top-level screens (no back button), so phones, which
    * have no ⌘K, can always reach quick search. */
   search?: boolean;
-  /** On wide screens (≥1180px, next to the rail) the page may use a wider column for a two-column layout. */
+  /** The page lays out its own columns on tablets and computers (`.wide-cols`, `.split`, `.hub-grid`). Every other
+   * page gets `auto-cols`: from 768px its sections flow into two balanced columns on their own (styles/wide.css). */
   wide?: boolean;
 }) {
   const nav = useNavigate();
@@ -56,6 +71,9 @@ export function Page({
   const { status } = useAuth();
   const heading = t(title);
   const showSearch = search ?? (!back && status === "ready");
+  // Which way this screen arrives (lib/ui/motion.ts): decided once, when it mounts.
+  const pop = useNavigationType() === "POP";
+  const [enter] = useState<Enter>(() => arrival(push, pop));
   useEffect(() => {
     document.title = `${heading} · pOS`;
   }, [heading]);
@@ -63,7 +81,8 @@ export function Page({
     <main
       id="main-content"
       tabIndex={-1}
-      className={`page ${push ? "push" : "fade"} ${tabs ? "" : "no-tabs"} ${hideLarge ? "hide-large" : ""} ${wide ? "wide" : ""}`}
+      className={`page ${push ? "push" : "fade"} ${tabs ? "" : "no-tabs"} ${hideLarge ? "hide-large" : ""} ${wide ? "wide" : "auto-cols"}`}
+      data-enter={enter}
     >
       <header className="navbar">
         <div className="nav-left">
@@ -72,19 +91,24 @@ export function Page({
               className="circle-btn glass"
               data-back=""
               aria-label={t("Back")}
-              onClick={() =>
-                typeof back === "string"
-                  ? nav(back)
-                  : history.length > 1
-                    ? nav(-1)
-                    : nav("/")
-              }
+              onClick={() => {
+                setBackIntent();
+                if (typeof back === "string") nav(back);
+                else if (history.length > 1) nav(-1);
+                else nav("/");
+              }}
             >
               <I.back />
             </button>
           )}
           {left}
         </div>
+        {!hideLarge && (
+          // The large title's small twin: fades in at the top once the large one scrolls away (styles/physics.css).
+          <div className="nav-title" aria-hidden="true">
+            {heading}
+          </div>
+        )}
         <div className="nav-right">
           {showSearch && (
             <NavButton
@@ -152,6 +176,13 @@ export interface Tab {
   badge?: number;
   end?: boolean;
 }
+/** The quick-search shortcut as the keyboard shows it (QuickSearch.tsx listens for both ⌘K and Ctrl+K). */
+const SEARCH_KEY =
+  typeof navigator !== "undefined" &&
+  /Mac|iPhone|iPad/.test(navigator.userAgent)
+    ? "⌘K"
+    : "Ctrl K";
+
 export function TabBar({
   tabs,
   onIntent,
@@ -161,12 +192,25 @@ export function TabBar({
 }) {
   const tl = useT();
   const { pathname } = useLocation();
+  const { me } = useAuth();
+  const who = me?.profile?.fullName || me?.user.email || tl("You");
+  const role = me?.profile?.role;
   // The highlight is one shared "lens" that slides to the active tab instead of each tab fading its own in.
   const active = tabs.findIndex((t) =>
     t.end
       ? pathname === t.to
       : pathname === t.to || pathname.startsWith(`${t.to}/`),
   );
+  // Each move of the lens replays a short stretch along its path, like a drop of liquid glass (styles/physics.css).
+  // The two animation names alternate, since restarting the same CSS animation needs a new name.
+  const lens = useRef({ at: active, moves: 0, dir: 1 });
+  if (lens.current.at !== active) {
+    if (lens.current.at >= 0 && active >= 0) {
+      lens.current.moves += 1;
+      lens.current.dir = active > lens.current.at ? 1 : -1;
+    }
+    lens.current.at = active;
+  }
   return (
     <nav
       className="tabbar glass"
@@ -176,11 +220,24 @@ export function TabBar({
         { "--n": tabs.length, "--i": Math.max(0, active) } as CSSProperties
       }
     >
+      {/* Brand, footer and the tab-list wrapper only show on tablets and computers, where the bar becomes a side
+          rail (styles/wide.css). On phones the wrapper is `display: contents`, so the capsule bar is unchanged. */}
+      <NavLink to="/" end className="tab-brand" aria-label={tl("pOS home")}>
+        <img src="/icons/icon.svg" alt="" width={36} height={36} />
+        <span className="wordmark">
+          p<i>{tl("OS")}</i>
+        </span>
+      </NavLink>
+      <div className="tab-list">
       <span
         className={`tab-lens ${active < 0 ? "off" : ""}`}
+        data-move={
+          lens.current.moves ? (lens.current.moves % 2 ? "a" : "b") : undefined
+        }
+        style={{ "--dir": lens.current.dir } as CSSProperties}
         aria-hidden="true"
       />
-      {tabs.map((t) => (
+      {tabs.map((t, i) => (
         <NavLink
           key={t.to}
           to={t.to}
@@ -189,6 +246,8 @@ export function TabBar({
           data-tour={`tab:${t.to}`}
           onClick={() => {
             haptic("nav");
+            if (active >= 0 && i !== active)
+              setNavIntent(i > active ? "tab-next" : "tab-prev");
             // Tapping the tab you are already on glides back to the top, as on iOS and Android.
             if (pathname === t.to && window.scrollY > 0)
               window.scrollTo({
@@ -201,7 +260,7 @@ export function TabBar({
         >
           <Icon name={t.icon} />
           <span>{tl(t.label)}</span>
-          {/* Keyed by the number so a new count pops in (styles/motion.css). */}
+          {/* Keyed by the number so a new count pops in (styles/interactions.css). */}
           {!!t.badge && (
             <span key={t.badge} className="badge" aria-hidden="true">
               {t.badge > 9 ? "9+" : t.badge}
@@ -212,6 +271,35 @@ export function TabBar({
           )}
         </NavLink>
       ))}
+      </div>
+      <div className="tab-foot">
+        <button
+          type="button"
+          className="tab-util"
+          onClick={() => openQuickSearch()}
+          // The visible "Search" is the name (voice control users say what they see); the shortcut is announced too.
+          aria-keyshortcuts={SEARCH_KEY === "⌘K" ? "Meta+K" : "Control+K"}
+        >
+          <I.search />
+          <span className="tab-util-label">{tl("Search")}</span>
+          <kbd className="tab-kbd" aria-hidden="true">
+            {SEARCH_KEY}
+          </kbd>
+        </button>
+        <NavLink
+          to="/settings"
+          className="tab-me"
+        >
+          <Avatar name={who} />
+          <span className="tab-me-text">
+            <b>{who}</b>
+            {role && <span>{tl(role[0].toUpperCase() + role.slice(1))}</span>}
+            {/* Read after the visible name and role, so the link is "Ravi Kumar, Owner, Settings". */}
+            <span className="vh">{tl("Settings")}</span>
+          </span>
+          <I.gear />
+        </NavLink>
+      </div>
     </nav>
   );
 }
@@ -562,6 +650,48 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [hide],
   );
   const l = useLocale();
+  /* Flicking the island up puts it away early; holding it keeps it there. It moves through `translate`, which leaves
+     its entrance and exit keyframes (on `transform`) running untouched. */
+  const tdrag = useRef<{ y: number; dy: number } | null>(null);
+  const ttrack = useRef(velocityTracker());
+  const onToastDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as Element).closest(".toast-action")) return;
+    clearTimeout(timer.current);
+    tdrag.current = { y: e.clientY, dy: 0 };
+    ttrack.current.reset();
+    ttrack.current.track(0);
+    e.currentTarget.style.transition = "none";
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onToastMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = tdrag.current;
+    if (!d) return;
+    const raw = e.clientY - d.y;
+    ttrack.current.track(raw);
+    d.dy = raw <= 0 ? raw : rubberBand(raw, 18);
+    e.currentTarget.style.translate = `0 ${d.dy.toFixed(1)}px`;
+  };
+  const onToastUp = (
+    e: React.PointerEvent<HTMLDivElement>,
+    id: number,
+    hasAction: boolean,
+  ) => {
+    const d = tdrag.current;
+    tdrag.current = null;
+    if (!d) return;
+    const el = e.currentTarget;
+    const v = ttrack.current.velocity();
+    const tapped = Math.abs(d.dy) < 4;
+    if (d.dy < -18 || v < -0.35 || (tapped && !hasAction)) {
+      el.style.transition = "translate 0.24s cubic-bezier(0.2, 0.75, 0.3, 1)";
+      el.style.translate = `0 ${Math.min(d.dy, 0) - 30}px`;
+      hide(id);
+    } else {
+      el.style.transition = "translate 0.5s var(--spring-bouncy, var(--spring))";
+      el.style.translate = "";
+      timer.current = window.setTimeout(() => hide(id), hasAction ? 4000 : 1800);
+    }
+  };
   return (
     <ToastCtx.Provider value={show}>
       {children}
@@ -573,7 +703,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         aria-live="polite"
       >
         {toast && (
-          <div key={toast.id} className={`toast ${toast.out ? "out" : ""}`}>
+          <div
+            key={toast.id}
+            className={`toast ${toast.out ? "out" : ""}`}
+            onPointerDown={onToastDown}
+            onPointerMove={onToastMove}
+            onPointerUp={(e) => onToastUp(e, toast.id, !!toast.action)}
+            onPointerCancel={(e) => onToastUp(e, toast.id, !!toast.action)}
+          >
             <Icon
               name={toast.icon}
               className={toast.icon === "checkCircle" ? "toast-pop" : undefined}
@@ -603,8 +740,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 /* ---------- Wide screens ---------- */
 
-/** Matches the navigation-rail breakpoint in src/styles/wide.css. */
-export const WIDE_QUERY = "(min-width: 1180px) and (min-height: 560px)";
+/** Matches the side-rail breakpoint in src/styles/wide.css (and RAIL_QUERY in App.tsx): from there every page has
+ * two columns, so a sheet that can dock (the Rent charge pane) docks beside the list instead of covering it. */
+export const WIDE_QUERY = "(min-width: 768px) and (min-height: 500px)";
 
 /** True on screens wide enough for the rail and two-column pages. */
 export function useWideScreen(): boolean {
@@ -657,6 +795,13 @@ export function Sheet({
     closeRef.current = onClose;
   }, [onClose]);
   const drag = useRef<{ y: number; t: number; dy: number } | null>(null);
+  const tracker = useRef(velocityTracker());
+  const closingRef = useRef(false);
+  const dragApi = useRef({
+    start: (_y: number) => {},
+    move: (_y: number) => {},
+    end: () => {},
+  });
   const dockedRef = useRef(docked);
   dockedRef.current = docked;
   const tl = useT();
@@ -733,34 +878,147 @@ export function Sheet({
     };
   }, [mounted]);
 
+  /* Dragging the sheet (its header with a mouse or finger, or its content when that is scrolled to the top). The
+     sheet follows the finger 1:1 downward and rubber-bands upward; the scrim lightens as it goes. On release it either
+     carries on off screen at the finger's speed, or springs back (lib/ui/motion.ts). */
+  dragApi.current = {
+    start(y: number) {
+      const el = sheet.current;
+      if (!el || closingRef.current) return;
+      drag.current = { y, t: performance.now(), dy: 0 };
+      tracker.current.reset();
+      tracker.current.track(0);
+      el.style.animation = "none";
+      el.style.transition = "none";
+      el.parentElement?.setAttribute("data-drag", "");
+    },
+    move(y: number) {
+      const el = sheet.current;
+      const d = drag.current;
+      if (!d || !el) return;
+      const raw = y - d.y;
+      tracker.current.track(raw);
+      d.dy = raw >= 0 ? raw : rubberBand(raw, 56);
+      el.style.transform = `translate3d(0, ${d.dy.toFixed(1)}px, 0)`;
+      el.parentElement?.style.setProperty(
+        "--sheet-p",
+        Math.min(1, Math.max(0, d.dy) / Math.max(1, el.offsetHeight)).toFixed(3),
+      );
+    },
+    end() {
+      const el = sheet.current;
+      const d = drag.current;
+      drag.current = null;
+      if (!d || !el) return;
+      const root = el.parentElement;
+      const v = tracker.current.velocity();
+      const h = el.offsetHeight;
+      // Where the sheet would coast to with the finger's momentum, as if thrown.
+      const projected = d.dy + Math.max(0, v) * 200;
+      const dismiss =
+        d.dy > 8 && v > -0.1 && (projected > h * 0.5 || v > 0.9 || d.dy > 160);
+      if (motionReduced()) {
+        el.style.transition = "none";
+      }
+      if (dismiss) {
+        const ms = motionReduced() ? 0 : releaseDuration(h - d.dy, v, 160, 340);
+        root?.setAttribute("data-drag", "release");
+        root?.style.setProperty("--release-ms", `${ms}ms`);
+        root?.style.setProperty("--sheet-p", "1");
+        el.style.transition = `transform ${ms}ms cubic-bezier(0.2, 0.75, 0.3, 1)`;
+        el.style.transform = "translate3d(0, 105%, 0)";
+        closingRef.current = true;
+        setTimeout(() => closeRef.current(), Math.max(0, ms - 30));
+      } else {
+        const ms = motionReduced() ? 0 : releaseDuration(d.dy, v, 300, 520);
+        root?.setAttribute("data-drag", "release");
+        root?.style.setProperty("--release-ms", `${ms}ms`);
+        root?.style.setProperty("--sheet-p", "0");
+        el.style.transition = `transform ${ms}ms var(--spring-bouncy, var(--spring))`;
+        el.style.transform = "";
+        setTimeout(() => {
+          if (drag.current || closingRef.current) return;
+          root?.removeAttribute("data-drag");
+        }, ms);
+      }
+    },
+  };
+
+  // Closed another way (×, Escape, the scrim) after a drag that sprang back: hand the sheet back to its CSS exit.
+  // Or reopened while a dragged-away sheet was still leaving: bring it back the usual way.
+  useLayoutEffect(() => {
+    const el = sheet.current;
+    if (!el || closing === closingRef.current) return;
+    closingRef.current = false;
+    el.style.animation = "";
+    el.style.transition = "";
+    el.style.transform = "";
+    el.parentElement?.removeAttribute("data-drag");
+  }, [closing]);
+
+  useEffect(() => {
+    closingRef.current = false;
+    const body = sheet.current?.querySelector<HTMLElement>(".sheet-body");
+    if (!mounted || docked || !body) return;
+    let y0 = 0,
+      x0 = 0,
+      mode: "idle" | "scroll" | "drag" = "idle";
+    const onStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
+      y0 = e.touches[0].clientY;
+      x0 = e.touches[0].clientX;
+      mode = "idle";
+    };
+    const onMove = (e: TouchEvent) => {
+      const y = e.touches[0].clientY;
+      if (mode === "idle") {
+        const dy = y - y0;
+        const dx = e.touches[0].clientX - x0;
+        if (Math.abs(dy) < 6 && Math.abs(dx) < 6) return;
+        const target = e.target as Element | null;
+        // Only a downward pull from the very top of the content becomes a drag; anything else is a scroll.
+        if (
+          dy > 0 &&
+          Math.abs(dy) > Math.abs(dx) &&
+          body.scrollTop <= 0 &&
+          !target?.closest("input[type='range'], textarea, .qr, canvas, [data-no-swipe]")
+        ) {
+          mode = "drag";
+          dragApi.current.start(y0 + 6);
+        } else {
+          mode = "scroll";
+          return;
+        }
+      }
+      if (mode !== "drag") return;
+      if (e.cancelable) e.preventDefault();
+      dragApi.current.move(y);
+    };
+    const onEnd = () => {
+      if (mode === "drag") dragApi.current.end();
+      mode = "idle";
+    };
+    body.addEventListener("touchstart", onStart, { passive: true });
+    body.addEventListener("touchmove", onMove, { passive: false });
+    body.addEventListener("touchend", onEnd, { passive: true });
+    body.addEventListener("touchcancel", onEnd, { passive: true });
+    return () => {
+      body.removeEventListener("touchstart", onStart);
+      body.removeEventListener("touchmove", onMove);
+      body.removeEventListener("touchend", onEnd);
+      body.removeEventListener("touchcancel", onEnd);
+    };
+  }, [mounted, docked]);
+
   if (!mounted) return null;
 
   const onDown = (e: React.PointerEvent) => {
     if (docked || (e.target as HTMLElement).closest("button")) return;
-    drag.current = { y: e.clientY, t: performance.now(), dy: 0 };
+    dragApi.current.start(e.clientY);
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
-  const onMove = (e: React.PointerEvent) => {
-    if (!drag.current || !sheet.current) return;
-    const dy = Math.max(0, e.clientY - drag.current.y);
-    drag.current.dy = dy;
-    sheet.current.style.transform = `translate3d(0, ${dy}px, 0)`;
-    sheet.current.style.animation = "none";
-  };
-  const onUp = () => {
-    const d = drag.current;
-    drag.current = null;
-    if (!d || !sheet.current) return;
-    const v = d.dy / Math.max(1, performance.now() - d.t);
-    if (d.dy > 120 || v > 0.6) {
-      sheet.current.style.transition = "transform 0.25s var(--ease)";
-      sheet.current.style.transform = "translate3d(0, 105%, 0)";
-      setTimeout(onClose, 200);
-    } else {
-      sheet.current.style.transition = "transform 0.4s var(--spring)";
-      sheet.current.style.transform = "";
-    }
-  };
+  const onMove = (e: React.PointerEvent) => dragApi.current.move(e.clientY);
+  const onUp = () => dragApi.current.end();
 
   return createPortal(
     <div

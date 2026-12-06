@@ -25,6 +25,13 @@ import { Swipeable, type RowAction } from "../../components/Swipeable";
 import { telLink, whatsappLink } from "../../lib/links";
 import { refreshRent } from "./ChargeSheet";
 import { sendOrQueue } from "../../lib/sync/outbox";
+import {
+  normalizeOptionalEmail,
+  normalizePhone,
+  parseWhole,
+  UNUSUAL_RENT,
+  unusualRent,
+} from "../../../shared/validate";
 import "../../styles/owner.css";
 import { useT } from "../../lib/i18n";
 
@@ -307,8 +314,16 @@ export function AddTenantSheet({
   const [unit, setUnit] = useState<number>(unitId ?? 0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const set = (k: keyof typeof blank) => (v: string) =>
+  /** What the owner already saw and chose to save anyway: an unusual rent, or someone already renting. */
+  const [confirmed, setConfirmed] = useState<{
+    unusual?: string;
+    duplicate?: boolean;
+  }>({});
+  const again = !!(confirmed.unusual || confirmed.duplicate);
+  const set = (k: keyof typeof blank) => (v: string) => {
     setF((x) => ({ ...x, [k]: v }));
+    setConfirmed({});
+  };
 
   const vacant = (ws.data?.properties ?? []).flatMap((p) =>
     p.units
@@ -318,6 +333,7 @@ export function AddTenantSheet({
 
   function chooseUnit(id: number) {
     setUnit(id);
+    setConfirmed({});
     const u = vacant.find((x) => x.id === id);
     if (u?.baseRent)
       setF((x) => ({
@@ -334,11 +350,19 @@ export function AddTenantSheet({
     if (!unit) return setErr("Choose a vacant unit.");
     if (rent === null) return setErr("Enter a valid monthly rent.");
     if (deposit === null) return setErr("Enter a valid deposit.");
-    const due = Number(f.dueDay);
-    if (!Number.isInteger(due) || due < 1 || due > 28)
+    const due = parseWhole(f.dueDay, 1, 28);
+    if (due === null)
       return setErr("The due day must be between 1 and 28.");
-    if (f.phone && f.phone.replace(/\D/g, "").length < 10)
-      return setErr("Enter a 10-digit mobile number, or leave it blank.");
+    const phone = normalizePhone(f.phone);
+    if (!phone.ok) return setErr(phone.error);
+    const email = normalizeOptionalEmail(f.email);
+    if (!email.ok) return setErr(email.error);
+    // A rent of ₹50 or a deposit of 5 years' rent is usually a typo: say so once, save on the second tap.
+    const unusual = unusualRent(rent, deposit);
+    if (unusual && confirmed.unusual !== `${rent}/${deposit}`) {
+      setConfirmed((x) => ({ ...x, unusual: `${rent}/${deposit}` }));
+      return setErr(UNUSUAL_RENT[unusual]);
+    }
     setBusy(true);
     setErr("");
     try {
@@ -347,11 +371,14 @@ export function AddTenantSheet({
         kind: "tenant",
         body: {
           ...f,
+          phone: phone.value,
+          email: email.value,
           unitId: unit,
           rent,
           dueDay: due,
           deposit,
           endDate: f.endDate || null,
+          ...(confirmed.duplicate ? { confirmDuplicate: true } : {}),
         },
         title: f.fullName.trim(),
         detail: [u?.propertyName, u?.label, `${rupees(rent)}/month`]
@@ -370,8 +397,12 @@ export function AddTenantSheet({
       }
       setF(blank);
       setUnit(0);
+      setConfirmed({});
       onAdded(r.queued ? null : r.data.id);
     } catch (e) {
+      // Someone renting now has this phone or email: the owner checks, then taps again to add a second record.
+      if (e instanceof ApiError && e.code === "possible_duplicate")
+        setConfirmed((x) => ({ ...x, duplicate: true }));
       setErr(e instanceof ApiError ? e.message : "Couldn't add the tenant.");
     } finally {
       setBusy(false);
@@ -384,7 +415,7 @@ export function AddTenantSheet({
       onClose={onClose}
       title="New tenant"
       onDone={save}
-      doneLabel="Add tenant"
+      doneLabel={again ? "Add anyway" : "Add tenant"}
       busy={busy}
     >
       {ws.loading ? (
@@ -503,7 +534,7 @@ export function AddTenantSheet({
             </div>
             <FormError text={err} />
             <button className="btn mt16" onClick={save} disabled={busy}>
-              {busy ? <Spinner /> : tx("Add tenant")}
+              {busy ? <Spinner /> : tx(again ? "Add anyway" : "Add tenant")}
             </button>
           </Section>
         </>

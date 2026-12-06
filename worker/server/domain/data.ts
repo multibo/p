@@ -26,6 +26,7 @@ import {
 } from "../core/util.ts";
 import { chargeRent, prorateRule } from "./prorate.ts";
 import { proofUrls } from "./proofs.ts";
+import { duplicateUtrDates } from "./utr.ts";
 
 export async function logActivity(
   actorId: string,
@@ -252,6 +253,8 @@ export interface LedgerRow {
     batch: PaymentBatchInfo | null;
     /** Signed link to the payment screenshot or photo, when one was attached. Owner and tenant both see it. */
     proofUrl: string | null;
+    /** On a claim waiting for confirmation: the date another payment already used the same UTR, else null. */
+    duplicateUtrOn?: string | null;
   }[];
 }
 
@@ -294,6 +297,14 @@ export async function loadLedger(
     ),
   ]);
   const proofs = await proofUrls(payRows.map((p) => p.id));
+  // A claim waiting for the owner whose UTR was already used: the Confirm card says so.
+  const ownerId = ws.props[0]?.ownerId;
+  const dupUtr = ownerId
+    ? await duplicateUtrDates(
+        ownerId,
+        payRows.filter((p) => p.status === "pending"),
+      )
+    : new Map<number, string>();
   const today = todayIST();
   const tenancyById = new Map(ws.tenancyRows.map((t) => [t.id, t]));
   const unitById = new Map(ws.unitRows.map((u) => [u.id, u]));
@@ -338,6 +349,7 @@ export async function loadLedger(
         batchId: x.batchId ?? null,
         batch: x.batchId != null ? (batches.get(x.batchId) ?? null) : null,
         proofUrl: proofs.get(x.id) ?? null,
+        duplicateUtrOn: dupUtr.get(x.id) ?? null,
       })),
     };
   });

@@ -1,4 +1,5 @@
 import { monthLabel, rupees } from "./format.ts";
+import { normalizeUpiId, phoneE164, upiForLink } from "../../shared/validate.ts";
 
 /**
  * upi://pay link understood by GPay, PhonePe, Paytm, BHIM and bank apps (as a tap or inside a QR code). Without an
@@ -11,7 +12,7 @@ export function upiLink(p: {
   note?: string;
 }) {
   const q = new URLSearchParams({
-    pa: p.upiId.trim(),
+    pa: upiForLink(p.upiId),
     pn: (p.name || "Owner").trim().slice(0, 50),
   });
   if (p.amount && p.amount > 0) q.set("am", String(Math.round(p.amount)));
@@ -43,20 +44,22 @@ export function upiRequestText(
   });
   return [
     `Hi ${first}, here is the UPI request for rent for ${c.unitLabel ? `${c.unitLabel}, ` : ""}${monthLabel(c.month, true)}: ${rupees(c.amount)}.`,
-    `UPI ID: ${payee.upiId.trim()}`,
+    `UPI ID: ${upiForLink(payee.upiId)}`,
     `Pay: ${link}`,
     `Or scan the QR code with GPay, PhonePe, Paytm or BHIM. Then tap "I have paid" in the pOS app. Thank you! – ${payee.name || "Owner"}`,
   ].join("\n");
 }
 
-/** The same check the Settings screen uses for the owner's UPI ID (name@bank). */
-export const validUpiId = (id: string) =>
-  /^[\w.-]{2,}@[a-zA-Z][\w.-]*$/.test(id.trim());
+/** The same check the server uses for a UPI ID (name@bank), so Settings and the API can't disagree. */
+export const validUpiId = (id: string) => {
+  const r = normalizeUpiId(id);
+  return r.ok && r.value !== "";
+};
 
+/** Digits for wa.me (country code, no +), for every shape a phone number was ever stored in. */
 function waPhone(phone: string) {
-  const d = (phone || "").replace(/\D/g, "");
-  if (d.length === 10) return `91${d}`;
-  return d.length === 11 && d.startsWith("0") ? `91${d.slice(1)}` : d;
+  const e = phoneE164(phone);
+  return e ? e.slice(1) : (phone || "").replace(/\D/g, "");
 }
 /** "5 November" for a YYYY-MM-DD date. UTC, because the date has no time and must not shift with the device's zone. */
 const dueLabel = (dueDate: string) =>
@@ -91,8 +94,7 @@ export function balanceReminderText(
   return `Hi ${first}, a gentle reminder that ${rupees(t.balance ?? 0)} rent is pending${t.unitLabel ? ` for ${t.unitLabel}` : ""}. You can pay by UPI from the pOS app and tap "I have paid". Thank you! – ${owner}`;
 }
 export function telLink(phone: string) {
-  const d = (phone || "").replace(/[^\d+]/g, "");
-  return `tel:${d.length === 12 && d.startsWith("91") ? `+${d}` : d}`;
+  return `tel:${phoneE164(phone) ?? (phone || "").replace(/[^\d+]/g, "")}`;
 }
 /** Friendly nudge before the due date (the overdue wording lives in `reminderText`). */
 export function upcomingReminderText(

@@ -20,6 +20,8 @@ export interface Payment {
   batch?: PaymentBatchInfo | null;
   /** Signed link to the payment screenshot or photo (owner and tenant both see it). */
   proofUrl?: string | null;
+  /** On a claim waiting for confirmation: the date another payment already used this UTR. */
+  duplicateUtrOn?: string | null;
 }
 
 /** One money transfer that covers several months ("₹30,000 for Nov 2026 – Jan 2027"). */

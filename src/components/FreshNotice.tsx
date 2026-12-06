@@ -34,7 +34,7 @@ export function ageText(since: number, now = Date.now()): string {
 
 /**
  * After a few days away the app opens straight into the last session's screens (lib/sync/launch.ts) and refreshes
- * them. While those numbers are old this pill says so, and the figures on screen are dimmed (styles/refinements.css,
+ * them. While those numbers are old this pill says so, and the figures on screen are dimmed (styles/interactions.css,
  * `.app.has-old-data`), so nobody acts on a days-old balance before the fresh one arrives. If the refresh can't get
  * through, it says that instead and offers a retry. Offline, the offline bar carries the same "Updated …" note.
  */

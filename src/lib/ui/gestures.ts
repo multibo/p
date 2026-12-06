@@ -10,10 +10,11 @@
  *
  * Each one can be switched off in Settings → Gestures; the choice is saved on this device. Everything moves through
  * CSS variables on <html> (`--edge`, `--tab-drag`), written once per frame, so dragging never re-renders React.
- * Styles: styles/gestures.css.
+ * Styles: styles/interactions.css.
  */
 import { useEffect, useSyncExternalStore } from "react";
 import { haptic, motionReduced } from "./perf";
+import { setNavIntent } from "./motion";
 
 export interface GesturePrefs {
   edgeBack: boolean;
@@ -216,6 +217,8 @@ export function useEdgeSwipeBack() {
         () => {
           if (go) {
             haptic("nav");
+            // The screen has already left with the finger: the one underneath just appears (lib/ui/motion.ts).
+            setNavIntent("swiped");
             backButton()?.click();
           }
           // The next screen animates in by itself; clear on the frame after the route change.
@@ -268,6 +271,7 @@ export function useTabSwipe(
       dx = 0,
       tracking = false,
       locked = false,
+      end = false,
       timer: ReturnType<typeof setTimeout> | undefined;
 
     const onStart = (e: TouchEvent) => {
@@ -301,18 +305,15 @@ export function useTabSwipe(
           tracking = false;
           return;
         }
-        // No tab beyond the first or last one.
+        // No tab beyond the first or last one: the content only gives a little, like a scroll view at its end.
         const next = current + (mx < 0 ? 1 : -1);
-        if (next < 0 || next >= tabs.length) {
-          tracking = false;
-          return;
-        }
+        end = next < 0 || next >= tabs.length;
         locked = true;
         clearTimeout(timer);
-        root.dataset.tabDrag = mx < 0 ? "next" : "prev";
+        root.dataset.tabDrag = end ? "end" : mx < 0 ? "next" : "prev";
       }
       dx = mx;
-      drag.set(lean(dx));
+      drag.set(end ? lean(dx) * 0.3 : lean(dx));
     };
     const onEnd = () => {
       if (!tracking) return;
@@ -321,6 +322,7 @@ export function useTabSwipe(
       const v = Math.abs(dx) / Math.max(1, performance.now() - t0);
       const next = current + (dx < 0 ? 1 : -1);
       const go_ =
+        !end &&
         next >= 0 &&
         next < tabs.length &&
         (Math.abs(dx) > 96 || (v > 0.55 && Math.abs(dx) > 48));
@@ -333,6 +335,7 @@ export function useTabSwipe(
       }, 300);
       if (go_) {
         haptic("nav");
+        setNavIntent(dx < 0 ? "tab-next" : "tab-prev");
         go(tabs[next]);
       }
     };

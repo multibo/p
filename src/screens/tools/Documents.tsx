@@ -30,7 +30,6 @@ import { METHOD } from "../tenant/History";
 import { agreementPath, receiptPath } from "./TenantDocs";
 import "../../styles/ops.css";
 import "../../styles/owner.css";
-import "../../styles/tools.css";
 import { useT } from "../../lib/i18n";
 
 type Doc =

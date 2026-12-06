@@ -56,12 +56,18 @@ import {
   type FlowKey,
 } from "./domain/automations.ts";
 import {
-  cleanDate,
+  optionalDate,
   cleanInt,
   oneOf,
   safeEqual,
   todayIST,
+  idParam,
 } from "./core/util.ts";
+import {
+  parseReading,
+  READING_INVALID,
+  readingDateProblem,
+} from "../../shared/validate.ts";
 import { rateLimit } from "./core/rateLimit.ts";
 import {
   isClientKeyConflict,
@@ -131,7 +137,7 @@ export function registerToolRoutes(api: Hono<Env>) {
 
   api.post("/payments/:id/receipt", roles("owner"), async (c) => {
     const a = actorOf(c);
-    const r = await ensureReceipt(a.ownerId, Number(c.req.param("id")));
+    const r = await ensureReceipt(a.ownerId, idParam(c.req.param("id")));
     if (!r)
       return c.json(
         { error: "Receipts are issued for confirmed payments only." },
@@ -143,7 +149,7 @@ export function registerToolRoutes(api: Hono<Env>) {
 
   api.get("/payments/:id/receipt.json", roles("owner", "tenant"), async (c) => {
     const a = actorOf(c);
-    const id = Number(c.req.param("id"));
+    const id = idParam(c.req.param("id"));
     if (a.role === "tenant" && !(await tenantOwnsPayment(a, id)))
       return c.json({ error: "Receipt not found." }, 404);
     const data = await receiptData(a.ownerId, id, new URL(c.req.url).origin);
@@ -200,7 +206,7 @@ export function registerToolRoutes(api: Hono<Env>) {
 
   api.post("/tenancies/:id/agreement", roles("owner"), async (c) => {
     const a = actorOf(c);
-    const id = Number(c.req.param("id"));
+    const id = idParam(c.req.param("id"));
     const ws = await loadWorkspace(a.ownerId);
     if (!ws.tenancyRows.some((t) => t.id === id))
       return c.json({ error: "Tenancy not found." }, 404);
@@ -214,7 +220,7 @@ export function registerToolRoutes(api: Hono<Env>) {
     roles("owner", "tenant"),
     async (c) => {
       const a = actorOf(c);
-      const id = Number(c.req.param("id"));
+      const id = idParam(c.req.param("id"));
       const ws = await loadWorkspace(a.ownerId);
       const tn = ws.tenancyRows.find((t) => t.id === id);
       if (!tn || (a.role === "tenant" && !a.tenantIds.includes(tn.tenantId)))
@@ -468,7 +474,7 @@ export function registerToolRoutes(api: Hono<Env>) {
     const a = actorOf(c);
     const b = await body(c);
     const ws = await loadWorkspace(a.ownerId);
-    const unit = ws.unitRows.find((u) => u.id === Number(b.unitId));
+    const unit = ws.unitRows.find((u) => u.id === idParam(b.unitId));
     if (!unit) return c.json({ error: "Choose a unit." }, 400);
     const kind = (oneOf(b.kind, ["electricity", "water"] as const) ??
       "electricity") as MeterKind;
@@ -500,13 +506,12 @@ export function registerToolRoutes(api: Hono<Env>) {
     };
     const again = await replayed();
     if (again) return again;
-    const reading =
-      typeof b.reading === "number"
-        ? b.reading
-        : Number(String(b.reading ?? "").replace(/[,\s]/g, ""));
-    if (!Number.isFinite(reading) || reading < 0 || reading > 1e9)
-      return c.json({ error: "Enter the number shown on the meter." }, 400);
-    const readOn = cleanDate(b.readOn) ?? todayIST();
+    const reading = parseReading(b.reading);
+    if (reading === null) return c.json({ error: READING_INVALID }, 400);
+    const readOn = optionalDate(b.readOn, todayIST());
+    if (!readOn) return c.json({ error: "Enter a valid date." }, 400);
+    const readOnProblem = readingDateProblem(readOn, todayIST());
+    if (readOnProblem) return c.json({ error: readOnProblem }, 400);
     const prev = await lastReading(unit.id, kind);
     const previous = prev?.reading ?? null;
     if (previous !== null && reading < previous && b.reset !== true) {
@@ -618,7 +623,7 @@ export function registerToolRoutes(api: Hono<Env>) {
     const [r] = await db
       .select()
       .from(meterReadings)
-      .where(eq(meterReadings.id, Number(c.req.param("id"))));
+      .where(eq(meterReadings.id, idParam(c.req.param("id"))));
     if (!r || !ws.unitRows.some((u) => u.id === r.unitId))
       return c.json({ error: "Reading not found." }, 404);
     const tn = activeTenancyByUnit(ws).get(r.unitId!);
@@ -687,7 +692,7 @@ export function registerToolRoutes(api: Hono<Env>) {
     const [r] = await db
       .select()
       .from(meterReadings)
-      .where(eq(meterReadings.id, Number(c.req.param("id"))));
+      .where(eq(meterReadings.id, idParam(c.req.param("id"))));
     if (!r || !ws.unitRows.some((u) => u.id === r.unitId))
       return c.json({ error: "Reading not found." }, 404);
     // The bill comes off the rent first (refused when that would leave the rent overpaid). The delete only removes
@@ -717,16 +722,15 @@ export function registerToolRoutes(api: Hono<Env>) {
   api.patch("/meters/rates", roles("owner"), async (c) => {
     const a = actorOf(c);
     const b = await body(c);
+    // Read like a meter reading (shared/validate.ts): "8" or "7.5"; "1e1", "0x8" or "8 9" is refused, not guessed.
     const toPaise = (v: unknown) => {
-      const n = typeof v === "number" ? v : Number(String(v ?? "").trim());
-      return Number.isFinite(n) && n >= 0 && n <= 1000
-        ? Math.round(n * 100)
-        : null;
+      const n = parseReading(v);
+      return n !== null && n <= 1000 ? Math.round(n * 100) : null;
     };
     // With a propertyId, `null` (or a missing value) means "use the default rate" for that utility.
     if (b.propertyId !== undefined && b.propertyId !== null) {
       const ws = await loadWorkspace(a.ownerId);
-      const prop = ws.props.find((p) => p.id === Number(b.propertyId));
+      const prop = ws.props.find((p) => p.id === idParam(b.propertyId));
       if (!prop) return c.json({ error: "Property not found." }, 404);
       const e =
         b.electricity == null || b.electricity === ""
@@ -749,8 +753,10 @@ export function registerToolRoutes(api: Hono<Env>) {
       await logActivity(a.id, "update", "property_rates", prop.id);
       return c.json({ ok: true });
     }
-    const e = toPaise(b.electricity),
-      w = toPaise(b.water);
+    // The default rates: a utility left out is 0 (not billed), as before.
+    const zeroIfBlank = (v: unknown) => (v == null || v === "" ? 0 : v);
+    const e = toPaise(zeroIfBlank(b.electricity)),
+      w = toPaise(zeroIfBlank(b.water));
     if (e === null || w === null)
       return c.json(
         { error: "Enter rates in rupees per unit, like 8 or 7.5." },
@@ -769,7 +775,7 @@ export function registerToolRoutes(api: Hono<Env>) {
   const reportArgs = (c: Context<Env>) => {
     const fy = cleanInt(c.req.query("fy"), 2000, 2100);
     const span = cleanInt(c.req.query("span"), 3, 24) ?? 6;
-    const pid = Number(c.req.query("propertyId")) || undefined;
+    const pid = idParam(c.req.query("propertyId")) || undefined;
     return { win: fy !== null ? { fy } : { span }, pid };
   };
 
@@ -896,7 +902,7 @@ export function registerToolRoutes(api: Hono<Env>) {
 
   api.post("/charges/:id/reminded", roles("owner"), async (c) => {
     const a = actorOf(c);
-    const id = Number(c.req.param("id"));
+    const id = idParam(c.req.param("id"));
     const [row] = await db
       .select({ id: charges.id, tenancyId: charges.tenancyId })
       .from(charges)

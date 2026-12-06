@@ -16,7 +16,10 @@ import {
   cleanStr,
   oneOf,
   todayIST,
+  idParam,
+  optionalDate,
 } from "./core/util.ts";
+import { paymentDateProblem } from "../../shared/validate.ts";
 import {
   ensureCharges,
   insertPaymentIfDue,
@@ -104,14 +107,19 @@ async function ownedCharges(ownerId: string, ids: number[]) {
   const tenancyIds = ws.tenancyRows.map((t) => t.id);
   // A bad id in the URL (`/charges/abc/...`) is "not found", not a database error.
   ids = ids.filter((id) => Number.isSafeInteger(id) && id > 0);
-  if (!ids.length || !tenancyIds.length) return { ws, ids: [] as number[] };
+  if (!ids.length || !tenancyIds.length)
+    return { ws, ids: [] as number[], tenancyIds: [] as number[] };
   const rows = await db
-    .select({ id: charges.id })
+    .select({ id: charges.id, tenancyId: charges.tenancyId })
     .from(charges)
     .where(
       and(inArray(charges.id, ids), inArray(charges.tenancyId, tenancyIds)),
     );
-  return { ws, ids: rows.map((r) => r.id) };
+  return {
+    ws,
+    ids: rows.map((r) => r.id),
+    tenancyIds: [...new Set(rows.map((r) => r.tenancyId))],
+  };
 }
 
 function readIds(v: unknown): number[] | null {
@@ -171,17 +179,23 @@ export function registerCollectionRoutes(api: Hono<Env>) {
     if (!asked)
       return c.json({ error: "Select between 1 and 100 months." }, 400);
     const today = todayIST();
-    const rawDate =
-      b.paidOn !== undefined && b.paidOn !== null && b.paidOn !== ""
-        ? cleanDate(b.paidOn)
-        : today;
+    const rawDate = optionalDate(b.paidOn, today);
     if (!rawDate) return c.json({ error: "Pick a valid date." }, 400);
     if (rawDate > today)
       return c.json({ error: "Received date can't be in the future." }, 400);
     const note = cleanStr(b.note, 200);
-    const { ids } = await ownedCharges(a.ownerId, asked);
+    const { ws, ids, tenancyIds } = await ownedCharges(a.ownerId, asked);
     if (ids.length !== asked.length)
       return c.json({ error: "Some of these months couldn't be found." }, 404);
+    // The same date bounds as one payment, against the latest move-in among the selected months.
+    const latestStart = ws.tenancyRows
+      .filter((t) => tenancyIds.includes(t.id))
+      .reduce<string | null>(
+        (m, t) => (m === null || t.startDate > m ? t.startDate : m),
+        null,
+      );
+    const dateProblem = paymentDateProblem(rawDate, latestStart, today);
+    if (dateProblem) return c.json({ error: dateProblem }, 400);
 
     const paymentIds: number[] = [];
     let skipped = 0;
@@ -318,7 +332,7 @@ export function registerCollectionRoutes(api: Hono<Env>) {
 
   api.get("/charges/:id/followups", roles("owner"), async (c) => {
     const a = actorOf(c);
-    const id = Number(c.req.param("id"));
+    const id = idParam(c.req.param("id"));
     const { ws, ids } = await ownedCharges(a.ownerId, [id]);
     if (!ids.length) return c.json({ error: "Charge not found." }, 404);
     const [row] = await loadLedger(ws).then((rs) =>
@@ -333,7 +347,7 @@ export function registerCollectionRoutes(api: Hono<Env>) {
 
   api.post("/charges/:id/followups", roles("owner"), async (c) => {
     const a = actorOf(c);
-    const id = Number(c.req.param("id"));
+    const id = idParam(c.req.param("id"));
     const { ids } = await ownedCharges(a.ownerId, [id]);
     if (!ids.length) return c.json({ error: "Charge not found." }, 404);
     const input = readNote(await body(c), todayIST());
@@ -348,7 +362,7 @@ export function registerCollectionRoutes(api: Hono<Env>) {
 
   api.delete("/followups/:id", roles("owner"), async (c) => {
     const a = actorOf(c);
-    const id = Number(c.req.param("id"));
+    const id = idParam(c.req.param("id"));
     const gone = await db
       .delete(collectionNotes)
       .where(

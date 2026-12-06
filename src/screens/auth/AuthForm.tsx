@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "../../lib/auth";
 import { api, ApiError } from "../../lib/api";
 import { loginKey } from "../../../shared/loginKey";
+import { normalizeEmail, passwordProblem } from "../../../shared/validate";
 import type { AuthConfig } from "../../lib/session";
 import { Field, FormError, Segmented, Spinner } from "../../components/kit";
 import { useT } from "../../lib/i18n";
@@ -46,12 +47,13 @@ export default function AuthForm({
     setError("");
     setInfo("");
     if (!email.includes("@")) return setError("Enter your email address.");
-    if (password.length < (mode === "signup" ? 8 : 1))
-      return setError(
-        mode === "signup"
-          ? "Use a password with at least 8 characters."
-          : "Enter your password.",
-      );
+    // A new account uses the server's rules (shared/validate.ts): the server only ever sees the stretched key, so it
+    // can't check the password itself. Signing in checks nothing but that something was typed.
+    const checked = normalizeEmail(email);
+    if (mode === "signup" && !checked.ok) return setError(checked.error);
+    if (mode === "signin" && !password) return setError("Enter your password.");
+    const weak = mode === "signup" ? passwordProblem(password) : null;
+    if (weak) return setError(weak);
     if (mode === "signup" && !name.trim()) return setError("Enter your name.");
     setBusy(true);
     try {

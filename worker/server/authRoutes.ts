@@ -21,7 +21,14 @@ import {
 } from "./core/password.ts";
 import { LOGIN_KEY_RE, loginKey } from "../../shared/loginKey.ts";
 import { rateLimit } from "./core/rateLimit.ts";
-import { cleanStr, randomToken } from "./core/util.ts";
+import { cleanLine, cleanStr, randomToken } from "./core/util.ts";
+import {
+  MAX_PASSWORD,
+  MIN_PASSWORD,
+  normalizeEmail,
+  PASSWORD_SHORT,
+  passwordProblem,
+} from "../../shared/validate.ts";
 
 /*
  * Built-in email + password accounts. Everything lives in Postgres: `users`, `sessions` and
@@ -36,32 +43,41 @@ const RESET_MS = 60 * 60_000;
 /** Devices are named by this many leading hex characters of their stored token hash (never the token itself). */
 const DEVICE_ID_LEN = 16;
 const DEVICE_ID = new RegExp(`^[0-9a-f]{${DEVICE_ID_LEN}}$`);
-const MIN_PASSWORD = 8;
-
-const normEmail = (v: unknown) => cleanStr(v, 254).toLowerCase();
+/**
+ * The email as typed for signing in or asking for a reset: trimmed and lower case, never cut short or stripped of
+ * characters (the login key is salted with exactly this, shared/loginKey.ts). New accounts must also pass
+ * `normalizeEmail` (shared/validate.ts), so what is stored and what the browser salts with are always the same.
+ */
+const normEmail = (v: unknown) =>
+  typeof v === "string" ? v.trim().toLowerCase() : "";
 
 /**
  * Reads a login key and/or plain password from a request body. `keyField` is the browser-made key, `field` the
  * plain password. With only a password, the key is derived here (the slow path, for API clients such as scripts).
- * `tooShort` is true when a plain password was sent and is shorter than the minimum (the app checks this itself
- * before deriving a key).
+ * `problem` says why a plain password can't be chosen as a new one (too short, too long, only spaces); the app runs
+ * the same check (shared/validate.ts `passwordProblem`) before deriving a key.
  */
 async function readCredentials(
   b: Record<string, unknown>,
   email: string,
   keyField = "key",
   field = "password",
-): Promise<{ key: string; tooShort: boolean }> {
-  const password =
-    typeof b[field] === "string" ? (b[field] as string).slice(0, 256) : "";
-  let key =
+): Promise<{ key: string; problem: string | null }> {
+  // Never cut short: a long password is refused (passwordProblem), not silently made a different one.
+  const password = typeof b[field] === "string" ? (b[field] as string) : "";
+  const given =
     typeof b[keyField] === "string" && LOGIN_KEY_RE.test(b[keyField] as string)
       ? (b[keyField] as string)
       : "";
-  if (!key && password && email) key = await loginKey(email, password);
-  return { key, tooShort: !!password && password.length < MIN_PASSWORD };
+  let key = given;
+  // No real password is this long; don't spend the CPU time on one.
+  if (!key && password && email && password.length <= 4 * MAX_PASSWORD)
+    key = await loginKey(email, password);
+  // Checked only where a password is being chosen (sign-up, reset, change), never when signing in with one.
+  const problem = !given && password ? passwordProblem(password) : null;
+  return { key, problem };
 }
-const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+const validEmail = (e: string) => normalizeEmail(e).ok;
 const ip = (c: Context) =>
   c.req.header("x-real-ip") ??
   c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ??
@@ -122,8 +138,9 @@ export function registerAuthRoutes(api: Hono<Env>) {
 
   api.post("/auth/signup", async (c) => {
     const b = await body(c);
-    const email = normEmail(b.email);
-    const name = cleanStr(b.name, 80);
+    const typed = normalizeEmail(b.email);
+    const email = typed.ok ? typed.value : "";
+    const name = cleanLine(b.name, 80);
     // Invitees can always create an account; only brand-new owner sign-ups are closed by SIGNUPS=closed.
     if (env("SIGNUPS") === "closed" && !cleanStr(b.invite, 64))
       return c.json(
@@ -133,18 +150,14 @@ export function registerAuthRoutes(api: Hono<Env>) {
         },
         403,
       );
-    if (!validEmail(email))
-      return c.json({ error: "Enter a valid email address." }, 400);
+    if (!typed.ok) return c.json({ error: typed.error }, 400);
     if (!name) return c.json({ error: "Enter your name." }, 400);
     const stop = await limited(c, `signup:${ip(c)}`, 10, 60 * 60_000);
     if (stop) return stop;
     const cred = await readCredentials(b, email);
-    if (!cred.key || cred.tooShort)
+    if (!cred.key || cred.problem)
       return c.json(
-        {
-          error: `Use a password with at least ${MIN_PASSWORD} characters.`,
-          code: "weak_password",
-        },
+        { error: cred.problem ?? PASSWORD_SHORT, code: "weak_password" },
         400,
       );
     const id = `u_${randomToken(16)}`;
@@ -273,11 +286,8 @@ export function registerAuthRoutes(api: Hono<Env>) {
     const token = cleanStr(b.token, 128);
     const plain = typeof b.password === "string" ? b.password : "";
     const keyGiven = typeof b.key === "string" && LOGIN_KEY_RE.test(b.key);
-    if (!keyGiven && (plain.length < MIN_PASSWORD || plain.length > 256))
-      return c.json(
-        { error: `Use a password with at least ${MIN_PASSWORD} characters.` },
-        400,
-      );
+    const problem = keyGiven ? null : passwordProblem(plain);
+    if (problem) return c.json({ error: problem, code: "weak_password" }, 400);
     const stop = await limited(c, `reset-ip:${ip(c)}`, 20, 60 * 60_000);
     if (stop) return stop;
     // Single use: only the request that marks the link used goes on.
@@ -336,11 +346,8 @@ export function registerAccountRoutes(api: Hono<Env>) {
     const b = await body(c);
     const plain = typeof b.password === "string" ? b.password : "";
     const keyGiven = typeof b.key === "string" && LOGIN_KEY_RE.test(b.key);
-    if (!keyGiven && (plain.length < MIN_PASSWORD || plain.length > 256))
-      return c.json(
-        { error: `Use a password with at least ${MIN_PASSWORD} characters.` },
-        400,
-      );
+    const problem = keyGiven ? null : passwordProblem(plain);
+    if (problem) return c.json({ error: problem, code: "weak_password" }, 400);
     const stop = await limited(c, `password:${user.id}`, 10, 60 * 60_000);
     if (stop) return stop;
     const [u] = await db
@@ -355,10 +362,7 @@ export function registerAccountRoutes(api: Hono<Env>) {
       return c.json({ error: "Your current password isn't right." }, 400);
     const next = await readCredentials(b, u.email);
     if (!next.key)
-      return c.json(
-        { error: `Use a password with at least ${MIN_PASSWORD} characters.` },
-        400,
-      );
+      return c.json({ error: next.problem ?? PASSWORD_SHORT }, 400);
     // Sign out everywhere, then keep this device signed in.
     await db.batch([
       db

@@ -39,7 +39,7 @@ function snooze() {
  * The "install pOS" card: a popup that rises from the bottom a moment after Home opens, with the app icon lifting out
  * of its top edge. Android and Chrome get an Install button that opens the browser's own dialog; iPhone and iPad get
  * the Share, then Add to Home Screen steps. It stays away when pOS is already installed, while the tour, a sheet or
- * search is open, and for a week after "Not now". Styles: styles/install.css.
+ * search is open, and for a week after "Not now". Styles: styles/components.css.
  */
 export function InstallCard() {
   const t = useT();

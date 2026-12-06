@@ -21,7 +21,6 @@ import { askReports, type ReportAnswerReply } from "../../lib/assistant";
 import { haptic } from "../../lib/ui/perf";
 import { CATEGORIES } from "../shared/Expenses";
 import "../../styles/owner.css";
-import "../../styles/tools.css";
 import { useT } from "../../lib/i18n";
 
 type Span = "3" | "6" | "12";
@@ -709,7 +708,8 @@ function IncomeChart({ months }: { months: ReportMonth[] }) {
                 key={m.month}
                 aria-pressed={picked?.month === m.month}
                 aria-label={tx("{value}: income {amount}, expenses {amount2}", {
-                  value: monthLabel(m.month, true),
+                  // "Jul 2026", like the bar's own "Jul" label (the long "July 2026" didn't contain it).
+                  value: monthLabel(m.month),
                   amount: rupees(m.income),
                   amount2: rupees(m.expenses),
                 })}

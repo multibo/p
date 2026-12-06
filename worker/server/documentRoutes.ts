@@ -13,7 +13,7 @@ import type { Actor } from "./core/access.ts";
 import { body } from "./core/http.ts";
 import { readCode, signedCode } from "./core/codes.ts";
 import { rateLimit } from "./core/rateLimit.ts";
-import { cleanStr, todayIST } from "./core/util.ts";
+import { cleanStr, todayIST, idParam } from "./core/util.ts";
 import {
   activeTenancyByUnit,
   ensureCharges,
@@ -155,7 +155,7 @@ export function registerDocumentRoutes(api: Hono<Env>) {
       const a = actorOf(c);
       const ws = await loadWorkspace(a.ownerId);
       const tn = statementTenancies(ws, a).find(
-        (t) => t.id === Number(c.req.param("id")),
+        (t) => t.id === idParam(c.req.param("id")),
       );
       if (!tn) return c.json({ error: "Tenancy not found." }, 404);
       const period = (["month", "year", "fy"] as const).find(

@@ -2,7 +2,9 @@ import type { Hono } from "hono";
 import { actorOf, roles, type Env } from "./core/auth.ts";
 import type { Actor } from "./core/access.ts";
 import { body } from "./core/http.ts";
-import { cleanDate, cleanInt, cleanStr, oneOf, todayIST } from "./core/util.ts";
+import { cleanInt, cleanStr, oneOf, optionalDate, todayIST, idParam } from "./core/util.ts";
+import { normalizeUtr, paymentDateProblem, UTR_USED } from "../../shared/validate.ts";
+import { earlierUtrUse } from "./domain/utr.ts";
 import {
   ensureCharges,
   loadWorkspace,
@@ -61,7 +63,7 @@ export function registerPaymentRoutes(api: Hono<Env>) {
     const a = actorOf(c);
     const ws = await loadWorkspace(a.ownerId);
     await ensureCharges(a.ownerId, ws);
-    const tn = tenancyFor(ws, a, Number(c.req.param("id")));
+    const tn = tenancyFor(ws, a, idParam(c.req.param("id")));
     if (!tn) return c.json({ error: "Tenancy not found." }, 404);
     const req = requestOf(c.req.query("amount"), c.req.query("through"));
     if (req === "bad")
@@ -102,7 +104,7 @@ export function registerPaymentRoutes(api: Hono<Env>) {
     const b = await body(c);
     const ws = await loadWorkspace(a.ownerId);
     await ensureCharges(a.ownerId, ws);
-    const tn = tenancyFor(ws, a, Number(c.req.param("id")));
+    const tn = tenancyFor(ws, a, idParam(c.req.param("id")));
     if (!tn) return c.json({ error: "Tenancy not found." }, 404);
     const clientKey = cleanClientKey(b.clientKey);
 
@@ -127,14 +129,22 @@ export function registerPaymentRoutes(api: Hono<Env>) {
       ? "upi"
       : oneOf(b.method, ["cash", "bank", "upi"] as const);
     if (!method) return c.json({ error: "Choose how it was paid." }, 400);
-    const paidOn = isTenant
-      ? todayIST()
-      : b.paidOn
-        ? cleanDate(b.paidOn)
-        : todayIST();
+    const paidOn = isTenant ? todayIST() : optionalDate(b.paidOn, todayIST());
     if (!paidOn) return c.json({ error: "Enter a valid date." }, 400);
-    if (paidOn > todayIST())
-      return c.json({ error: "The payment date can't be in the future." }, 400);
+    const dateProblem = paymentDateProblem(paidOn, tn.startDate, todayIST());
+    if (dateProblem) return c.json({ error: dateProblem }, 400);
+    // The same UTR rules as a one-month payment: stored normalised; the owner confirms a UTR already used, a tenant's
+    // claim is accepted and flagged on the owner's Confirm card.
+    const utr = normalizeUtr(b.utr);
+    if (!utr.ok) return c.json({ error: utr.error }, 400);
+    if (!isTenant && utr.value && b.confirmDuplicate !== true) {
+      const used = await earlierUtrUse(a.ownerId, utr.value);
+      if (used)
+        return c.json(
+          { error: UTR_USED, code: "duplicate_utr", paidOn: used.paidOn },
+          409,
+        );
+    }
 
     const plan = await planPayment(ws, tn, a, req);
     if (!plan.result.ok) {
@@ -161,7 +171,7 @@ export function registerPaymentRoutes(api: Hono<Env>) {
       tenancyId: tn.id,
       lines: plan.result.lines,
       method,
-      utr: cleanStr(b.utr, 40).replace(/\s/g, ""),
+      utr: utr.value,
       note: cleanStr(b.note, 200),
       paidOn,
       status: isTenant ? "pending" : "confirmed",

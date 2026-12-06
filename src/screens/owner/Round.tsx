@@ -35,7 +35,6 @@ import { I } from "../../components/icons";
 import { ChargeSheet } from "./ChargeSheet";
 import { FollowBadge, LogFollowUpSheet } from "./FollowUps";
 import "../../styles/owner.css";
-import "../../styles/collect.css";
 
 type Item = RoundResponse["queue"][number];
 type Outcome = "paid" | "reminded" | FollowKind | "skipped";

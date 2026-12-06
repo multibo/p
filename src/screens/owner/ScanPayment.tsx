@@ -1,8 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { normalizeUtr, parseAmount } from "../../../shared/validate";
 import { useNavigate, useSearchParams } from "react-router";
 import { ApiError, invalidate } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { dateLabel, monthLabel, rupees, todayISO } from "../../lib/format";
+import {
+  amountOrZero,
+  dateLabel,
+  monthLabel,
+  rupees,
+  todayISO,
+} from "../../lib/format";
 import { haptic } from "../../lib/ui/perf";
 import { useT } from "../../lib/i18n";
 import {
@@ -33,7 +40,6 @@ import {
 import { I } from "../../components/icons";
 import { ScanLive } from "../../components/ScanLive";
 import "../../styles/tenant.css";
-import "../../styles/scan.css";
 
 type Method = "upi" | "bank" | "cash";
 type Step = "pick" | "reading" | "review" | "done";
@@ -163,11 +169,12 @@ export default function ScanPayment() {
       return setErr(
         isTenant ? "Choose the unit this payment is for." : "Choose who paid.",
       );
-    const n = Math.round(Number(amount.replace(/[,\s₹]/g, "")));
-    if (!n || n < 1) return setErr("Enter the amount.");
-    const clean = utr.replace(/\s/g, "");
-    if (clean && !/^[A-Za-z0-9]{6,40}$/.test(clean))
-      return setErr("Check the UTR / reference. Letters and digits only.");
+    const parsed = parseAmount(amount);
+    if (!parsed.ok) return setErr(parsed.error);
+    const n = parsed.value;
+    const utrRead = normalizeUtr(utr);
+    if (!utrRead.ok) return setErr(utrRead.error);
+    const clean = utrRead.value;
     if (paidOn > todayISO())
       return setErr("The payment date can't be in the future.");
     setErr("");
@@ -411,7 +418,7 @@ export default function ScanPayment() {
                   {read.app && <span className="pill gray">{read.app}</span>}
                 </div>
                 <div className="amount-lg mt8 money">
-                  {amount ? rupees(Number(amount) || 0) : "₹—"}
+                  {amount ? rupees(amountOrZero(amount)) : "₹—"}
                 </div>
                 <div className="t-sub c2">
                   {read.payerName || read.chatContact || t("Payer not shown")}
@@ -576,10 +583,10 @@ export default function ScanPayment() {
                   {chosen
                     ? isTenant
                       ? t("Send {amount} to the owner", {
-                          amount: rupees(Number(amount) || 0),
+                          amount: rupees(amountOrZero(amount)),
                         })
                       : t("Confirm {amount} from {name}", {
-                          amount: rupees(Number(amount) || 0),
+                          amount: rupees(amountOrZero(amount)),
                           name: chosen.tenantName.split(/[\s&]/)[0],
                         })
                     : t(isTenant ? "Choose the unit" : "Choose who paid")}

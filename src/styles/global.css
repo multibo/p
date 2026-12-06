@@ -1,22 +1,10 @@
 /*
  * pOS design system, inspired by iOS. Colours are tokens; light and dark follow the phone unless chosen in Settings.
- * The partials are imported in cascade order: later files may override earlier ones.
+ * The sheets are imported in cascade order: later files may override earlier ones. Screen sheets (owner, tenant, ops,
+ * auth, public, quicksearch) load with the screens that use them.
  */
-@import "./fonts.css";
 @import "./base.css";
-@import "./shell.css";
 @import "./components.css";
-@import "./common.css";
-@import "./display.css";
-@import "./keyboard.css";
-@import "./chrome.css";
-@import "./tour.css";
-@import "./infocard.css";
-@import "./install.css";
-@import "./effects.css";
-@import "./motion.css";
-@import "./refinements.css";
-@import "./gestures.css";
-@import "./assistant.css";
-@import "./touch.css";
+@import "./interactions.css";
 @import "./wide.css";
+@import "./physics.css";

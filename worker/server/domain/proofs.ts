@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   charges,
   db,
@@ -18,6 +18,7 @@ import {
 import { env } from "../core/bindings.ts";
 import { signKeys } from "../core/http.ts";
 import { todayIST } from "../core/util.ts";
+import { cleanLine, UTR_SQL_KEY } from "../../../shared/validate.ts";
 import type { LedgerRow, Workspace } from "./data.ts";
 
 /*
@@ -76,8 +77,8 @@ const EMPTY: ProofGuess = {
   note: "",
 };
 
-const str = (v: unknown, max = 80) =>
-  typeof v === "string" ? v.trim().slice(0, max) : "";
+/** Model output is untrusted text too: no NUL or invisible characters, one line, cut without splitting an emoji. */
+const str = (v: unknown, max = 80) => cleanLine(v, max);
 
 /** `2026-11-28`, `28/11/2026`, `28 Nov 2026`, `Nov 28, 2026` → YYYY-MM-DD (never in the future). */
 export function cleanProofDate(v: unknown): string | null {
@@ -412,8 +413,9 @@ export async function proofWarnings(
       .where(
         and(
           eq(properties.ownerId, ownerId),
-          sql`upper(${payments.utr}) = ${g.utr.toUpperCase()}`,
-          ne(payments.status, "rejected"),
+          // Compared the way UTRs are stored, so rows with spaces or lower case (a restore, a manual edit) match too.
+          sql`${sql.raw(UTR_SQL_KEY(`"payments"."utr"`))} = ${g.utr.replace(/[^A-Za-z0-9]/g, "").toUpperCase()}`,
+          inArray(payments.status, ["pending", "confirmed"]),
         ),
       )
       .limit(1);

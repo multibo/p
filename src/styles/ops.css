@@ -9,6 +9,15 @@
 .req-row .end {
   align-self: center;
 }
+/* A request title is what the problem is: two lines instead of "Kitchen sink draining slo…" on phones. */
+.req-row .title {
+  white-space: normal;
+  display: -webkit-box !important;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
 .req-meta {
   display: flex;
   flex-wrap: wrap;

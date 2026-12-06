@@ -35,6 +35,7 @@ import {
   transaction,
   units,
 } from "../../db/index.ts";
+import { isoDate, isoMonth, normalizeUpiId } from "../../../shared/validate.ts";
 
 /*
  * Restore from a backup (`GET /api/backup.json`, worker/server/exportRoutes.ts) into an EMPTY workspace: a new account
@@ -310,8 +311,48 @@ type Col = {
   name: string;
 };
 
+/**
+ * Text columns that hold a calendar day (YYYY-MM-DD) or a month (YYYY-MM), by database name. Postgres stores them as
+ * text, so without this check a damaged or hand-edited backup could restore "2026-02-30" or "05/11/2026" and break
+ * every screen and report that reads the row later.
+ */
+const DAY_COLUMNS = new Set([
+  "move_in_date",
+  "start_date",
+  "end_date",
+  "move_out_date",
+  "next_escalation_date",
+  "notice_given_on",
+  "due_date",
+  "paid_on",
+  "date",
+  "next_date",
+  "read_on",
+  "refund_paid_on",
+  "promise_on",
+  "follow_up_on",
+]);
+const MONTH_COLUMNS = new Set(["month", "from_month", "to_month"]);
+/** Years a real pOS row can have; anything else is a typo or damage (0026, 20266). */
+const yearOk = (v: string) => v >= "1900" && v < "2200";
+
+/**
+ * A day or month from a backup, or null when it isn't one. Older exports sometimes carried a full timestamp
+ * ("2026-11-05T00:00:00.000Z"); the day is kept.
+ */
+export function backupDay(v: string): string | null {
+  const day = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z?$/.test(v) ? v.slice(0, 10) : v;
+  return isoDate(day) && yearOk(day) ? day : null;
+}
+export const backupMonth = (v: string): string | null =>
+  isoMonth(v) && yearOk(v) ? v : null;
+
 /** Marks a column the backup doesn't have: the row is inserted without it, so the column's default applies. */
 const SKIP = Symbol("skip");
+
+const throwIt = (e: Error): never => {
+  throw e;
+};
 
 function columnValue(key: TableKey, col: Col, v: unknown): unknown {
   const bad = () =>
@@ -344,13 +385,28 @@ function columnValue(key: TableKey, col: Col, v: unknown): unknown {
       if (!t || Number.isNaN(t.getTime())) throw bad();
       return t;
     }
-    case "PgJsonb":
+    case "PgJsonb": {
       if (typeof v !== "object") throw bad();
-      if (JSON.stringify(v).length > MAX_TEXT) throw bad();
+      const json = JSON.stringify(v);
+      // Postgres can't store NUL in jsonb either; the app never writes one.
+      if (json.length > MAX_TEXT || json.includes("\\u0000")) throw bad();
       return v;
-    case "PgText":
+    }
+    case "PgText": {
       if (typeof v !== "string" || v.length > MAX_TEXT) throw bad();
-      return v;
+      // NUL can't be stored in Postgres text (it would fail the whole restore); nothing the app saved has one.
+      const text = v.replace(/\u0000/g, "");
+      if (DAY_COLUMNS.has(col.name)) {
+        // An optional day saved blank by an older version is simply no day.
+        if (text === "" && !col.notNull) return null;
+        return backupDay(text) ?? throwIt(bad());
+      }
+      if (MONTH_COLUMNS.has(col.name)) {
+        if (text === "" && !col.notNull) return null;
+        return backupMonth(text) ?? throwIt(bad());
+      }
+      return text;
+    }
     default:
       throw bad();
   }
@@ -572,8 +628,9 @@ async function restoreOwnerSettings(ownerId: string, owner: Row) {
       : null;
   const [me] = await db.select().from(profiles).where(eq(profiles.id, ownerId));
   const set: Partial<typeof profiles.$inferInsert> = {};
-  if (me && !me.upiId && typeof owner.upiId === "string")
-    set.upiId = owner.upiId.slice(0, 80);
+  // Checked like a UPI ID typed in Settings: one that isn't valid is left out rather than put into payment links.
+  const upi = normalizeUpiId(owner.upiId);
+  if (me && !me.upiId && upi.ok && upi.value) set.upiId = upi.value;
   if (
     me &&
     !me.pan &&

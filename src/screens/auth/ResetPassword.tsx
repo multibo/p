@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api, ApiError } from "../../lib/api";
 import { loginKey } from "../../../shared/loginKey";
+import { passwordProblem } from "../../../shared/validate";
 import { useAuth } from "../../lib/auth";
 import {
   Field,
@@ -24,7 +25,8 @@ export default function ResetPassword() {
 
   const save = async () => {
     setError("");
-    if (pw.length < 8) return setError("Use at least 8 characters.");
+    const weak = passwordProblem(pw);
+    if (weak) return setError(weak);
     if (pw !== pw2) return setError("The two passwords don't match.");
     setBusy(true);
     try {
@@ -50,12 +52,8 @@ export default function ResetPassword() {
 
   return (
     <main
-      className="page fade no-tabs"
-      style={{
-        paddingTop: "calc(var(--safe-t) + 28px)",
-        maxWidth: 520,
-        margin: "0 auto",
-      }}
+      className="page fade no-tabs intro-split"
+      style={{ paddingTop: "calc(var(--safe-t) + 28px)" }}
     >
       <div className="large-title">
         <h1 className="t-large" style={{ margin: 0 }}>

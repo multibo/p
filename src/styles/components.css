@@ -1,3 +1,9 @@
+/*
+ * Shared components: controls, lists, sheets, cards, display options, keyboard focus, top chrome, the tour, info cards and the install card.
+ */
+
+/* ==== Components ==================================================================================================== */
+
 /* ---------- content blocks ---------- */
 .section {
   margin: 0 var(--gap) 26px;
@@ -1592,5 +1598,1364 @@ body:has(.sheet-root) {
 @media (hover: hover) and (pointer: fine) {
   .ai-scan-card:hover {
     transform: translate3d(0, -1px, 0);
+  }
+}
+
+/* ==== Common patterns =============================================================================================== */
+
+/* ---------- small helpers for the rental-management screens ---------- */
+.btn.plain {
+  background: transparent;
+  color: var(--accent);
+}
+.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.sub-head {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--label-2);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 18px 4px 6px;
+}
+.unread-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+}
+.bell-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--red-fill);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+.qr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+.qr-card {
+  background: var(--bg-elevated);
+  border-radius: 18px;
+  padding: 12px;
+  text-align: center;
+  break-inside: avoid;
+}
+.qr-card .qr {
+  max-width: 140px;
+  margin: 0 auto 8px;
+}
+@media print {
+  .navbar,
+  .tabbar,
+  .no-print {
+    display: none !important;
+  }
+  .qr-card {
+    border: 1px solid #ccc;
+  }
+}
+
+/* ---------- Offline outbox: /outbox, the home-screen button and the note on entry screens ---------- */
+.outbox-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--bg-elevated);
+  border-radius: var(--r-xl);
+  box-shadow: var(--card-shadow);
+}
+.outbox-summary .grow {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.outbox-summary .sub {
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--label-2);
+}
+.outbox-row {
+  align-items: flex-start;
+}
+.outbox-row .icon-sq {
+  margin-top: 2px;
+}
+.outbox-row .title {
+  white-space: normal;
+}
+.outbox-err {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  line-height: 19px;
+  color: var(--orange-text);
+}
+.outbox-err.bad {
+  color: var(--red-text);
+}
+.outbox-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.outbox-discard {
+  color: var(--red-text);
+}
+.outbox-badge {
+  background: var(--accent);
+}
+.outbox-badge.bad {
+  background: var(--red);
+}
+.outbox-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: var(--r-xl);
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg-elevated));
+  color: var(--label);
+  text-align: left;
+  font-size: 15px;
+  line-height: 20px;
+}
+.outbox-note.bad {
+  background: color-mix(in srgb, var(--red) 12%, var(--bg-elevated));
+}
+.outbox-note > svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--accent);
+}
+.outbox-note.bad > svg {
+  color: var(--red-text);
+}
+.outbox-note .grow {
+  flex: 1;
+  min-width: 0;
+}
+.outbox-note .chev {
+  width: 8px;
+  height: 14px;
+  color: var(--label-3);
+  flex: none;
+}
+.offline a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ==== Display options =============================================================================================== */
+
+/* Devanagari: Inter has no Hindi glyphs, so name the system fonts that do before the generic fallback. */
+html:lang(hi) {
+  --font:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", Inter,
+    "Noto Sans Devanagari", "Kohinoor Devanagari", "Nirmala UI", system-ui,
+    sans-serif;
+}
+
+/* ---------- Display & accessibility (Settings → Display; src/lib/ui/display.ts) ---------- */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+/* Bigger text everywhere. The design uses px, so the whole app scales together and layouts keep their rhythm. */
+:root[data-text="large"] body {
+  zoom: 1.1;
+}
+:root[data-text="larger"] body {
+  zoom: 1.22;
+}
+/* Higher contrast: stronger secondary text and hairlines, underlined links, a thicker focus ring. */
+:root[data-contrast="more"] {
+  --label-2: rgba(30, 30, 36, 0.86);
+  --label-3: rgba(30, 30, 36, 0.6);
+  --separator: rgba(30, 30, 36, 0.42);
+  --glass-bg: var(--glass-solid);
+  --blur: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-contrast="more"]:not([data-theme="light"]) {
+    --label-2: rgba(245, 245, 250, 0.88);
+    --label-3: rgba(245, 245, 250, 0.62);
+    --separator: rgba(200, 200, 210, 0.5);
+  }
+}
+:root[data-contrast="more"][data-theme="dark"] {
+  --label-2: rgba(245, 245, 250, 0.88);
+  --label-3: rgba(245, 245, 250, 0.62);
+  --separator: rgba(200, 200, 210, 0.5);
+}
+:root[data-contrast="more"] a:not(.btn):not(.row):not(.tab):not([role="tab"]) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+:root[data-contrast="more"] :focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+:root[data-contrast="more"] .card,
+:root[data-contrast="more"] .list {
+  box-shadow: inset 0 0 0 1px var(--separator);
+}
+/* Reduce motion chosen in Settings, on top of the phone's own setting. */
+:root[data-motion="reduce"] *,
+:root[data-motion="reduce"] *::before,
+:root[data-motion="reduce"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+@media (forced-colors: active) {
+  .btn,
+  .circle-btn,
+  .chip,
+  .seg button[aria-pressed="true"] {
+    border: 1px solid ButtonText;
+  }
+  :focus-visible {
+    outline: 3px solid Highlight;
+  }
+}
+
+/* "Skip to content" for keyboard and switch users: hidden until focused. */
+.skip-link {
+  position: fixed;
+  top: calc(var(--safe-t) + 8px);
+  left: 50%;
+  z-index: 1000;
+  transform: translate(-50%, -160%);
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  font-weight: 600;
+  font-size: 15px;
+  box-shadow: var(--glass-shadow);
+  transition: transform 0.2s var(--ease);
+}
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: translate(-50%, 0);
+  outline-offset: 3px;
+}
+.display-group {
+  margin: 0 0 12px;
+}
+.display-hint {
+  display: block;
+  margin: 6px 4px 0;
+}
+.display-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--label-2);
+  margin: 0 4px 6px;
+}
+
+/* ==== Keyboard focus ================================================================================================ */
+
+/*
+ * Typing on a phone. src/lib/ui/keyboard.ts sets --vvh / --vv-top / --kb (the visible area and the keyboard height) and
+ * data-kb="open" on <html> while a field has focus on a touch screen.
+ */
+:root {
+  --vvh: 100dvh;
+  --vv-top: 0px;
+  --kb: 0px;
+}
+
+/* The floating tab bar would sit on top of the keyboard (Android) or over the field being typed in: hide it. */
+.tabbar {
+  transition:
+    transform 0.28s var(--ease),
+    opacity 0.2s ease;
+}
+:root[data-kb="open"] .tabbar {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, calc(100% + 24px));
+}
+/* Pages don't need the tab bar's clearance while typing, so the last field can scroll above the keyboard. */
+:root[data-kb="open"] .page {
+  padding-bottom: calc(var(--kb) + 24px);
+}
+
+/* Bottom sheets live inside the visible area, so the field and the Done button stay above the keyboard. */
+.sheet-root {
+  top: var(--vv-top);
+  bottom: auto;
+  height: var(--vvh);
+}
+.sheet {
+  max-height: calc(var(--vvh) - var(--safe-t) - 12px);
+}
+:root[data-kb="open"] .sheet {
+  /* The keyboard replaces the home indicator: no safe-area gap under the sheet. */
+  margin-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  max-height: calc(var(--vvh) - var(--safe-t) - 8px);
+}
+:root[data-kb="open"] .sheet-body {
+  padding-bottom: 20px;
+  scroll-padding-bottom: 24px;
+}
+.sheet-body,
+.page {
+  scroll-padding-top: calc(var(--safe-t) + 72px);
+  scroll-padding-bottom: calc(var(--kb) + 24px);
+}
+
+/* ==== Top chrome ==================================================================================================== */
+
+/*
+ * Phone chrome: the floating tab bar and the Collect button step aside while reading, and the app fits every screen
+ * shape (notches, gesture bars, three-button bars, tablets). src/lib/ui/chrome.ts sets the attributes on <html>:
+ *
+ *   data-chrome="shown|hidden"   scrolling down a long screen tucks the tab bar and the Collect button away
+ *   data-immersive="on|off"      Android's navigation bar is hidden (Fullscreen API), so the safe area is 0
+ *   data-standalone              running as the installed app (no browser toolbar)
+ */
+
+/* Tab bar: slides below the screen edge. `translate` keeps the centring `transform` (and the keyboard rule) intact. */
+.tabbar {
+  transition:
+    transform 0.28s var(--ease),
+    translate 0.38s var(--spring),
+    opacity 0.2s ease;
+}
+:root[data-chrome="hidden"] .tabbar {
+  translate: 0 calc(100% + var(--safe-b) + 24px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Collect button: drops to where the tab bar was, shrinks to a round + while scrolling (Home.tsx sets .compact). */
+:root .fab {
+  transition:
+    transform 0.3s var(--spring),
+    translate 0.38s var(--spring),
+    padding 0.3s var(--spring),
+    gap 0.3s var(--spring),
+    filter 0.15s ease,
+    box-shadow 0.2s ease;
+}
+:root .fab .fab-label {
+  display: inline-block;
+  max-width: 120px;
+  overflow: hidden;
+  white-space: nowrap;
+  transition:
+    max-width 0.3s var(--spring),
+    opacity 0.2s ease;
+}
+:root .fab.compact {
+  padding: 0 15px;
+  gap: 0;
+}
+:root .fab.compact .fab-label {
+  max-width: 0;
+  opacity: 0;
+}
+:root[data-chrome="hidden"] .fab {
+  translate: 0 calc(var(--tabbar-h) + 10px);
+}
+:root[data-kb="open"] .fab {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Very short screens (landscape phones, split screen): a slimmer tab bar. */
+@media (max-height: 520px) {
+  :root {
+    --tabbar-h: 54px;
+  }
+  .tab {
+    font-size: 0;
+    gap: 0;
+  }
+}
+
+/* Small phones: tighter side gutters so cards keep their width. */
+@media (max-width: 360px) {
+  :root {
+    --gap: 12px;
+  }
+}
+
+/* Gesture and three-button bars both report a bottom inset; keep a minimum gap so nothing touches the edge. */
+.tabbar {
+  bottom: max(calc(var(--safe-b) + 10px), 12px);
+}
+
+/* The installed app paints its own background behind any system bar Android leaves drawn (edge-to-edge). */
+:root[data-standalone] body {
+  min-height: 100lvh;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabbar,
+  :root .fab,
+  :root .fab .fab-label {
+    transition: opacity 0.15s ease;
+  }
+}
+:root[data-motion="reduce"] .tabbar,
+:root[data-motion="reduce"] .fab {
+  transition: opacity 0.15s ease;
+}
+
+/* Phones: a soft fade under the floating tab bar, so rows scrolling behind the glass don't compete with the labels.
+   It follows the bar when scrolling tucks it away. Tablets and computers have a side rail instead (wide.css). */
+@media (max-width: 767px), (max-height: 499px) {
+  body:has(.tabbar)::after {
+    content: "";
+    position: fixed;
+    z-index: 25;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(var(--tabbar-h) + var(--safe-b) + 40px);
+    background: linear-gradient(
+      to bottom,
+      color-mix(in srgb, var(--bg) 0%, transparent),
+      color-mix(in srgb, var(--bg) 72%, transparent) 55%,
+      var(--bg)
+    );
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+  :root[data-chrome="hidden"] body:has(.tabbar)::after,
+  :root[data-kb="open"] body:has(.tabbar)::after {
+    opacity: 0;
+  }
+}
+
+/* ==== Tour ========================================================================================================== */
+
+/* Guided platform tour (components/Tour.tsx). */
+.tour-root {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+}
+/* Swallows taps so the tour can't be clicked through by accident. */
+.tour-block {
+  position: absolute;
+  inset: 0;
+}
+.tour-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  animation: tour-fade 0.25s ease-out both;
+}
+/* The highlighted control: a clear hole in the dimmed page with a soft ring. */
+.tour-spot {
+  position: absolute;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--accent) 70%, white),
+    0 0 0 9999px rgba(0, 0, 0, 0.55);
+  transition:
+    top 0.38s var(--spring),
+    left 0.38s var(--spring),
+    width 0.38s var(--spring),
+    height 0.38s var(--spring),
+    border-radius 0.38s var(--spring);
+  animation: tour-pulse 1.8s ease-in-out 0.4s infinite;
+}
+@keyframes tour-pulse {
+  50% {
+    box-shadow:
+      0 0 0 6px color-mix(in srgb, var(--accent) 45%, transparent),
+      0 0 0 9999px rgba(0, 0, 0, 0.55);
+  }
+}
+.tour-card {
+  position: absolute;
+  background: var(--bg-elevated);
+  color: var(--label);
+  border-radius: 24px;
+  padding: 16px 16px 14px;
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.3),
+    var(--card-edge);
+  animation: tour-in 0.34s var(--spring) both;
+}
+.tour-root.no-target .tour-card {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  animation: tour-in-center 0.34s var(--spring) both;
+}
+.tour-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -4px -6px 4px 0;
+}
+.tour-count {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-press);
+}
+.tour-x {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--fill-2);
+  color: var(--label);
+}
+.tour-x svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.4;
+}
+.tour-title {
+  margin: 0 0 6px;
+  font-size: 20px;
+  line-height: 25px;
+  font-weight: 700;
+}
+.tour-text {
+  margin: 0;
+  font-size: 15px;
+  line-height: 21px;
+  color: var(--label-2);
+}
+.tour-dots {
+  display: flex;
+  gap: 5px;
+  margin: 14px 0 12px;
+}
+.tour-dots span {
+  height: 6px;
+  width: 6px;
+  border-radius: 3px;
+  background: var(--fill);
+  transition:
+    width 0.3s var(--spring),
+    background-color 0.2s;
+}
+.tour-dots span.done {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.tour-dots span.on {
+  width: 18px;
+  background: var(--accent);
+}
+.tour-actions {
+  display: flex;
+  gap: 10px;
+}
+.tour-btn {
+  flex: 1;
+  height: 46px;
+  border-radius: 23px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 16px;
+  font-weight: 600;
+  transition: transform 0.25s var(--spring);
+}
+.tour-btn:active {
+  transform: scale(0.96);
+}
+.tour-btn svg {
+  width: 18px;
+  height: 18px;
+}
+.tour-btn .tour-chev {
+  width: 8px;
+  height: 13px;
+  margin-left: 4px;
+}
+.tour-btn.primary {
+  background: var(--accent-fill);
+  color: var(--on-accent);
+}
+.tour-btn.ghost {
+  background: var(--fill-2);
+  color: var(--label);
+}
+.tour-btn:focus-visible,
+.tour-x:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 2px;
+}
+@keyframes tour-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes tour-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+.tour-card.above {
+  transform-origin: bottom center;
+}
+@keyframes tour-in-center {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -46%) scale(0.97);
+  }
+}
+
+/* ==== Info cards ==================================================================================================== */
+
+/*
+ * Picture information cards (components/InfoCard.tsx). Every colour comes from a tone (blue, green, …) mixed with the
+ * theme's surface, so the same markup looks right in light, dark and High contrast, and nothing is downloaded.
+ */
+
+.info-card {
+  --tone: #2f7cf6;
+  --tone-deep: #0057c2;
+  --tone-text: var(--tone-deep);
+  position: relative;
+  background: var(--bg-elevated);
+  border-radius: var(--r-xl);
+  overflow: hidden;
+  box-shadow: var(--card-shadow);
+  contain: layout paint;
+  isolation: isolate;
+}
+.tone-blue {
+  --tone: #2f7cf6;
+  --tone-deep: #0057c2;
+}
+.tone-indigo {
+  --tone: #6b6bf0;
+  --tone-deep: #4338ca;
+}
+.tone-purple {
+  --tone: #b45cf0;
+  --tone-deep: #7e22ce;
+}
+.tone-green {
+  --tone: #2fc36a;
+  --tone-deep: #157f3d;
+}
+.tone-orange {
+  --tone: #ff9f0a;
+  --tone-deep: #c2410c;
+}
+.tone-red {
+  --tone: #ff5a4f;
+  --tone-deep: #c81e1e;
+}
+.tone-teal {
+  --tone: #1fbac6;
+  --tone-deep: #0e7490;
+}
+.tone-gray {
+  --tone: #9a9aa2;
+  --tone-deep: #55555c;
+}
+.tone-pink {
+  --tone: #ff5c93;
+  --tone-deep: #c81e63;
+}
+/* On dark surfaces the label colour is a lighter tone (the deep one would be too dim to read). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .info-card,
+  :root:not([data-theme="light"]) .ic-art {
+    --tone-text: color-mix(in srgb, var(--tone) 72%, #fff);
+  }
+}
+:root[data-theme="dark"] .info-card,
+:root[data-theme="dark"] .ic-art {
+  --tone-text: color-mix(in srgb, var(--tone) 72%, #fff);
+}
+
+/* ---------- illustration ---------- */
+.ic-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      120% 90% at 50% 115%,
+      color-mix(in srgb, var(--tone) 30%, transparent),
+      transparent 62%
+    ),
+    radial-gradient(
+      60% 70% at 12% 0%,
+      color-mix(in srgb, var(--tone) 16%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--tone) 12%, var(--bg-elevated)),
+      color-mix(in srgb, var(--tone) 5%, var(--bg-elevated))
+    );
+}
+/* A faint dot grid that fades out towards the edges. */
+.ic-art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--tone) 38%, transparent) 1px,
+    transparent 1.4px
+  );
+  background-size: 14px 14px;
+  mask-image: radial-gradient(70% 80% at 50% 50%, #000 20%, transparent 80%);
+  opacity: 0.55;
+}
+.ic-art.hero {
+  height: 148px;
+}
+.ic-art.compact {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  flex: none;
+}
+.ic-art.compact::before {
+  background-size: 9px 9px;
+}
+
+.ic-glow {
+  position: absolute;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--tone) 32%, transparent),
+    transparent
+  );
+  filter: blur(6px);
+}
+.ic-art.compact .ic-glow {
+  width: 70px;
+  height: 70px;
+}
+/* Two soft rings around the icon. */
+.ic-rings,
+.ic-rings::after {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--tone) 24%, transparent);
+}
+.ic-rings {
+  width: 132px;
+  height: 132px;
+}
+.ic-rings::after {
+  content: "";
+  inset: -26px;
+  border-color: color-mix(in srgb, var(--tone) 13%, transparent);
+}
+.ic-art.compact .ic-rings {
+  display: none;
+}
+
+.ic-tile {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 24px;
+  color: #fff;
+  background:
+    radial-gradient(
+      90% 70% at 30% 10%,
+      rgba(255, 255, 255, 0.38),
+      transparent 60%
+    ),
+    linear-gradient(150deg, var(--tone), var(--tone-deep));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.12),
+    0 12px 26px -8px color-mix(in srgb, var(--tone-deep) 65%, transparent),
+    0 2px 6px color-mix(in srgb, var(--tone-deep) 25%, transparent);
+  animation: ic-float 6s ease-in-out infinite;
+}
+.ic-tile > svg:first-child {
+  width: 38px;
+  height: 38px;
+  stroke-width: 2;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.18));
+}
+.ic-art.compact .ic-tile {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  animation: none;
+}
+.ic-art.compact .ic-tile > svg:first-child {
+  width: 23px;
+  height: 23px;
+}
+
+/* Small floating chips around the icon. */
+.ic-chip {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 13px;
+  color: var(--tone-text);
+  background: color-mix(in srgb, var(--bg-elevated) 88%, transparent);
+  box-shadow:
+    inset 0 0 0 0.5px color-mix(in srgb, var(--tone) 30%, transparent),
+    0 6px 16px -6px color-mix(in srgb, var(--tone-deep) 45%, transparent);
+  backdrop-filter: blur(8px);
+}
+.ic-chip svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2;
+}
+.ic-chip.c1 {
+  left: calc(50% - 104px);
+  top: 26px;
+  rotate: -8deg;
+  animation: ic-float 7s ease-in-out -2s infinite;
+}
+.ic-chip.c2 {
+  left: calc(50% + 64px);
+  bottom: 24px;
+  rotate: 7deg;
+  animation: ic-float 8s ease-in-out -4s infinite;
+}
+/* Little sparkles. */
+.ic-spark {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tone);
+  opacity: 0.55;
+}
+.ic-spark.s1 {
+  left: calc(50% + 74px);
+  top: 30px;
+  width: 10px;
+  height: 10px;
+  opacity: 0.4;
+}
+.ic-spark.s2 {
+  left: calc(50% - 82px);
+  bottom: 30px;
+  width: 6px;
+  height: 6px;
+}
+.ic-spark.s3 {
+  left: calc(50% + 116px);
+  top: 70px;
+  width: 5px;
+  height: 5px;
+  opacity: 0.35;
+}
+@keyframes ic-float {
+  50% {
+    translate: 0 -4px;
+  }
+}
+
+/* Download progress ring around the tile. */
+.ic-ring {
+  position: absolute;
+  inset: -9px;
+  width: calc(100% + 18px);
+  height: calc(100% + 18px);
+  rotate: -90deg;
+  fill: none;
+  stroke-width: 4;
+  overflow: visible;
+}
+.ic-ring circle {
+  stroke: color-mix(in srgb, var(--tone) 22%, transparent);
+}
+.ic-ring circle.fg {
+  stroke: var(--tone);
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  transition: stroke-dashoffset 0.6s var(--ease);
+}
+.art-downloading .ic-tile > svg:first-child,
+.art-sync .ic-chip.c1 svg {
+  animation: ic-spin 2.4s linear infinite;
+}
+@keyframes ic-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* ---------- card ---------- */
+.ic-body {
+  padding: 16px 18px 18px;
+  min-width: 0;
+}
+.ic-eyebrow {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tone-text);
+  margin-bottom: 4px;
+}
+.ic-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 19px;
+  line-height: 24px;
+  font-weight: 700;
+  letter-spacing: -0.022em;
+  text-wrap: balance;
+}
+.ic-text {
+  margin: 4px 0 0;
+  font-size: 15px;
+  line-height: 21px;
+  letter-spacing: -0.012em;
+  color: var(--label-2);
+  text-wrap: pretty;
+}
+.ic-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+.info-card.hero .ic-actions .btn {
+  flex: 1 1 0;
+  min-width: max-content;
+  width: auto;
+}
+.info-card.compact .ic-actions {
+  margin-top: 10px;
+  gap: 8px;
+}
+
+/* Compact: the picture sits on the left. */
+.info-card.compact > .ic-hit,
+.info-card.compact:not(:has(> .ic-hit)) {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.info-card.compact:not(:has(> .ic-hit)),
+.info-card.compact > .ic-hit {
+  padding: 14px 16px;
+}
+.info-card.compact .ic-body {
+  padding: 1px 0 0;
+  flex: 1;
+}
+.info-card.compact .ic-title {
+  font-family: var(--font);
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.info-card.compact .ic-eyebrow {
+  margin-bottom: 2px;
+}
+.info-card.compact:has(.ic-close) .ic-body {
+  padding-right: 26px;
+}
+.info-card.hero:has(.ic-close) .ic-eyebrow,
+.info-card.hero:has(.ic-close) .ic-title {
+  padding-right: 4px;
+}
+
+.ic-hit {
+  display: block;
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  transition: background-color 0.15s;
+}
+.info-card.tap:active .ic-hit {
+  background: var(--fill-3);
+}
+.info-card.tap {
+  transition: transform 0.35s var(--spring);
+}
+.info-card.tap:active {
+  transform: scale(0.985);
+}
+
+.ic-close {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--label-2);
+  background: color-mix(in srgb, var(--bg-elevated) 72%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: inset 0 0 0 0.5px var(--separator);
+  transition: transform 0.3s var(--spring);
+}
+.ic-close:active {
+  transform: scale(0.88);
+}
+.ic-close svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.4;
+}
+
+/* Lists of points inside a card (release notes). */
+.ic-points {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+.ic-points li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.ic-points .pt-ic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: #fff;
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.35);
+}
+.ic-points .pt-ic svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2;
+}
+.ic-points b {
+  display: block;
+  font-size: 16px;
+  line-height: 21px;
+  font-weight: 600;
+}
+.ic-points span.pt-text {
+  display: block;
+  font-size: 14px;
+  line-height: 19px;
+  color: var(--label-2);
+  margin-top: 1px;
+  text-wrap: pretty;
+}
+
+/* Cards that stack in a section. */
+.ic-stack {
+  display: grid;
+  gap: 12px;
+}
+
+/* Arriving on screen: a short rise (skipped with reduced motion). */
+.info-card {
+  animation: ic-in 0.5s var(--spring) both;
+}
+@keyframes ic-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+:root[data-contrast="more"] .info-card {
+  box-shadow: inset 0 0 0 1px var(--separator);
+}
+:root[data-contrast="more"] .ic-text,
+:root[data-contrast="more"] .ic-points span.pt-text {
+  color: var(--label);
+}
+:root[data-perf="lite"] .ic-chip,
+:root[data-perf="lite"] .ic-close {
+  backdrop-filter: none;
+  background: var(--bg-elevated);
+}
+:root[data-perf="lite"] .ic-tile,
+:root[data-perf="lite"] .ic-chip,
+:root[data-perf="lite"] .info-card {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ic-tile,
+  .ic-chip,
+  .info-card,
+  .art-downloading .ic-tile > svg:first-child,
+  .art-sync .ic-chip.c1 svg {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .info-card {
+    border: 1px solid CanvasText;
+  }
+  .ic-tile {
+    forced-color-adjust: none;
+  }
+}
+/* Very narrow phones: keep the chips inside the picture. */
+@media (max-width: 340px) {
+  .ic-chip.c1 {
+    left: 14px;
+  }
+  .ic-chip.c2 {
+    left: auto;
+    right: 14px;
+  }
+  .ic-spark.s3 {
+    display: none;
+  }
+}
+
+/* ==== Install card ================================================================================================== */
+
+/* ---------- Install card: rises from the bottom, with the app icon lifting out of its top edge ---------- */
+.ip-root {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 14px calc(var(--safe-b) + 14px);
+}
+.ip-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.36);
+  animation: ip-fade 0.3s ease-out backwards;
+}
+.ip-card {
+  position: relative;
+  width: min(100%, 420px);
+  margin-top: 56px;
+  padding: 58px 20px 12px;
+  border-radius: var(--r-sheet);
+  background: var(--bg-elevated);
+  box-shadow: var(--glass-shadow);
+  text-align: center;
+  animation: ip-rise 0.5s var(--spring) backwards;
+}
+/* A wash of the icon's own colours behind the icon, clipped to the card's corners. */
+.ip-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    90% 130px at 50% 0,
+    rgba(124, 92, 255, 0.22),
+    rgba(255, 138, 92, 0.06) 70%,
+    transparent
+  );
+  pointer-events: none;
+}
+.ip-icon {
+  position: absolute;
+  top: -44px;
+  left: 50%;
+  width: 88px;
+  height: 88px;
+  margin-left: -44px;
+  border-radius: 22px;
+  background: var(--bg-elevated);
+  box-shadow:
+    0 0 0 5px var(--bg-elevated),
+    0 16px 30px rgba(92, 72, 210, 0.4);
+  animation: ip-pop 0.65s var(--spring) 0.1s backwards;
+}
+.ip-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.ip-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--fill-2);
+  color: var(--label-2);
+}
+.ip-close svg {
+  width: 16px;
+  height: 16px;
+}
+.ip-title {
+  position: relative;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 26px;
+  line-height: 32px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.ip-text {
+  position: relative;
+  margin: 6px auto 0;
+  max-width: 290px;
+  font-size: 16px;
+  line-height: 22px;
+  text-wrap: balance;
+  color: var(--label-2);
+}
+.ip-perks {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 20px 0 0;
+  padding: 12px 4px;
+  list-style: none;
+  border-radius: 18px;
+  background: var(--fill-3);
+}
+.ip-perks li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+.ip-perks li + li {
+  border-left: 0.5px solid var(--separator);
+}
+.ip-perks svg {
+  width: 24px;
+  height: 24px;
+  color: var(--accent);
+}
+.ip-steps {
+  position: relative;
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--fill-3);
+  font-size: 15px;
+  line-height: 21px;
+  color: var(--label-2);
+}
+.ip-steps svg {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+  color: var(--accent);
+}
+.ip-main {
+  position: relative;
+  margin-top: 18px;
+}
+.ip-later {
+  position: relative;
+  width: 100%;
+  height: 46px;
+  margin-top: 4px;
+  border-radius: 23px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+.ip-later:active {
+  background: var(--fill-3);
+}
+
+/* Tablets and wide windows: a centred dialog rather than a sheet at the bottom edge. */
+@media (min-width: 600px) {
+  .ip-root {
+    align-items: center;
+  }
+}
+.ip-root.leaving .ip-scrim {
+  animation: ip-fade-out 0.22s ease-in forwards;
+}
+.ip-root.leaving .ip-card {
+  animation: ip-out 0.22s ease-in forwards;
+}
+@keyframes ip-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ip-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes ip-rise {
+  from {
+    transform: translate3d(0, 48px, 0) scale(0.97);
+    opacity: 0;
+  }
+}
+@keyframes ip-pop {
+  from {
+    transform: translate3d(0, 20px, 0) scale(0.6);
+    opacity: 0;
+  }
+}
+@keyframes ip-out {
+  to {
+    transform: translate3d(0, 36px, 0);
+    opacity: 0;
   }
 }

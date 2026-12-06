@@ -4,6 +4,7 @@ import { Icon, type IconName } from "./icons";
 import { haptic } from "../lib/ui/perf";
 import { isTouchDevice, useGestures } from "../lib/ui/gestures";
 import { play } from "../lib/ui/sound";
+import { rubberBand, velocityTracker } from "../lib/ui/motion";
 import { useT } from "../lib/i18n";
 
 /*
@@ -15,7 +16,7 @@ import { useT } from "../lib/i18n";
  *  - Only one row is open at a time; scrolling, tapping elsewhere or opening another closes it.
  *
  * Settings → Gestures can turn row swipes and long press off (lib/ui/gestures.ts); the row then behaves like a plain
- * row. Styles: styles/gestures.css.
+ * row. Styles: styles/interactions.css.
  */
 
 export interface RowAction {
@@ -80,10 +81,19 @@ export function Swipeable({
   const startW = start.length * ACTION_W;
   const endW = end.length * ACTION_W;
 
-  const setX = (x: number, animate: boolean) => {
+  const vt = useRef(velocityTracker());
+  /** `animate`: true springs (a little bounce when opening onto the actions), "out" throws the row off quickly. */
+  const setX = (x: number, animate: boolean | "out") => {
     const el = content.current;
     if (!el) return;
-    el.style.transition = animate ? "transform 0.38s var(--spring)" : "none";
+    el.style.transition =
+      animate === "out"
+        ? "transform 0.2s cubic-bezier(0.2, 0.75, 0.3, 1)"
+        : animate
+          ? x
+            ? "transform 0.46s var(--spring-bouncy, var(--spring))"
+            : "transform 0.36s var(--spring-snappy, var(--spring))"
+          : "none";
     el.style.transform = x ? `translate3d(${x}px, 0, 0)` : "";
     wrap.current?.style.setProperty(
       "--reveal-p",
@@ -145,6 +155,8 @@ export function Swipeable({
     s.x = e.clientX;
     s.y = e.clientY;
     s.t = performance.now();
+    vt.current.reset();
+    vt.current.track(s.base);
     s.dx = 0;
     s.locked = false;
     s.moved = false;
@@ -191,15 +203,15 @@ export function Swipeable({
     const fullEnd = end[0]?.full;
     if (x > 0)
       x = !start.length
-        ? x * 0.12
+        ? rubberBand(x, 28)
         : x > startW && !fullStart
-          ? startW + (x - startW) * 0.25
+          ? startW + rubberBand(x - startW, 60)
           : x;
     if (x < 0)
       x = !end.length
-        ? x * 0.12
+        ? rubberBand(x, 28)
         : -x > endW && !fullEnd
-          ? -endW + (x + endW) * 0.25
+          ? -endW + rubberBand(x + endW, 60)
           : x;
     const nowFull = (x > 0 ? fullStart : fullEnd) && Math.abs(x) > w * 0.55;
     if (!!nowFull !== s.full) {
@@ -209,6 +221,7 @@ export function Swipeable({
     }
     wrap.current?.setAttribute("data-side", x > 0 ? "start" : "end");
     s.dx = x;
+    vt.current.track(x);
     setX(x, false);
   };
   const onPointerUp = (e: React.PointerEvent) => {
@@ -220,11 +233,12 @@ export function Swipeable({
     wrap.current?.removeAttribute("data-dragging");
     wrap.current?.removeAttribute("data-full");
     const x = s.dx;
-    const v = (x - s.base) / Math.max(1, performance.now() - s.t);
+    // The finger's speed at the end of the swipe, not its average (lib/ui/motion.ts).
+    const v = vt.current.velocity();
     if (s.full) {
       const a = x > 0 ? start[0] : end[0];
       const w = wrap.current?.clientWidth ?? 360;
-      setX(x > 0 ? w : -w, true);
+      setX(x > 0 ? w : -w, "out");
       setTimeout(() => run(a), 180);
       return;
     }

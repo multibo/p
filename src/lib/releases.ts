@@ -25,7 +25,7 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     version: "1.0.0",
-    date: "2026-12-05",
+    date: "2026-12-06",
     title: "pOS is here",
     summary:
       "Rent, tenants, UPI payments, receipts and maintenance in one installable app, on your phone or your laptop.",
@@ -98,10 +98,16 @@ export const RELEASES: Release[] = [
         text: "Pick a financial year in Reports to see rent by tenant for HRA, income from house property and TDS under 194-IB. All of it is in the CSV too.",
       },
       {
+        icon: "shield",
+        tone: "var(--teal)",
+        title: "Typos caught before they're saved",
+        text: "Amounts, mobile numbers, UPI IDs, UTRs and dates are checked as you type them. A UTR used before or a second tenant, unit or property with the same name asks for a second look instead of being saved twice.",
+      },
+      {
         icon: "laptop",
         tone: "var(--indigo)",
         title: "Made for every screen",
-        text: "Big buttons on small phones, and on laptops and tablets a side rail with two-column Home, Rent and Reports.",
+        text: "Big buttons and iOS-style motion on phones, and on laptops and tablets a side rail with two columns on every screen.",
       },
       {
         icon: "cloudUp",

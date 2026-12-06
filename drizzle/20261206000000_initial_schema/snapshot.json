@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "35faca88-e359-4a65-9fee-2224bf5a559d",
+  "id": "94504214-62bd-4e87-b0e5-94ec49c18dc7",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -1386,6 +1386,27 @@
       "statementTarget": [
         "index",
         "public",
+        "properties",
+        "properties_owner_name_key_uq"
+      ],
+      "writes": [
+        "s|idx|public.properties_owner_name_key_uq",
+        "n|idx|public.properties_owner_name_key_uq",
+        "e|idx|public.properties_owner_name_key_uq",
+        "n|rel|public.properties_owner_name_key_uq"
+      ],
+      "reads": [
+        "n|tbl|public.properties",
+        "n|sch|public",
+        "n|col|public.properties.owner_id",
+        "n|col|public.properties.name_key"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
         "push_subscriptions",
         "push_subscriptions_endpoint_uq"
       ],
@@ -1667,6 +1688,26 @@
       "statementTarget": [
         "index",
         "public",
+        "tenancies",
+        "tenancies_active_unit_uq"
+      ],
+      "writes": [
+        "s|idx|public.tenancies_active_unit_uq",
+        "n|idx|public.tenancies_active_unit_uq",
+        "e|idx|public.tenancies_active_unit_uq",
+        "n|rel|public.tenancies_active_unit_uq"
+      ],
+      "reads": [
+        "n|tbl|public.tenancies",
+        "n|sch|public",
+        "n|col|public.tenancies.unit_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
         "tenancy_addons",
         "tenancy_addons_tenancy_idx"
       ],
@@ -1840,6 +1881,27 @@
         "n|tbl|public.units",
         "n|sch|public",
         "n|col|public.units.property_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "units",
+        "units_property_label_key_uq"
+      ],
+      "writes": [
+        "s|idx|public.units_property_label_key_uq",
+        "n|idx|public.units_property_label_key_uq",
+        "e|idx|public.units_property_label_key_uq",
+        "n|rel|public.units_property_label_key_uq"
+      ],
+      "reads": [
+        "n|tbl|public.units",
+        "n|sch|public",
+        "n|col|public.units.property_id",
+        "n|col|public.units.label_key"
       ]
     },
     {
@@ -6664,6 +6726,19 @@
     },
     {
       "schema": "public",
+      "table": "properties",
+      "name": "name_key",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
       "table": "push_subscriptions",
       "name": "id",
       "type": "integer",
@@ -8418,6 +8493,19 @@
     },
     {
       "schema": "public",
+      "table": "units",
+      "name": "label_key",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
       "table": "users",
       "name": "id",
       "type": "text",
@@ -9266,6 +9354,33 @@
     },
     {
       "schema": "public",
+      "table": "properties",
+      "name": "properties_owner_name_key_uq",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "owner_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "name_key",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
       "table": "push_subscriptions",
       "name": "push_subscriptions_endpoint_uq",
       "nameExplicit": true,
@@ -9553,6 +9668,26 @@
     },
     {
       "schema": "public",
+      "table": "tenancies",
+      "name": "tenancies_active_unit_uq",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "unit_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": "status = 'active'",
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
       "table": "tenancy_addons",
       "name": "tenancy_addons_tenancy_idx",
       "nameExplicit": true,
@@ -9726,6 +9861,33 @@
         }
       ],
       "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "units",
+      "name": "units_property_label_key_uq",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "property_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "label_key",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
       "where": null,
       "with": "",
       "method": "btree",
