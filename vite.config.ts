@@ -89,6 +89,7 @@ export default defineConfig({
         display_override: ["window-controls-overlay", "standalone"],
         orientation: "any",
         background_color: "#f2f2f7",
+        theme_color: "#f2f2f7",
         categories: ["finance", "productivity", "business"],
         icons: [
           {
